@@ -9,55 +9,122 @@
 |---|---|---|---|---|
 | 1 | Mail Flow | `API error (404)` | **Route collision.** `admin/src/api/client.ts:455` calls `GET /api/v1/mail/rules`. In 2026-09 (`a0e0e79`) that path became the webmail **per-mailbox Sieve rules** API (`SieveRuleController`, which needs `?mailboxId=`). The admin rules API moved to `/api/v1/admin/mail/rules` (`RuleController`), but the admin client was never updated. `simulate` (`client.ts:462`) has the same bug. | S |
 | 2 | Shared Mailboxes | The domain combo doesn't filter correctly | **Arguments swapped.** `SharedMailboxesScreen.tsx:94` calls `matchesDomain(m.email, domainFilter)`, but the signature is `matchesDomain(domainFilter, ...addresses)` (`utils/domainFilter.ts`). The address is treated as the filter, so a selected domain never matches. | XS |
-| 3 | Backups | "Create backup" → `API error (404)` | **Most likely a missing permission.** `CreateBackupAsync` asserts `backup.create` (`AdminService.cs:1935`). Denied permissions return 404 by design. In the seeder only `owner` has `backup.create`; `admin` and `operator` don't (`Seeder/Program.cs`). A tenant seeded before the permission existed also lacks it. Confirm with the query below. If permissions are fine, the next suspect is the backup archive path or storage. | S |
 | 4 | Rule Designer | Looks wired but does nothing | **Three layers are fake:** (a) the designer canvas only adds nodes and never saves a rule; (b) "Simulate" falls back to a **hardcoded client-side calculation** (`RuleDesignerScreen.tsx:117–160`), and the server's `SimulateRuleAsync` is also hardcoded (spam score > 5 → quarantine); (c) **`MailFlowEngine` exists (`src/Miautrix.Mail.MailFlow`) but nothing calls it**, so stored `mail_flow_rules` are never applied to mail. That includes the rules created by Quarantine → "Block sender domain", which therefore block nothing today. | L |
 | 5 | Licensing | Not implemented | **Placeholder.** `GetLicensingAsync` returns hardcoded values: "Enterprise Edition", max 1000 mailboxes, valid "now + 1 year". `License*` entities are empty shells. `LicenseQuotaEnforcer` (hardcoded allowance 5) is **referenced nowhere**, so mailbox creation is never limited. The blueprint §14 rules exist; the product design does not. | L–XL, needs owner input |
 
-**Diagnosing #3:** run this on the DB host, read-only, against the production database:
-
-```sql
-SELECT created_at, actor_id, target_type, details_json
-FROM audit_logs WHERE action = 'authorization.failed'
-ORDER BY created_at DESC LIMIT 10;
-```
-
-A row created when you clicked "Create backup" confirms a permission denial. Its details name the permission.
+Backups (originally #3) was a missing permission and is resolved by the owner; there is no code change.
 
 ## Work packages
 
 ### WP1 — Admin quick fixes (XS–S, can ship as v2.3.1 first)
 - Point the admin client at `/api/v1/admin/mail/rules` (list, get, create, update, delete, simulate). Check the webmail Sieve rules API is unaffected.
 - Fix the `matchesDomain` argument order in `SharedMailboxesScreen`. Grep every `matchesDomain(` call for the same mistake.
-- **Backups.**
-  - Confirm the cause with the query above.
-  - Decide whether `admin` gets `backup.create`. Blueprint §14 says backups are "free in every edition", but this is about who may run them, not about the licence.
-  - Add a **forward-only data migration** that grants missing catalogue permissions to `owner` on existing tenants. Today a permission added after a tenant was seeded never reaches it.
 - **Regression guard:**
   - an admin API contract test asserting that every path in `admin/src/api/client.ts` matches a server route with the expected HTTP method (the same idea as the anonymous-allowlist reflection test);
   - a vitest for the domain filter on Users, Shared Mailboxes and Queue.
-- **Acceptance:** Mail Flow lists rules; the domain combo filters Shared Mailboxes; an owner can create a backup and the job appears in the list; the contract test fails if a client path has no server route.
+- **Acceptance:** Mail Flow lists rules; the domain combo filters Shared Mailboxes; the contract test fails if a client path has no server route.
 
-### WP2 — Mail-flow rules engine, wired for real (L)
-- **Rule model** (version the JSON schema and validate it on save):
-  - **Conditions:** sender or recipient address/domain; header contains or matches; subject; size; has attachment / attachment type; spam score; `Authentication-Results` (SPF/DKIM/DMARC result, from v2.2); direction (inbound/outbound); recipient is internal or external.
-  - **Actions:** reject (5xx with text); quarantine; deliver to folder; add or remove header; prepend subject; redirect / BCC; set spam score; stop processing.
-  - Priority order, enabled flag, `any`/`all` matching.
-- **Engine:**
-  - Wire `MailFlowEngine` into the inbound pipeline once per message, after inbound auth and antispam and before Sieve (admin policy outranks user filters), and into outbound submission for outbound rules.
-  - Fail open: a rule-engine error delivers normally and logs.
-  - Every action that changes delivery writes an audit and trace entry.
-- **Quarantine "Block sender domain"** must create a rule the engine actually enforces, with a test.
-- **Simulate:**
-  - the server runs the **same engine** against a sample message and returns the matched rules, the actions and an evaluation trace;
-  - delete both fake simulations.
-- **Tests:** unit tests per condition and action; integration tests (real PostgreSQL) for inbound reject, quarantine, folder and header; one test that a rule-engine exception still delivers.
+### WP2 + WP3 — Rule Designer, end to end (L; core of v2.4)
 
-### WP3 — Rule Designer UI (M, after WP2's model is fixed)
-- A visual builder (keep react-flow, or switch to a simpler condition/action form list; decide in design) that produces exactly the WP2 JSON.
-- Rule list with priority drag-to-reorder, enable/disable, edit, delete and duplicate.
-- A Test panel using the real simulate endpoint, plus "test against a real recent message" by picking one from the trace or queue.
-- Scope by domain using the top domain combo.
-- vitest coverage for build → save → reload round-trip and simulate rendering.
+**What exists today** (reuse it; don't start over):
+- the `mail_flow_rules` table (name, priority, enabled, `conditions_json`, `actions_json`);
+- the admin CRUD API at `/api/v1/admin/mail/rules`;
+- `MailFlowEngine` (`src/Miautrix.Mail.MailFlow`), with conditions Subject/Sender/Recipient/Header/HasAttachment/SpamScore, operators Contains/Equals/StartsWith/EndsWith/GreaterThan, and actions AddHeader/PrependSubject/Redirect/Reject/Quarantine/StopProcessing;
+- an `@xyflow/react` canvas in `RuleDesignerScreen`.
+
+**What's missing:**
+- nothing executes the rules;
+- the canvas doesn't save anything;
+- simulate is fake on both the client and the server;
+- the engine has two dangerous defaults:
+  - an unparseable rule becomes "no conditions";
+  - "no conditions" matches **everything**, so one bad JSON with Reject would reject all mail.
+
+#### Phase A — Rule model and safe engine (backend)
+1. **Versioned rule schema (v1),** validated on save by the server; nothing invalid is stored.
+   - **Scope:** tenant-wide, or one domain (new nullable `domain_id`); a direction (`inbound` now, `outbound` reserved); `match: all|any`; priority; enabled; `stop_after_match`.
+   - **Conditions:**
+     - sender address/domain, recipient address/domain, whether the recipient is internal;
+     - subject, header name and value, body contains (text part, size-capped);
+     - size greater/less than, has attachment, attachment name/extension/type;
+     - spam score;
+     - SPF/DKIM/DMARC result, from our v2.2 `Authentication-Results`;
+     - source IP or CIDR.
+   - **Operators:** equals, contains, starts with, ends with, matches regex (with a timeout), is in list, greater than, less than, plus `not`.
+   - **Actions:**
+     - reject with a 5xx code and text;
+     - quarantine; deliver to folder; mark as spam / set spam score;
+     - add or remove a header; prepend a subject tag;
+     - redirect, or BCC copy to an address;
+     - stop processing.
+2. **Migration (EXPAND):**
+   - add `domain_id`, `direction`, `match_mode`, `schema_version`, `stop_after_match`, `updated_by`;
+   - convert existing rows in place: the current flat JSON → schema v1, `direction=inbound`, tenant scope;
+   - make it idempotent, and keep the old columns readable.
+3. **Engine fixes:**
+   - unparseable or invalid rule → **skipped and logged**, never "match all";
+   - zero conditions is refused at save time;
+   - regex timeouts;
+   - deterministic order (priority, then created time);
+   - first `reject`/`quarantine` wins; stop processing is honoured.
+4. **One engine for runtime and simulation.** `Simulate(rule or ruleset, sample message)` returns:
+   - each rule evaluated;
+   - each condition, true or false, with its actual value;
+   - the actions that would fire, in order;
+   - the final disposition.
+
+   Delete the fake simulation in `AdminService.SimulateRuleAsync` and in `RuleDesignerScreen.tsx`.
+
+#### Phase B — Enforce on real mail
+5. **Where it runs** (inbound):
+   - **Port 25, at DATA time:** in the SMTP inbound handler, after inbound SPF/DKIM/DMARC and before queueing. Only here can `reject` be a real SMTP `550` with no backscatter.
+   - **Cloudflare webhook:** same point, returning a reject the Email Worker maps to `setReject`.
+   - **At delivery:** in `InboundQueueDispatcher`, for every other action (quarantine, folder, headers, subject, redirect/BCC, spam score). This runs **after** antispam and antimalware and **before** user Sieve, so admin policy beats personal filters.
+6. **Fail open:** an engine error delivers normally, logs, and raises a counter. Mail never stops because of a rule bug.
+7. **Audit and trace:**
+   - every fired action is recorded on the message trace (queue item) with the rule ID;
+   - the Mail Flow screen shows "rules that fired" per message;
+   - every rule create, edit, delete and enable/disable change is audited.
+8. **Quarantine "Block sender domain"** now really rejects, because it goes through the same engine.
+   - **Rollout caution:** blocks created since v2.0 start enforcing on the v2.4 deploy. The release ships them **disabled, pending review**, and the owner enables them after checking the list.
+
+#### Phase C — Rule Designer UI (admin)
+9. **Rules list (Mail Flow screen):**
+   - priority drag-to-reorder; enable toggle; duplicate; delete with confirmation;
+   - scope badge (tenant or domain), following the top domain combo;
+   - last-fired time and fire count.
+10. **Editor.** A **form-based builder** is the primary UI: "When **all/any** of these conditions… do these actions…", with typed inputs per field (domain pickers, number inputs, regex validation). The current `@xyflow` canvas becomes an optional read-only **flow view** of the same rule.
+    - Reason: free-form node graphs make invalid rules easy and are hard to validate; forms map one-to-one to the schema.
+    - Decision point: tell me if you prefer the canvas as the editor.
+11. **Test panel:**
+    - a sample-message form (sender, recipient, subject, headers, size, attachment, spam score, auth results);
+    - **or "test against a recent message",** picked from the queue or trace;
+    - shows the real engine trace: which conditions passed, which actions would fire, and the final disposition;
+    - runs on unsaved edits too.
+12. **Safety in the UI:**
+    - warns when a rule has a broad Reject (for example every sender, or all external mail);
+    - requires confirmation;
+    - shows a "would have matched N of the last 500 messages" dry-run count before you enable a rule.
+
+#### Phase D — Tests and acceptance
+13. **Unit tests:** every condition × operator; every action; ordering and stop processing; invalid JSON skipped; regex timeout.
+14. **Integration tests** (real PostgreSQL):
+    - port 25 reject → `550` and nothing stored;
+    - quarantine, folder, header and subject tag, redirect/BCC;
+    - an engine exception still delivers;
+    - cross-tenant rule IDs → 404;
+    - domain-scoped rules don't affect other domains.
+15. **UI tests (vitest):** build → save → reload round-trip, reorder, simulate rendering, and the broad-reject warning.
+16. **Smoke test:** add a read-only "rules API reachable" check to `scripts/smoke-test.ps1`.
+
+**Acceptance:** an admin builds "subject contains X → quarantine" in the UI, tests it against a sample and a real message, enables it, and the next real message matching X lands in quarantine, with the rule shown in its trace. A "block sender domain" rule produces an SMTP `550` on port 25.
+
+**Parallel workers:**
+- Phase A+B (backend);
+- Phase C (UI, against the agreed schema, mocking only the HTTP layer);
+- WP1 quick fixes.
+
+The schema (step 1) is written first and frozen, so the backend and UI can proceed in parallel.
 
 ### WP4 — Licensing (needs owner context first; see questions)
 - Real `License*` tables (migration), plus a licence file or key format: a signed offline licence, verified with an embedded public key and working air-gapped (blueprint §14, `MIAUTRIX_LICENSE_SERVER` optional).
@@ -75,22 +142,32 @@ A row created when you clicked "Create backup" confirms a permission denial. Its
 
 ## Suggested order
 
-1. **WP1** as **v2.3.1** (days, low risk; fixes three of your five reports).
+1. **WP1** as **v2.3.1** (days, low risk; fixes Mail Flow and Shared Mailboxes).
 2. **WP5** sweep, so we know the full list of admin gaps before committing scope.
-3. **WP2 → WP3** (rules engine, then designer) as the core of v2.4.
+3. **WP2 + WP3 Rule Designer** (phases A–D) as the core of v2.4.
 4. **WP4** licensing, once the questions below are answered; it can run in parallel with WP2 and WP3.
 
 Carried over from v2.3: the **IMAP4rev2** Partial MUST rows (`docs/IMAP4rev2-v2.3-Audit.md`, ERRORS §13.21) can run as a separate parallel package.
 
-## Owner questions (to unblock WP4 and WP2)
+## Owner questions
 
-**Licensing:**
-1. Editions and limits. Blueprint §14 lists Community / Professional / Enterprise / MSP on an **active-mailbox** metric. What are the mailbox allowances and feature differences per edition, and is the metric per tenant or per installation?
-2. Licence delivery: a signed offline licence file or key, an online activation server, or both? Is there a licence server today?
-3. Expiry behaviour: grace period length, and what changes after expiry (still only "no new mailboxes")?
-4. MSP: one licence covering many tenants, with per-tenant sub-allocations?
-5. Who issues licences: a separate internal tool or portal that we also need to build?
+**Licensing** (from `licensing/`: the Miautrix Licensing API, `MiautrixLicensingClient.dll`, and the signed XML licence file):
+1. **Mailbox allowance.** The signed licence file carries status, expiry, hardware and policy, but **no edition and no mailbox limit**. Where should Miautrix Mail read the allowance from?
+   - (a) new fields in the licence XML, which is a LicensingApi change;
+   - (b) the `VersionId` / product version mapped to an edition table inside Miautrix Mail;
+   - (c) something else.
+
+   What are the limits per edition (Community / Professional / Enterprise / MSP)?
+2. **Linux hardware fingerprint.** The DLL's `HardwareFingerprint` is Windows-only (WMI), but production is a Linux LXC with no TPM and usually no readable motherboard serial.
+   - May Miautrix Mail build its own stable Linux fingerprint, for example `/etc/machine-id`, CPU info, the primary MAC, and fixed placeholders for TPM and board?
+   - What should happen when the container moves to another host (`PendingReview`)?
+3. **No licence, or `Locked` / expired.** Blueprint §14 says mail keeps flowing and only new mailbox creation is blocked. Is "unlicensed" equal to Community with N mailboxes (the current placeholder is 5)? And for `Locked` (revoked, grace ended), do we fall back to Community limits rather than disabling anything else?
+4. **Scope.** Is it one licence per installation covering all tenants, or per tenant? For MSP, does one key carry per-tenant sub-allocations?
+5. **Offline.** How long may a cached, verified licence file be trusted without a successful check-in (the policy gives 30 subscription-grace days)? Must air-gapped installs work with only a manually imported licence file?
+6. **Where the key is entered:** the admin UI (owner only), the CLI, or both? Is `Email` on activation the owner's address, or omitted?
+7. **Distribution:** may I commit `MiautrixLicensingClient.dll` under `lib/`, or do you prefer a project reference or a NuGet package? `licensing/` is untracked today, so I haven't committed the zip.
+8. **`VersionId`** for the Miautrix Mail product, from the LicensingAdmin panel.
 
 **Rules:**
-6. Should outbound rules (e.g. disclaimers, BCC to archive) be in v2.4 or inbound only?
-7. Should domain admins edit rules for their own domain only, or are rules tenant-wide?
+9. Outbound rules (disclaimers, BCC to an archive) in v2.4 too, or inbound only (recommended)?
+10. Form-based editor plus a read-only flow view (recommended), or keep the drag-and-drop canvas as the editor?
