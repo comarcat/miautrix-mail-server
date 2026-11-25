@@ -126,15 +126,50 @@ Backups (originally #3) was a missing permission and is resolved by the owner; t
 
 The schema (step 1) is written first and frozen, so the backend and UI can proceed in parallel.
 
-### WP4 — Licensing (needs owner context first; see questions)
-- Real `License*` tables (migration), plus a licence file or key format: a signed offline licence, verified with an embedded public key and working air-gapped (blueprint §14, `MIAUTRIX_LICENSE_SERVER` optional).
-- Wire `LicenseQuotaEnforcer` into **mailbox creation only**, with the allowance from the licence. The non-negotiable rules:
-  - licence unreachable or invalid → mail keeps flowing;
-  - over allowance → block **new** mailboxes only;
-  - MFA, backups and local admin are free in every edition.
-- Usage counting (active mailboxes), events, warnings before limits, and an expiry grace period.
-- Admin Licensing screen showing real data, licence upload/activation, and usage history.
-- Tests for every non-negotiable rule (the existing `LicensingQuotaTests` covers the "mail keeps flowing" case).
+### WP4 — Licensing (LAST in v2.4; waiting on the owner's LicensingApi change)
+
+**Owner decisions (2026-11-25):**
+- **Editions = product versions** in the Miautrix Licensing service (Community, Professional, Enterprise, MSP).
+- The owner adds the version (and an optional mailbox limit) to the signed licence file in `licensing-system`, then hands back. Miautrix Mail activates without `VersionId` and reads the edition from the verified file.
+- **No licence → Community limits.**
+- **Revoked (`Locked` with `LICENSE_REVOKED`) → the mail services stop, and no data is touched, deleted or encrypted.**
+  - This is a deliberate owner decision. It is different from "licence service unreachable", which keeps mail flowing (blueprint §14, architecture §37).
+  - Exact scope to confirm when implementing: SMTP/IMAP listeners and delivery stop. Admin login and the Licensing screen stay available, so the owner can enter a new key.
+- **Key entry:** an admin Licensing screen (owner only) where the key is typed and validated.
+- **Validation:** at every service start, plus a scheduled check-in. The licensing policy says every 6 h; the owner said monthly, so confirm the interval when implementing.
+  - The server must never be unreachable-locked: if the licensing service can't be reached, the last verified licence file stays valid through the policy grace period.
+
+**What the docs define for editions:** `Miautrix_Mail_Server_Final_Architecture_Design.md` §§36–38 defines editions **by features, not by mailbox numbers**. It says "Exact pricing should be determined after MVP". No numeric mailbox limits are documented anywhere in the repo.
+
+| Edition | Features (architecture §36) |
+|---|---|
+| Community | Core mail server, local accounts, basic security, basic administration |
+| Professional | **Advanced mail flow**, advanced security, external identity providers, advanced reporting, third-party providers |
+| Enterprise | HA, advanced API, multi-tenancy, enterprise support, advanced operations |
+| MSP | Multi-tenant, delegated administration, tenant-specific policies, MSP automation, central management |
+
+Licensed metric: **active mailboxes**. Domains, aliases, groups, mail-flow rules, identity integrations and server instances are never licensed separately.
+
+**Still open for the owner:**
+1. The mailbox allowance per edition (none documented), or whether each licence carries its own limit.
+2. **Feature gating.** Architecture §36 puts "advanced mail flow" in Professional. Is the v2.4 Rule Designer gated to Professional and above, with Community keeping only the basic block/quarantine rules? Or are all editions ungated until licensing ships?
+3. The check-in interval: the 6 h policy, or monthly.
+4. Linux machine identity for the activation fingerprint, and DLL distribution (questions 2 and 7 below).
+
+**Implementation (after the LicensingApi change):**
+- `License*` tables (migration).
+- A Linux fingerprint provider.
+- Activation and check-in with the client DLL, with signature verification.
+- An edition → entitlements map, and `LicenseQuotaEnforcer` wired into mailbox creation, with the allowance from the licence or the edition.
+- The revoked → stop-services gate.
+- The admin Licensing screen: key entry, status, edition, usage, last check-in, next check-in.
+- Usage metering and licence events.
+- Tests for every rule:
+  - unreachable → mail flows;
+  - over limit → only new mailboxes are blocked;
+  - revoked → services stop and data is intact;
+  - no licence → Community;
+  - MFA, backups and local admin stay free.
 
 ### WP5 — Admin screen honesty sweep (S)
 - Audit every admin screen for hardcoded, mock or fallback data (Reports, Dashboard, Security, System, Logs) and list them.
@@ -145,28 +180,17 @@ The schema (step 1) is written first and frozen, so the backend and UI can proce
 1. **WP1** as **v2.3.1** (days, low risk; fixes Mail Flow and Shared Mailboxes).
 2. **WP5** sweep, so we know the full list of admin gaps before committing scope.
 3. **WP2 + WP3 Rule Designer** (phases A–D) as the core of v2.4.
-4. **WP4** licensing, once the questions below are answered; it can run in parallel with WP2 and WP3.
+4. **WP4** licensing **last**, after the owner finishes the LicensingApi version change.
 
 Carried over from v2.3: the **IMAP4rev2** Partial MUST rows (`docs/IMAP4rev2-v2.3-Audit.md`, ERRORS §13.21) can run as a separate parallel package.
 
 ## Owner questions
 
-**Licensing** (from `licensing/`: the Miautrix Licensing API, `MiautrixLicensingClient.dll`, and the signed XML licence file):
-1. **Mailbox allowance.** The signed licence file carries status, expiry, hardware and policy, but **no edition and no mailbox limit**. Where should Miautrix Mail read the allowance from?
-   - (a) new fields in the licence XML, which is a LicensingApi change;
-   - (b) the `VersionId` / product version mapped to an edition table inside Miautrix Mail;
-   - (c) something else.
-
-   What are the limits per edition (Community / Professional / Enterprise / MSP)?
-2. **Linux hardware fingerprint.** The DLL's `HardwareFingerprint` is Windows-only (WMI), but production is a Linux LXC with no TPM and usually no readable motherboard serial.
-   - May Miautrix Mail build its own stable Linux fingerprint, for example `/etc/machine-id`, CPU info, the primary MAC, and fixed placeholders for TPM and board?
-   - What should happen when the container moves to another host (`PendingReview`)?
-3. **No licence, or `Locked` / expired.** Blueprint §14 says mail keeps flowing and only new mailbox creation is blocked. Is "unlicensed" equal to Community with N mailboxes (the current placeholder is 5)? And for `Locked` (revoked, grace ended), do we fall back to Community limits rather than disabling anything else?
-4. **Scope.** Is it one licence per installation covering all tenants, or per tenant? For MSP, does one key carry per-tenant sub-allocations?
-5. **Offline.** How long may a cached, verified licence file be trusted without a successful check-in (the policy gives 30 subscription-grace days)? Must air-gapped installs work with only a manually imported licence file?
-6. **Where the key is entered:** the admin UI (owner only), the CLI, or both? Is `Email` on activation the owner's address, or omitted?
-7. **Distribution:** may I commit `MiautrixLicensingClient.dll` under `lib/`, or do you prefer a project reference or a NuGet package? `licensing/` is untracked today, so I haven't committed the zip.
-8. **`VersionId`** for the Miautrix Mail product, from the LicensingAdmin panel.
+**Licensing:** questions 1, 3, 4 and 6 are answered (see WP4). Still open:
+- the mailbox allowance per edition, and Rule Designer feature gating (WP4 "Still open");
+- **Linux fingerprint:** may Miautrix Mail build its own stable Linux fingerprint (`/etc/machine-id`, CPU info, primary MAC, fixed TPM and board placeholders), given the DLL's WMI fingerprint is Windows-only? Does moving the LXC to another host simply go through `PendingReview`?
+- **DLL distribution:** commit the binary under `lib/`, or use a project reference or a NuGet package?
+- the check-in interval (6 h policy, or monthly).
 
 **Rules:**
 9. Outbound rules (disclaimers, BCC to an archive) in v2.4 too, or inbound only (recommended)?
