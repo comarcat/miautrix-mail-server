@@ -11,7 +11,7 @@
 | 2 | Shared Mailboxes | The domain combo doesn't filter correctly | **Arguments swapped.** `SharedMailboxesScreen.tsx:94` calls `matchesDomain(m.email, domainFilter)`, but the signature is `matchesDomain(domainFilter, ...addresses)` (`utils/domainFilter.ts`). The address is treated as the filter, so a selected domain never matches. | XS |
 | 4 | Rule Designer | Looks wired but does nothing | **Three layers are fake:** (a) the designer canvas only adds nodes and never saves a rule; (b) "Simulate" falls back to a **hardcoded client-side calculation** (`RuleDesignerScreen.tsx:117–160`), and the server's `SimulateRuleAsync` is also hardcoded (spam score > 5 → quarantine); (c) **`MailFlowEngine` exists (`src/Miautrix.Mail.MailFlow`) but nothing calls it**, so stored `mail_flow_rules` are never applied to mail. That includes the rules created by Quarantine → "Block sender domain", which therefore block nothing today. | L |
 | 5 | Licensing | Not implemented | **Placeholder.** `GetLicensingAsync` returns hardcoded values: "Enterprise Edition", max 1000 mailboxes, valid "now + 1 year". `License*` entities are empty shells. `LicenseQuotaEnforcer` (hardcoded allowance 5) is **referenced nowhere**, so mailbox creation is never limited. The blueprint §14 rules exist; the product design does not. | L–XL, needs owner input |
-| 6 | Webmail personal folders (and backend) | New personal folders don't work or aren't saved | **Not yet reproduced; to diagnose first.** From the code: the webmail `+` button uses `window.prompt()` twice (`InboxView.tsx:924-934`), and `App.tsx:480 handleCreateFolder` has **no try/catch**, so any API error (duplicate name, 404, 400 from a bad body) fails silently and nothing appears. `prompt()` is also unsupported in the desktop (Electron) shell. A typed parent name that doesn't match is silently dropped to root. The server side (`MailboxController` POST `/mailboxes/{id}/folders` → `MailboxService.CreateFolderAsync`) looks correct, so the fault is likely client-side or in the response mapping. The admin console has no folder screen today. | S–M |
+| 6 | Webmail personal folders | A new personal folder ("System Notifications") was created inside the **sales@ shared mailbox** instead of the user's own mailbox | **Confirmed.** `App.tsx:480 handleCreateFolder` (and move at `:499`, delete at `:523`) sends the request to `selectedMailboxAccount`, which is **whatever mailbox is open at that moment**, not the user's own mailbox. With sales@ open, the "Personal Folders +" button created the folder in sales@. The server (`MailboxService.CreateFolderAsync`) accepts custom folders on any mailbox the user can write to, including shared ones, so nothing stops it. Also: no error handling (failures are silent), two `window.prompt()` dialogs (don't work in the desktop shell), and the heading reads "**Fersonal** Folders" (`InboxView.tsx:914`). | S–M |
 
 Backups (originally #3) was a missing permission and is resolved by the owner; there is no code change.
 
@@ -176,16 +176,26 @@ Licensed metric: **active mailboxes**. Domains, aliases, groups, mail-flow rules
 - Audit every admin screen for hardcoded, mock or fallback data (Reports, Dashboard, Security, System, Logs) and list them.
 - Each one either gets wired to the API or shows an explicit "Not available yet" state. No screen may show invented numbers.
 
-### WP6 — Personal folders, webmail and backend (S–M)
-- **Reproduce first:** create a root folder and a nested folder in the webmail, from the browser and the desktop shell; capture the network request, status and response; reload and check the folder persisted (API `GET /mailboxes/{id}/folders`, the `folders` table, and IMAP `LIST`).
-- **Fix whatever the repro shows,** and at minimum:
-  - replace the two `prompt()` dialogs with an in-app dialog (name + parent picker from the existing folders), which also works in Electron;
-  - add error handling to `handleCreateFolder`: show the server error (duplicate name, permission) instead of failing silently;
-  - check the same flow for rename, move (re-parent) and delete;
-  - confirm folders created over IMAP (`CREATE`) show in the webmail and vice versa.
-- **Admin console ("backstage"):** if the owner wants admins to see or manage a user's personal folders, add a read-only folder list on the mailbox detail screen (owner to confirm scope).
-- **Tests:** integration test for create → list → reload (root and nested, duplicate → 409/400), and a vitest for the dialog and error display.
-- **Acceptance:** a new personal folder created in the webmail survives a page reload, appears in IMAP clients, and an error is visible to the user when creation fails.
+### WP6 — Personal folders (S–M)
+**Owner rule:** personal folders belong only to a user's own (real) mailbox, never to shared mailboxes. The sidebar order is: system folders (Inbox, Sent, Drafts, Archive, Junk, Trash), then **Personal Folders**, then **Shared Mailboxes**.
+
+- **Webmail:**
+  - the Personal Folders section, its `+` button, rename, move and delete always target the **user's primary mailbox**, whatever mailbox is open; never `selectedMailboxAccount`;
+  - shared mailboxes show only their system folders, with no "Folders" subsection and no create option;
+  - replace the two `prompt()` dialogs with an in-app dialog (name + parent picker limited to the user's personal folders), which also works in the desktop shell;
+  - show server errors (duplicate name, permission) instead of failing silently;
+  - fix the "Fersonal Folders" typo.
+- **Server (enforce the rule, not just the UI):**
+  - `CreateFolderAsync` and re-parent refuse custom folders on a shared mailbox (400 with a clear message);
+  - the same check on IMAP `CREATE`/`RENAME` under `Shared/`, returning `NO`;
+  - one helper decides "is this a personal mailbox of this user", used by API and IMAP.
+- **Existing data:** list custom folders that already exist on shared mailboxes (for example "System Notifications" in sales@). The owner decides per folder: move it to a user's personal mailbox (with its messages), or delete it if empty. A one-off CLI command does this; no automatic migration moves mail.
+- **Tests:**
+  - integration: create on own mailbox → persists after reload and appears in IMAP `LIST`; create on a shared mailbox → refused (API and IMAP); nested folder; duplicate name;
+  - vitest: with a shared mailbox open, `+` still creates in the primary mailbox; sidebar order; error display.
+- **Acceptance:** with sales@ open, creating "Test" under Personal Folders puts it in the user's own mailbox, it survives a reload, and it shows in an IMAP client; the API refuses a custom folder on a shared mailbox.
+
+**Deferred (owner to define, not v2.4 code unless decided):** what happens to a user's personal folders when the user is deleted and their address is converted to a shared mailbox. Options: (a) convert them into ordinary folders of the new shared mailbox (an explicit exception to the rule), (b) merge their messages into the shared Archive under a folder-name tag, (c) export them to a backup and drop them. This needs a decision before the delete-user → shared-mailbox flow is built or changed.
 
 ## Suggested order
 
