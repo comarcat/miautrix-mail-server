@@ -11,6 +11,7 @@
 | 2 | Shared Mailboxes | The domain combo doesn't filter correctly | **Arguments swapped.** `SharedMailboxesScreen.tsx:94` calls `matchesDomain(m.email, domainFilter)`, but the signature is `matchesDomain(domainFilter, ...addresses)` (`utils/domainFilter.ts`). The address is treated as the filter, so a selected domain never matches. | XS |
 | 4 | Rule Designer | Looks wired but does nothing | **Three layers are fake:** (a) the designer canvas only adds nodes and never saves a rule; (b) "Simulate" falls back to a **hardcoded client-side calculation** (`RuleDesignerScreen.tsx:117–160`), and the server's `SimulateRuleAsync` is also hardcoded (spam score > 5 → quarantine); (c) **`MailFlowEngine` exists (`src/Miautrix.Mail.MailFlow`) but nothing calls it**, so stored `mail_flow_rules` are never applied to mail. That includes the rules created by Quarantine → "Block sender domain", which therefore block nothing today. | L |
 | 5 | Licensing | Not implemented | **Placeholder.** `GetLicensingAsync` returns hardcoded values: "Enterprise Edition", max 1000 mailboxes, valid "now + 1 year". `License*` entities are empty shells. `LicenseQuotaEnforcer` (hardcoded allowance 5) is **referenced nowhere**, so mailbox creation is never limited. The blueprint §14 rules exist; the product design does not. | L–XL, needs owner input |
+| 6 | Webmail personal folders (and backend) | New personal folders don't work or aren't saved | **Not yet reproduced; to diagnose first.** From the code: the webmail `+` button uses `window.prompt()` twice (`InboxView.tsx:924-934`), and `App.tsx:480 handleCreateFolder` has **no try/catch**, so any API error (duplicate name, 404, 400 from a bad body) fails silently and nothing appears. `prompt()` is also unsupported in the desktop (Electron) shell. A typed parent name that doesn't match is silently dropped to root. The server side (`MailboxController` POST `/mailboxes/{id}/folders` → `MailboxService.CreateFolderAsync`) looks correct, so the fault is likely client-side or in the response mapping. The admin console has no folder screen today. | S–M |
 
 Backups (originally #3) was a missing permission and is resolved by the owner; there is no code change.
 
@@ -175,10 +176,21 @@ Licensed metric: **active mailboxes**. Domains, aliases, groups, mail-flow rules
 - Audit every admin screen for hardcoded, mock or fallback data (Reports, Dashboard, Security, System, Logs) and list them.
 - Each one either gets wired to the API or shows an explicit "Not available yet" state. No screen may show invented numbers.
 
+### WP6 — Personal folders, webmail and backend (S–M)
+- **Reproduce first:** create a root folder and a nested folder in the webmail, from the browser and the desktop shell; capture the network request, status and response; reload and check the folder persisted (API `GET /mailboxes/{id}/folders`, the `folders` table, and IMAP `LIST`).
+- **Fix whatever the repro shows,** and at minimum:
+  - replace the two `prompt()` dialogs with an in-app dialog (name + parent picker from the existing folders), which also works in Electron;
+  - add error handling to `handleCreateFolder`: show the server error (duplicate name, permission) instead of failing silently;
+  - check the same flow for rename, move (re-parent) and delete;
+  - confirm folders created over IMAP (`CREATE`) show in the webmail and vice versa.
+- **Admin console ("backstage"):** if the owner wants admins to see or manage a user's personal folders, add a read-only folder list on the mailbox detail screen (owner to confirm scope).
+- **Tests:** integration test for create → list → reload (root and nested, duplicate → 409/400), and a vitest for the dialog and error display.
+- **Acceptance:** a new personal folder created in the webmail survives a page reload, appears in IMAP clients, and an error is visible to the user when creation fails.
+
 ## Suggested order
 
 1. **WP1** as **v2.3.1** (days, low risk; fixes Mail Flow and Shared Mailboxes).
-2. **WP5** sweep, so we know the full list of admin gaps before committing scope.
+2. **WP6** personal folders (with WP1 if the fix is small), then **WP5** sweep, so we know the full list of admin gaps before committing scope.
 3. **WP2 + WP3 Rule Designer** (phases A–D) as the core of v2.4.
 4. **WP4** licensing **last**, after the owner finishes the LicensingApi version change.
 
