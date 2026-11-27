@@ -210,7 +210,9 @@ Licensed metric: **active mailboxes**. Domains, aliases, groups, mail-flow rules
 
 **Scope to define on Saturday:** admin CRUD (per domain, domain combo), inbound routing of alias → mailbox (SMTP RCPT, Cloudflare webhook, IMAP/autodiscovery unaffected), webmail compose From selector (own address, aliases, shared mailboxes with Send As), replies defaulting to the alias the message was sent to, Sent-folder placement, licensing (aliases are never licensed, architecture §36), and tests.
 
-### WP8 — Mailbox access isolation (SECURITY, highest priority; candidate hotfix v2.3.1)
+### WP8 — Mailbox access isolation (SECURITY; in v2.4, no hotfix)
+**Owner decision (2026-11-27):** fix in v2.4, not as a v2.3.1 hotfix; the server is internal use only for now. **It must be fixed before the server is used by anyone outside the owner's team or exposed beyond internal use.**
+
 **Bug:** shared mailboxes appear for every user in the webmail regardless of delegation. Root cause: tenant-wide `mailbox.read`/`mailbox.update` short-circuits `AssertMailboxAccess`, and all roles hold them.
 
 - **Confirm first** (dev / throwaway DB only): as a `member` with no delegation, call `GET /mailboxes`, `GET /mailboxes/{other user's mailbox}/messages`, send as another mailbox, and IMAP `LIST`/`SELECT` another user's mailbox. Record exactly what leaks.
@@ -226,7 +228,7 @@ Licensed metric: **active mailboxes**. Domains, aliases, groups, mail-flow rules
 
 ## Suggested order
 
-0. **WP8** mailbox access isolation first (security), ideally as a **v2.3.1 hotfix** together with WP1.
+0. **WP8** mailbox access isolation, early in v2.4 (owner: no hotfix, server is internal only); a release blocker for any wider use.
 1. **WP1** as **v2.3.1** (days, low risk; fixes Mail Flow and Shared Mailboxes).
 2. **WP6** personal folders (with WP1 if the fix is small), then **WP5** sweep, so we know the full list of admin gaps before committing scope.
 3. **WP2 + WP3 Rule Designer** (phases A–D) as the core of v2.4.
