@@ -12,6 +12,7 @@
 | 4 | Rule Designer | Looks wired but does nothing | **Three layers are fake:** (a) the designer canvas only adds nodes and never saves a rule; (b) "Simulate" falls back to a **hardcoded client-side calculation** (`RuleDesignerScreen.tsx:117–160`), and the server's `SimulateRuleAsync` is also hardcoded (spam score > 5 → quarantine); (c) **`MailFlowEngine` exists (`src/Miautrix.Mail.MailFlow`) but nothing calls it**, so stored `mail_flow_rules` are never applied to mail. That includes the rules created by Quarantine → "Block sender domain", which therefore block nothing today. | L |
 | 5 | Licensing | Not implemented | **Placeholder.** `GetLicensingAsync` returns hardcoded values: "Enterprise Edition", max 1000 mailboxes, valid "now + 1 year". `License*` entities are empty shells. `LicenseQuotaEnforcer` (hardcoded allowance 5) is **referenced nowhere**, so mailbox creation is never limited. The blueprint §14 rules exist; the product design does not. | L–XL, needs owner input |
 | 6 | Webmail personal folders | A new personal folder ("System Notifications") was created inside the **sales@ shared mailbox** instead of the user's own mailbox | **Confirmed.** `App.tsx:480 handleCreateFolder` (and move at `:499`, delete at `:523`) sends the request to `selectedMailboxAccount`, which is **whatever mailbox is open at that moment**, not the user's own mailbox. With sales@ open, the "Personal Folders +" button created the folder in sales@. The server (`MailboxService.CreateFolderAsync`) accepts custom folders on any mailbox the user can write to, including shared ones, so nothing stops it. Also: no error handling (failures are silent), two `window.prompt()` dialogs (don't work in the desktop shell), and the heading reads "**Fersonal** Folders" (`InboxView.tsx:914`). | S–M |
+| 7 | Webmail shared mailboxes (**security**) | Every user sees every shared mailbox, whatever their delegation | **Confirmed from code; not yet reproduced against data.** `TenantAuthorizationHelper.AssertMailboxAccess` (`src/Miautrix.Mail.Security/TenantAuthorizationHelper.cs:116`) returns early when the user holds the **tenant-wide** `mailbox.read` / `mailbox.update` permission, before it checks ownership or delegation. The seeder grants both to **every role, including `member`** (`Seeder/Program.cs:101`), because calendar endpoints and sending depend on them. So `ListMailboxesAsync` returns every mailbox in the tenant, and the webmail shows all with `kind == shared`. **Impact is wider than display:** the same check guards messages, folders, send and IMAP, so any member can likely read and write **any** mailbox in the tenant (including other users' personal mailboxes) by ID through the API, and probably through IMAP. | M, **priority** |
 
 Backups (originally #3) was a missing permission and is resolved by the owner; there is no code change.
 
@@ -209,8 +210,23 @@ Licensed metric: **active mailboxes**. Domains, aliases, groups, mail-flow rules
 
 **Scope to define on Saturday:** admin CRUD (per domain, domain combo), inbound routing of alias → mailbox (SMTP RCPT, Cloudflare webhook, IMAP/autodiscovery unaffected), webmail compose From selector (own address, aliases, shared mailboxes with Send As), replies defaulting to the alias the message was sent to, Sent-folder placement, licensing (aliases are never licensed, architecture §36), and tests.
 
+### WP8 — Mailbox access isolation (SECURITY, highest priority; candidate hotfix v2.3.1)
+**Bug:** shared mailboxes appear for every user in the webmail regardless of delegation. Root cause: tenant-wide `mailbox.read`/`mailbox.update` short-circuits `AssertMailboxAccess`, and all roles hold them.
+
+- **Confirm first** (dev / throwaway DB only): as a `member` with no delegation, call `GET /mailboxes`, `GET /mailboxes/{other user's mailbox}/messages`, send as another mailbox, and IMAP `LIST`/`SELECT` another user's mailbox. Record exactly what leaks.
+- **Fix:** split the meanings:
+  - mailbox access = **owner of the mailbox, or an explicit delegate row** (read/write) for shared mailboxes. Nothing else grants it in the webmail, API mail endpoints, or IMAP;
+  - tenant-wide administration of mailboxes (list, create, quota, delegates) uses admin permissions (`mailbox.manage` or the existing admin set) on **admin endpoints only**, and never opens message content;
+  - calendar and "can send" checks stop depending on tenant-wide `mailbox.read`/`mailbox.update`: they check the caller's own mailbox (or delegation) instead;
+  - decide whether owners/admins get any mail-content access by role (recommended: no; they grant themselves delegation explicitly, which is audited).
+- **Data:** a forward-only migration/seeder update adjusts role grants; no mailbox data changes.
+- **Tests (security suite):** member without delegation gets 404 for another user's mailbox, messages, folders, send-as and IMAP; read delegate can read but not write; write delegate can write; list returns only own + delegated; admin role cannot read mail content without delegation; calendar still works for a member on their own mailbox.
+- **Acceptance:** each user sees only their own mailbox plus shared mailboxes they are delegated to, in the webmail and in IMAP, and direct API calls by ID to anything else return 404 and are audited.
+- **Docs:** ERRORS_AND_ISSUES entry and a CHANGELOG security note; consider a review of audit logs for past cross-mailbox access after the fix.
+
 ## Suggested order
 
+0. **WP8** mailbox access isolation first (security), ideally as a **v2.3.1 hotfix** together with WP1.
 1. **WP1** as **v2.3.1** (days, low risk; fixes Mail Flow and Shared Mailboxes).
 2. **WP6** personal folders (with WP1 if the fix is small), then **WP5** sweep, so we know the full list of admin gaps before committing scope.
 3. **WP2 + WP3 Rule Designer** (phases A–D) as the core of v2.4.
