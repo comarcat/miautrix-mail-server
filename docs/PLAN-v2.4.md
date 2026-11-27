@@ -129,6 +129,8 @@ The schema (step 1) is written first and frozen, so the backend and UI can proce
 
 ### WP4 — Licensing (LAST in v2.4; waiting on the owner's LicensingApi change)
 
+**Review on 2026-11-28:** the owner added an updated `licensing/MiautrixLicensingClient.zip` (2026-11-26) with the suggested improvements (edition/version in the licence, and related changes). Review it: the new licence XML fields, edition and mailbox limit, the Linux fingerprint support, check-in policy, and the API surface. Then close the WP4 "Still open" items that it answers. The two reference `.md` files are no longer in `licensing/`; the zip is the source.
+
 **Owner decisions (2026-11-25):**
 - **Editions = product versions** in the Miautrix Licensing service (Community, Professional, Enterprise, MSP).
 - The owner adds the version (and an optional mailbox limit) to the signed licence file in `licensing-system`, then hands back. Miautrix Mail activates without `VersionId` and reads the edition from the verified file.
