@@ -197,12 +197,24 @@ Licensed metric: **active mailboxes**. Domains, aliases, groups, mail-flow rules
 
 **Deferred (owner to define, not v2.4 code unless decided):** what happens to a user's personal folders when the user is deleted and their address is converted to a shared mailbox. Options: (a) convert them into ordinary folders of the new shared mailbox (an explicit exception to the rule), (b) merge their messages into the shared Archive under a folder-name tag, (c) export them to a backup and drop them. This needs a decision before the delete-user → shared-mailbox flow is built or changed.
 
+### WP7 — Mail aliases (to be planned with the owner on 2026-11-28)
+**Owner request:** add mail aliases to the platform, and let users send from their aliases in the webmail.
+
+**What exists today:**
+- an `Alias` entity / `aliases` table (`Address`, `TargetAddress`, tenant-scoped; `Entities.cs:306`);
+- `SenderAuthorizationService` already lets a mailbox send as its own aliases (covered by `SenderAuthorizationTests`), and `SieveDeliveryService` uses aliases to skip vacation replies to own addresses;
+- **missing:** no admin screen or API to manage aliases, no inbound delivery to an alias address found yet (to verify), and no "From" picker in the webmail compose.
+
+**Scope to define on Saturday:** admin CRUD (per domain, domain combo), inbound routing of alias → mailbox (SMTP RCPT, Cloudflare webhook, IMAP/autodiscovery unaffected), webmail compose From selector (own address, aliases, shared mailboxes with Send As), replies defaulting to the alias the message was sent to, Sent-folder placement, licensing (aliases are never licensed, architecture §36), and tests.
+
 ## Suggested order
 
 1. **WP1** as **v2.3.1** (days, low risk; fixes Mail Flow and Shared Mailboxes).
 2. **WP6** personal folders (with WP1 if the fix is small), then **WP5** sweep, so we know the full list of admin gaps before committing scope.
 3. **WP2 + WP3 Rule Designer** (phases A–D) as the core of v2.4.
 4. **WP4** licensing **last**, after the owner finishes the LicensingApi version change.
+
+5. **WP7** mail aliases: position decided in the 2026-11-28 planning session.
 
 Carried over from v2.3: the **IMAP4rev2** Partial MUST rows (`docs/IMAP4rev2-v2.3-Audit.md`, ERRORS §13.21) can run as a separate parallel package.
 
