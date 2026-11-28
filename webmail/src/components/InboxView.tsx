@@ -82,6 +82,8 @@ interface InboxViewProps {
   onCreateFolder: (name: string, parentId?: string | null) => Promise<void>;
   onMoveFolder: (folderId: string, parentId: string | null) => Promise<void>;
   onDeleteFolder: (folderId: string) => Promise<void>;
+  folderError?: string | null;
+  canManagePersonalFolders: boolean;
 
   // If the backend returns these counts, InboxView can ask for confirmation with context.
   // (If absent, it falls back to a generic confirmation.)
@@ -210,6 +212,8 @@ export const InboxView: React.FC<InboxViewProps> = ({
   onCreateFolder,
   onMoveFolder,
   onDeleteFolder,
+  folderError,
+  canManagePersonalFolders,
   getFolderMessageCount,
   onMarkReadMany,
   onMoveMessages,
@@ -242,6 +246,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
     messageIds: string[];
   } | null>(null);
   const [groupByFlag, setGroupByFlag] = useState(false);
+  const [folderDialogOpen, setFolderDialogOpen] = useState(false);
+  const [folderDialogFolderId, setFolderDialogFolderId] = useState<string | null>(null);
+  const [newFolderName, setNewFolderName] = useState('');
+  const [newFolderParentId, setNewFolderParentId] = useState('');
   const [collapsedSharedMailboxIds, setCollapsedSharedMailboxIds] = useState<string[]>([]);
 
   const contextMenuRef = React.useRef<HTMLDivElement | null>(null);
@@ -587,7 +595,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
   };
 
   const deleteFolderWithConfirm = async (folderId: string) => {
-    if (!canWriteCurrentMailbox) return;
+    if (!canManagePersonalFolders) return;
     const maybeCount = getFolderMessageCount?.(folderId);
 
     const hasMails = typeof maybeCount === 'number' && maybeCount > 0;
@@ -609,9 +617,9 @@ export const InboxView: React.FC<InboxViewProps> = ({
             data-folder-id={folder.id}
             className={`wm-nav-item ${currentMailboxId === mailboxId && currentFolderId === folder.id ? 'active' : ''}`}
             href={`#${folder.id}`}
-            draggable={canWriteCurrentMailbox}
+            draggable={canManagePersonalFolders}
             onDragStart={(e) => {
-              if (!canWriteCurrentMailbox) return;
+              if (!canManagePersonalFolders) return;
               e.dataTransfer.setData('application/x-miautrix-folder-id', folder.id);
               e.dataTransfer.effectAllowed = 'move';
             }}
@@ -624,50 +632,13 @@ export const InboxView: React.FC<InboxViewProps> = ({
               e.stopPropagation();
               if (!canWriteCurrentMailbox) return;
 
-              const personalFolders = mailboxes.filter((f) => f.role === 'custom');
-              const action = prompt(
-                `Folder “${folder.name}”: type a command\n\nType:\n 1) move\n 2) delete\n\n(Then press Enter)`
-              );
-
-              if (action === null) return;
-
-              const cmd = action.trim().toLowerCase();
-
-              if (cmd === 'delete' || cmd === 'remove') {
-                void deleteFolderWithConfirm(folder.id);
-                return;
-              }
-
-              // default: move
-              const parentName = prompt(
-                `Move folder “${folder.name}” under which personal folder?\n\nLeave blank for root.\n\nExamples: ${personalFolders
-                  .slice(0, 8)
-                  .map((f) => f.name)
-                  .join(', ')}`,
-              );
-
-              if (parentName === null) return;
-
-              const trimmed = parentName.trim();
-              let newParentId: string | null = null;
-              if (trimmed.length > 0) {
-                const match = personalFolders.find(
-                  (f) => f.id !== folder.id && f.name.toLowerCase() === trimmed.toLowerCase(),
-                );
-                if (!match) {
-                  alert('Parent folder not found.');
-                  return;
-                }
-                newParentId = match.id;
-              }
-
-              onMoveFolder(folder.id, newParentId).catch((err) => {
-                console.error('Failed to move folder', { folderId: folder.id, parentId: newParentId, err });
-                alert(`Failed to move folder: ${err?.message ?? String(err)}`);
-              });
+              setFolderDialogFolderId(folder.id);
+              setNewFolderName(folder.name);
+              setNewFolderParentId(folder.parentId ?? '');
+              setFolderDialogOpen(true);
             }}
             onDragOver={(e) => {
-              if (!canWriteCurrentMailbox) return;
+              if (!canManagePersonalFolders) return;
               e.preventDefault();
               e.stopPropagation();
               e.currentTarget.classList.add('drag-over');
@@ -678,7 +649,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
               e.currentTarget.classList.remove('drag-over');
             }}
             onDrop={(e) => {
-              if (!canWriteCurrentMailbox) return;
+              if (!canManagePersonalFolders) return;
               e.preventDefault();
               e.stopPropagation();
               e.currentTarget.classList.remove('drag-over');
@@ -911,36 +882,18 @@ export const InboxView: React.FC<InboxViewProps> = ({
               className="wm-nav-head"
               style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
             >
-              <span>Fersonal Folders</span>
+              <span>Personal Folders</span>
               <button
                 type="button"
                 className="btn btn-ghost"
-                disabled={!canWriteCurrentMailbox}
+                disabled={!canManagePersonalFolders}
                 style={{ padding: '0 4px', cursor: 'pointer' }}
-                onClick={async (e) => {
+                onClick={(e) => {
                   e.stopPropagation();
-                  if (!canWriteCurrentMailbox) return;
-
-                  const name = prompt('Enter folder name:');
-                  if (!name) return;
-
-                  // Enable nesting without changing backend contract/UI too much:
-                  // parent is chosen by name from existing personal folders.
-                  const personalFolders = mailboxes.filter((f) => f.role === 'custom');
-                  const parentName = prompt(
-                    'Optional: parent folder name (leave empty for root).\n\nExamples: ' +
-                      personalFolders.slice(0, 8).map((f) => f.name).join(', '),
-                  );
-
-                  let parentId: string | null = null;
-                  if (parentName && parentName.trim().length > 0) {
-                    const match = personalFolders.find(
-                      (f) => f.name.toLowerCase() === parentName.trim().toLowerCase(),
-                    );
-                    if (match) parentId = match.id;
-                  }
-
-                  await onCreateFolder(name, parentId);
+                  setFolderDialogFolderId(null);
+                  setNewFolderName('');
+                  setNewFolderParentId('');
+                  setFolderDialogOpen(true);
                 }}
               >
                 +
@@ -948,6 +901,38 @@ export const InboxView: React.FC<InboxViewProps> = ({
             </div>
 
             {renderCustomFolderLinks(mailboxes, currentMailboxId)}
+            {folderError && !folderDialogOpen && <div role="alert" className="wm-folder-error">{folderError}</div>}
+            {folderDialogOpen && (
+              <div className="wm-dialog-backdrop" role="presentation">
+                <form className="wm-folder-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-dialog-title" onSubmit={async (event) => {
+                  event.preventDefault();
+                  if (!newFolderName.trim()) return;
+                  try {
+                    if (folderDialogFolderId) await onMoveFolder(folderDialogFolderId, newFolderParentId || null);
+                    else await onCreateFolder(newFolderName.trim(), newFolderParentId || null);
+                    setFolderDialogOpen(false);
+                  } catch {
+                    // The server message is rendered in the sidebar error area.
+                  }
+                }}>
+                  <h2 id="folder-dialog-title">{folderDialogFolderId ? 'Move personal folder' : 'Create personal folder'}</h2>
+                  {!folderDialogFolderId && <label>Folder name<input autoFocus value={newFolderName} onChange={(event) => setNewFolderName(event.target.value)} /></label>}
+                  <label>Parent folder
+                    <select value={newFolderParentId} onChange={(event) => setNewFolderParentId(event.target.value)}>
+                      <option value="">Top level</option>
+                      {sortCustomFolders(mailboxes.filter((folder) => folder.role === 'custom' && folder.id !== folderDialogFolderId)).map((folder) =>
+                        <option key={folder.id} value={folder.id}>{folder.name}</option>)}
+                    </select>
+                  </label>
+                  {folderError && <div role="alert" className="wm-folder-error">{folderError}</div>}
+                  <div className="wm-folder-dialog-actions">
+                    {folderDialogFolderId && <button type="button" className="btn btn-ghost" onClick={() => { void deleteFolderWithConfirm(folderDialogFolderId); setFolderDialogOpen(false); }}>Delete</button>}
+                    <button type="button" className="btn btn-secondary" onClick={() => setFolderDialogOpen(false)}>Cancel</button>
+                    <button type="submit" className="btn btn-primary" disabled={!folderDialogFolderId && !newFolderName.trim()}>{folderDialogFolderId ? 'Move' : 'Create'}</button>
+                  </div>
+                </form>
+              </div>
+            )}
           </div>
 
           {sharedMailboxGroups.length > 0 && (
@@ -955,7 +940,6 @@ export const InboxView: React.FC<InboxViewProps> = ({
               <div className="wm-nav-head">Shared Mailboxes</div>
               {sortedSharedMailboxGroups.map((group) => {
                 const systemFolders = sortSystemFolders(group.folders.filter((f) => f.role !== 'custom'));
-                const customFolders = group.folders.filter((f) => f.role === 'custom');
                 const isCollapsed = collapsedSharedMailboxIds.includes(group.account.id);
                 const label = group.account.address || group.account.name;
                 return (
@@ -999,13 +983,6 @@ export const InboxView: React.FC<InboxViewProps> = ({
                             {folder.unreadEmails > 0 && <span className="badge">{folder.unreadEmails}</span>}
                           </a>
                         ))}
-                        {customFolders.length > 0 && (
-                          <>
-                            <div className="wm-context-separator" />
-                            <div className="wm-nav-head" style={{ paddingLeft: '38px', fontSize: '13px' }}>Folders</div>
-                            {renderCustomFolderLinks(group.folders, group.account.id)}
-                          </>
-                        )}
                       </>
                     )}
                   </div>

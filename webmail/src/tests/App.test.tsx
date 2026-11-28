@@ -168,6 +168,40 @@ describe('Webmail SPA UI Flow', () => {
       expect(readingPane.textContent).toContain('To: alex.vance@miautrix.org');
     });
 
+    it('creates personal folders in the primary mailbox while a shared mailbox is open', async () => {
+      vi.spyOn(webmailClient, 'getMailboxes').mockResolvedValue({ data: [
+        { id: 'primary', address: 'alex.vance@miautrix.org', kind: 'user' } as any,
+        { id: 'sales', address: 'sales@miautrix.org', kind: 'shared', accessLevel: 'write' } as any,
+      ] });
+      vi.spyOn(webmailClient, 'getFolders').mockImplementation(async (mailboxId) => ({ data: mailboxId === 'primary'
+        ? [
+          { id: 'pi', name: 'Inbox', role: 'inbox' }, { id: 'ps', name: 'Sent', role: 'sent' },
+          { id: 'pd', name: 'Drafts', role: 'drafts' }, { id: 'pa', name: 'Archive', role: 'archive' },
+          { id: 'pj', name: 'Junk', role: 'junk' }, { id: 'pt', name: 'Trash', role: 'trash' },
+        ]
+        : [ { id: 'si', name: 'Inbox', role: 'inbox' }, { id: 'sc', name: 'Shared custom', role: 'custom' } ] } as any));
+      const createFolder = vi.spyOn(webmailClient, 'createFolder').mockResolvedValue({ data: {} as any });
+      render(<App />);
+      await waitFor(() => expect(screen.getByRole('navigation', { name: /main navigation/i })).toBeInTheDocument());
+      const inboxLinks = screen.getAllByRole('link', { name: /Inbox/ });
+      fireEvent.click(inboxLinks[inboxLinks.length - 1]);
+      fireEvent.click(screen.getByRole('button', { name: '+' }));
+      expect(screen.getByRole('dialog', { name: /create personal folder/i })).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText(/folder name/i), { target: { value: 'System Notifications' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+      await waitFor(() => expect(createFolder).toHaveBeenCalledWith('primary', 'System Notifications', null));
+      createFolder.mockRejectedValueOnce(new Error('Duplicate folder name'));
+      fireEvent.click(screen.getByRole('button', { name: '+' }));
+      fireEvent.change(screen.getByLabelText(/folder name/i), { target: { value: 'System Notifications' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Duplicate folder name');
+      const sidebar = screen.getByRole('complementary', { name: /folders sidebar/i });
+      const text = sidebar.textContent ?? '';
+      expect(text.indexOf('Inbox')).toBeLessThan(text.indexOf('Personal Folders'));
+      expect(text.indexOf('Personal Folders')).toBeLessThan(text.indexOf('Shared Mailboxes'));
+      expect(text).not.toContain('Shared custom');
+    });
+
     it('navigates to Compose view when New Message is clicked', async () => {
       render(<App />);
 

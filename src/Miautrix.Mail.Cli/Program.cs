@@ -87,6 +87,18 @@ public class Program
                     .WithDescription("Reparse stored raw mail content (without --user, trusts the local shell operator)");
             });
 
+            config.AddBranch("folders", folders =>
+            {
+                folders.SetDescription("Manage folders");
+                folders.AddBranch("shared-custom", sharedCustom =>
+                {
+                    sharedCustom.SetDescription("Inspect or repair custom folders on shared mailboxes");
+                    sharedCustom.AddCommand<SharedCustomFolderListCommand>("list");
+                    sharedCustom.AddCommand<SharedCustomFolderMoveCommand>("move");
+                    sharedCustom.AddCommand<SharedCustomFolderDeleteCommand>("delete");
+                });
+            });
+
             config.AddBranch("domain", domain =>
             {
                 domain.SetDescription("Manage domains");
