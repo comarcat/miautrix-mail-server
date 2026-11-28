@@ -30,6 +30,8 @@ import {
   AntiMalwareSettings,
   AntiMalwareStatus,
   TenantInfo,
+  RuleWrite,
+  RuleSimulationResult,
 } from '../types';
 
 const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -452,18 +454,52 @@ export class AdminApiClient {
 
   // Rules
   async getRules(): Promise<ApiResponse<MailFlowRuleItem[]>> {
-    return this.request<ApiResponse<MailFlowRuleItem[]>>('/mail/rules');
+    return this.request<ApiResponse<MailFlowRuleItem[]>>('/admin/mail/rules');
+  }
+
+  async getRule(id: string): Promise<ApiResponse<MailFlowRuleItem>> {
+    return this.request<ApiResponse<MailFlowRuleItem>>(`/admin/mail/rules/${id}`);
+  }
+
+  async createRule(rule: RuleWrite): Promise<ApiResponse<MailFlowRuleItem>> {
+    return this.request<ApiResponse<MailFlowRuleItem>>('/admin/mail/rules', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rule) });
+  }
+
+  async updateRule(id: string, rule: RuleWrite): Promise<ApiResponse<MailFlowRuleItem>> {
+    return this.request<ApiResponse<MailFlowRuleItem>>(`/admin/mail/rules/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rule) });
+  }
+
+  async deleteRule(id: string): Promise<void> {
+    return this.request<void>(`/admin/mail/rules/${id}`, { method: 'DELETE' });
+  }
+
+  async reorderRules(ruleIds: string[]): Promise<ApiResponse<MailFlowRuleItem[]>> {
+    return this.request<ApiResponse<MailFlowRuleItem[]>>('/admin/mail/rules/order', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rule_ids: ruleIds }) });
+  }
+
+  async setRuleEnabled(id: string, enabled: boolean): Promise<ApiResponse<MailFlowRuleItem>> {
+    return this.request<ApiResponse<MailFlowRuleItem>>(`/admin/mail/rules/${id}/${enabled ? 'enable' : 'disable'}`, { method: 'POST' });
   }
 
   async simulateRule(payload: {
-    rule: unknown;
-    sampleMessage: { sender: string; recipient: string; subject: string; headers: Record<string, string>; hasAttachment: boolean; spamScore?: number };
-  }): Promise<{ matched: boolean; actionsTaken: string[]; score: number; log: string[] }> {
-    return this.request<{ matched: boolean; actionsTaken: string[]; score: number; log: string[] }>('/mail/rules/simulate', {
+    rule: RuleWrite | null;
+    use_enabled_ruleset: boolean;
+    sample?: { sender: string; recipient: string; subject: string; headers: Record<string, string>; body_text: string; size_bytes: number; attachments: Array<{ name: string; content_type: string }>; spam_score: number; spf_result: string; dkim_result: string; dmarc_result: string; source_ip: string };
+    queue_item_id?: string | null;
+  }): Promise<ApiResponse<RuleSimulationResult>> {
+    return this.request<ApiResponse<RuleSimulationResult>>('/admin/mail/rules/simulate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
+  }
+
+  async dryRunRule(rule: RuleWrite): Promise<ApiResponse<{ evaluated: number; matched: number }>> {
+    return this.request<ApiResponse<{ evaluated: number; matched: number }>>('/admin/mail/rules/dry-run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rule, last: 500 }) });
+  }
+
+  async getFiredRules(queueItemId: string): Promise<ApiResponse<Array<{ rule_id: string; rule_name: string; actions: string[]; fired_at: string }>>> {
+    return this.request(`/admin/mail/rules/fired?queue_item_id=${encodeURIComponent(queueItemId)}`);
   }
 
   // System
