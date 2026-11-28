@@ -102,7 +102,7 @@ public sealed class SmtpSenderAuthorizationListenerTests
             db.Domains.AddRange(new Miautrix.Mail.Domain.Domain { Id = domainId, TenantId = tenantId, Name = "sender-test.invalid" }, new Miautrix.Mail.Domain.Domain { Id = foreignDomainId, TenantId = foreignTenantId, Name = "other-test.invalid" });
             db.Users.Add(new User { Id = userId, TenantId = tenantId, Email = own, Name = "Delegate" });
             db.Mailboxes.AddRange(new Mailbox { Id = ownMailboxId, TenantId = tenantId, DomainId = domainId, Address = own, Name = "Delegate" }, new Mailbox { Id = sharedMailboxId, TenantId = tenantId, DomainId = domainId, Address = sharedAddress, Name = "Sales", Kind = "shared" }, new Mailbox { Id = Guid.NewGuid(), TenantId = foreignTenantId, DomainId = foreignDomainId, Address = "other@other-test.invalid", Name = "Foreign", Kind = "shared" });
-            db.Aliases.Add(new Alias { Id = Guid.NewGuid(), TenantId = tenantId, Address = ownAlias, TargetAddress = own });
+            db.Aliases.Add(new Alias { Id = Guid.NewGuid(), TenantId = tenantId, Address = ownAlias, TargetAddress = own, MailboxId = ownMailboxId, DomainId = domainId });
             db.MailboxDelegates.Add(grant);
             await db.SaveChangesAsync();
         }

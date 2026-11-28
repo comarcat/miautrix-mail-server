@@ -89,6 +89,13 @@ public sealed class MailboxController : ControllerBase
             statusCode: StatusCodes.Status200OK);
     }
 
+    [HttpGet("{mailboxId:guid}/send-identities")]
+    public async Task<IResult> GetSendIdentities(Guid mailboxId, CancellationToken cancellationToken)
+    {
+        var identities = await _mailboxService.GetSendIdentitiesAsync(_context.CurrentTenantId, _context.CurrentUserId, mailboxId, cancellationToken);
+        return identities is null ? Results.NotFound() : Results.Json(new ApiResponse<IReadOnlyList<SendIdentityDto>>(identities), ApiJson.Options);
+    }
+
     [HttpGet("{mailboxId:guid}/folders")]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<FolderDto>>), StatusCodes.Status200OK)]
     public async Task<IResult> GetFolders(Guid mailboxId, CancellationToken cancellationToken)

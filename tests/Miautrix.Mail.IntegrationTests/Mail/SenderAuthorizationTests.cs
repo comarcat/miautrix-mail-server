@@ -73,7 +73,7 @@ public sealed class SenderAuthorizationTests : IClassFixture<UidPostgresFixture>
         var shared = new Mailbox { Id = Guid.NewGuid(), TenantId = tenant.Id, DomainId = domain.Id, Address = "sales@sender.test", Kind = "shared", Name = "Sales" };
         var foreignShared = new Mailbox { Id = Guid.NewGuid(), TenantId = otherTenant.Id, DomainId = foreignDomain.Id, Address = "foreign@other.test", Kind = "shared", Name = "Foreign" };
         db.Mailboxes.AddRange(userMailbox, shared, foreignShared);
-        db.Aliases.Add(new Alias { Id = Guid.NewGuid(), TenantId = tenant.Id, Address = "d@sender.test", TargetAddress = userMailbox.Address });
+        db.Aliases.Add(new Alias { Id = Guid.NewGuid(), TenantId = tenant.Id, Address = "d@sender.test", TargetAddress = userMailbox.Address, MailboxId = userMailbox.Id, DomainId = domain.Id });
         var grant = new MailboxDelegate { Id = Guid.NewGuid(), TenantId = tenant.Id, MailboxId = shared.Id, UserId = userId, AccessLevel = "read", CanSendAs = true };
         db.MailboxDelegates.Add(grant);
         await db.SaveChangesAsync();

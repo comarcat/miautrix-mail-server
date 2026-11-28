@@ -32,6 +32,7 @@ import {
   TenantInfo,
   RuleWrite,
   RuleSimulationResult,
+  AliasItem,
 } from '../types';
 
 const guidPattern =
@@ -353,6 +354,26 @@ export class AdminApiClient {
   // Domains
   async getDomains(): Promise<ApiResponse<DomainItem[]>> {
     return this.request<ApiResponse<DomainItem[]>>('/domains');
+  }
+
+  async getAliases(domainId?: string, mailboxId?: string): Promise<ApiResponse<AliasItem[]>> {
+    const params = new URLSearchParams();
+    if (domainId) params.set('domain_id', domainId);
+    if (mailboxId) params.set('mailbox_id', mailboxId);
+    const query = params.size ? `?${params.toString()}` : '';
+    return this.request<ApiResponse<AliasItem[]>>(`/admin/aliases${query}`);
+  }
+
+  async createAlias(data: { address: string; mailbox_id: string; is_enabled: boolean }): Promise<ApiResponse<AliasItem>> {
+    return this.request<ApiResponse<AliasItem>>('/admin/aliases', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  }
+
+  async updateAlias(id: string, data: { mailbox_id: string; is_enabled: boolean }): Promise<ApiResponse<AliasItem>> {
+    return this.request<ApiResponse<AliasItem>>(`/admin/aliases/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  }
+
+  async deleteAlias(id: string): Promise<void> {
+    return this.request<void>(`/admin/aliases/${id}`, { method: 'DELETE' });
   }
 
   async createDomain(

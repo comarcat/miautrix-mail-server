@@ -415,6 +415,11 @@ public class AppDbContext : DbContext
         {
             entity.Property(e => e.Address).HasColumnName("address");
             entity.Property(e => e.TargetAddress).HasColumnName("target_address");
+            entity.Property(e => e.MailboxId).HasColumnName("mailbox_id");
+            entity.Property(e => e.DomainId).HasColumnName("domain_id");
+            entity.Property(e => e.IsEnabled).HasColumnName("is_enabled").HasDefaultValue(true);
+            entity.HasOne<Mailbox>().WithMany().HasForeignKey(e => e.MailboxId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Miautrix.Mail.Domain.Domain>().WithMany().HasForeignKey(e => e.DomainId).OnDelete(DeleteBehavior.Restrict);
         });
 
         ConfigureTenantScoped<Group>(modelBuilder, "groups");

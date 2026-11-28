@@ -103,6 +103,19 @@ export interface AdminUserItem {
   must_change_password: boolean;
   is_service: boolean;
   mailbox_kind: string;
+  mailbox_id?: string | null;
+}
+
+export interface AliasItem {
+  id: string;
+  address: string;
+  domain_id: string;
+  mailbox_id: string;
+  mailbox_address: string;
+  mailbox_kind: string;
+  is_enabled: boolean;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface MailboxDelegate {

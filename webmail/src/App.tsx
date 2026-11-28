@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import type { Mailbox, MailboxAccount, SharedMailboxGroup, EmailMessage, Contact, CalendarEvent, SieveFilterRule } from './types';
+import type { Mailbox, MailboxAccount, SharedMailboxGroup, EmailMessage, Contact, CalendarEvent, SieveFilterRule, SendIdentity } from './types';
 import { InboxView } from './components/InboxView';
 import { ComposerView, type ComposeInitialState } from './components/ComposerView';
 import { ContactsView } from './components/ContactsView';
@@ -60,6 +60,7 @@ export const App: React.FC = () => {
   const [messages, setMessages] = useState<EmailMessage[]>([]);
   const [mailboxes, setMailboxes] = useState<Mailbox[]>([]);
   const [mailboxAccounts, setMailboxAccounts] = useState<MailboxAccount[]>([]);
+  const [composerAccounts, setComposerAccounts] = useState<Array<{ id: string; mailboxId: string; address: string; name?: string }>>([]);
   const [sharedMailboxGroups, setSharedMailboxGroups] = useState<SharedMailboxGroup[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
@@ -99,6 +100,22 @@ export const App: React.FC = () => {
       const primaryMailbox = accounts.find((m) => m.address.toLowerCase() === userEmail.toLowerCase()) ?? accounts[0];
       const sharedAccounts = accounts.filter((m) => m.id !== primaryMailbox.id && m.kind === 'shared');
       setMailboxAccounts(accounts);
+      const identitySets = await Promise.all(accounts.map(async (account) => {
+        try {
+          const response = await webmailClient.getSendIdentities(account.id);
+          return { account, identities: response.data };
+        } catch {
+          const canFallback = account.kind !== 'shared' || account.accessLevel === 'write';
+          return { account, identities: canFallback ? [{ address: account.address, kind: 'mailbox' as const, display_name: account.name }] : [] };
+        }
+      }));
+      const identities = identitySets.flatMap(({ account, identities: mailboxIdentities }) => mailboxIdentities.map((identity: SendIdentity) => ({
+        id: identity.kind === 'mailbox' ? account.id : `${account.id}:${identity.address.toLowerCase()}`,
+        mailboxId: account.id,
+        address: identity.address,
+        name: identity.display_name || identity.address,
+      })));
+      setComposerAccounts(identities);
       setSelectedMailboxAccount(primaryMailbox.id);
 
       // 2. Fetch Folders and other resources
@@ -263,8 +280,13 @@ export const App: React.FC = () => {
   };
 
   const handleReplyMessage = (message: EmailMessage) => {
+    const headerIdentities = [...(message.rawHeaders?.matchAll(/^(?:X-Original-To|Delivered-To):\s*(.+)$/gim) ?? [])]
+      .map((match) => match[1].trim());
+    const recipientIdentities = [...headerIdentities, ...message.to.map((recipient) => recipient.email), ...(message.cc ?? []).map((recipient) => recipient.email)];
+    const replyFrom = recipientIdentities.find((recipient) => composerAccounts.some((identity) => identity.address.toLowerCase() === recipient.toLowerCase()));
     setComposeInitialState({
       mode: 'reply',
+      fromAddress: replyFrom,
       to: message.from.email,
       cc: message.cc?.map((recipient) => recipient.email).join(', '),
       subject: /^re:/i.test(message.subject) ? message.subject : `Re: ${message.subject}`,
@@ -728,7 +750,7 @@ export const App: React.FC = () => {
         )}
         {activeTab === 'compose' && (
           <ComposerView
-            accounts={mailboxAccounts.filter((account) => account.address === currentUserEmail || (account.kind === 'shared' && account.accessLevel === 'write'))}
+            accounts={composerAccounts}
             defaultAccountId={writableComposeMailboxId()}
             initialState={composeInitialState}
             contacts={contacts}

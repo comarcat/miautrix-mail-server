@@ -87,7 +87,8 @@ public sealed class SenderAuthorizationService(AppDbContext db) : ISenderAuthori
         var normalized = addresses.ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (addresses.Count > 0)
         {
-            var aliases = await db.Aliases.Where(a => a.TenantId == tenantId && addresses.Select(x => x.ToLower()).Contains(a.TargetAddress.ToLower())).Select(a => a.Address).ToListAsync(ct);
+            var mailboxIds = await db.Mailboxes.Where(m => m.TenantId == tenantId && addresses.Contains(m.Address)).Select(m => m.Id).ToListAsync(ct);
+            var aliases = await db.Aliases.Where(a => a.TenantId == tenantId && a.IsEnabled && mailboxIds.Contains(a.MailboxId!.Value)).Select(a => a.Address).ToListAsync(ct);
             normalized.UnionWith(aliases);
         }
         return normalized;
@@ -96,8 +97,11 @@ public sealed class SenderAuthorizationService(AppDbContext db) : ISenderAuthori
     // 0=none, 1=Send As, 2=Send on Behalf; Send As takes precedence.
     private async Task<int> GetSharedPermissionAsync(Guid tenantId, Guid userId, string address, CancellationToken ct)
     {
-        var grant = await db.Mailboxes.Where(m => m.TenantId == tenantId && m.Kind == "shared" && m.Address.ToLower() == address.ToLower())
+        var directGrant = await db.Mailboxes.Where(m => m.TenantId == tenantId && m.Kind == "shared" && m.Address.ToLower() == address.ToLower())
             .Join(db.MailboxDelegates.Where(d => d.TenantId == tenantId && d.UserId == userId), m => m.Id, d => d.MailboxId, (_, d) => new { d.CanSendAs, d.CanSendOnBehalf }).FirstOrDefaultAsync(ct);
+        var aliasGrant = await db.Aliases.Where(a => a.TenantId == tenantId && a.IsEnabled && a.Address.ToLower() == address.ToLower() && a.MailboxId != null)
+            .Join(db.MailboxDelegates.Where(d => d.TenantId == tenantId && d.UserId == userId), a => a.MailboxId, d => (Guid?)d.MailboxId, (_, d) => new { d.CanSendAs, d.CanSendOnBehalf }).FirstOrDefaultAsync(ct);
+        var grant = directGrant ?? aliasGrant;
         return grant?.CanSendAs == true ? 1 : grant?.CanSendOnBehalf == true ? 2 : 0;
     }
 

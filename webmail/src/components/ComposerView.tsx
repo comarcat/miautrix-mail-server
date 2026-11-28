@@ -3,7 +3,7 @@ import type { Contact, MailSignature } from '../types';
 import { ContactPickerDialog } from './ContactPickerDialog';
 import { webmailClient } from './WebmailApiClient';
 
-interface ComposerAccount { id: string; address: string; name?: string }
+interface ComposerAccount { id: string; mailboxId?: string; address: string; name?: string }
 export interface ComposeInitialState {
   mode: 'new' | 'reply' | 'forward' | 'draft';
   to?: string;
@@ -14,6 +14,7 @@ export interface ComposeInitialState {
   bodyHtml?: string;
   draftId?: string;
   mailboxId?: string;
+  fromAddress?: string;
   attachments?: import('../types').EmailAttachment[];
 }
 interface ComposerViewProps {
@@ -42,7 +43,7 @@ const insertSignatureBeforeQuote = (html: string, signature?: MailSignature | nu
 };
 
 export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAccountId, initialState, contacts = [], onDiscardClick, onSendClick, onSent }) => {
-  const [fromMailboxId, setFromMailboxId] = useState(initialState?.mailboxId ?? defaultAccountId);
+  const [fromMailboxId, setFromMailboxId] = useState(initialState?.fromAddress ? accounts.find((account) => account.address.toLowerCase() === initialState.fromAddress?.toLowerCase())?.id ?? defaultAccountId : initialState?.mailboxId ?? defaultAccountId);
   const [to, setTo] = useState(initialState?.to ?? '');
   const [cc, setCc] = useState(initialState?.cc ?? '');
   const [bcc, setBcc] = useState(initialState?.bcc ?? '');
@@ -104,7 +105,10 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
     setContactPickerTarget(null);
   };
 
-  useEffect(() => setFromMailboxId(initialState?.mailboxId ?? defaultAccountId), [defaultAccountId, initialState?.mailboxId]);
+  useEffect(() => {
+    const matchingIdentity = initialState?.fromAddress ? accounts.find((account) => account.address.toLowerCase() === initialState.fromAddress?.toLowerCase()) : undefined;
+    setFromMailboxId(matchingIdentity?.id ?? initialState?.mailboxId ?? defaultAccountId);
+  }, [accounts, defaultAccountId, initialState?.mailboxId, initialState?.fromAddress]);
   useEffect(() => {
     dirtyRef.current = false;
     setTo(initialState?.to ?? ''); setCc(initialState?.cc ?? ''); setBcc(initialState?.bcc ?? '');
@@ -136,7 +140,7 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
   const saveDraft = async () => {
     if (!selectedAccount) return null;
     const html = finalHtml();
-    const res = await webmailClient.upsertDraft(selectedAccount.id, { draftId, from: selectedAccount.address, to, cc, bcc, subject: subject || '(No Subject)', body: htmlToText(html), bodyHtml: html });
+    const res = await webmailClient.upsertDraft(selectedAccount.mailboxId ?? selectedAccount.id, { draftId, from: selectedAccount.address, to, cc, bcc, subject: subject || '(No Subject)', body: htmlToText(html), bodyHtml: html });
     const result = (res as any)?.data ?? res;
     const id = result?.draftId ?? result?.draft_id;
     if (id) setDraftId(id);
@@ -154,7 +158,7 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
     setUploadError(null);
 
     try {
-      const res = await webmailClient.uploadDraftAttachments(selectedAccount.id, draftIdToUse, files);
+      const res = await webmailClient.uploadDraftAttachments(selectedAccount.mailboxId ?? selectedAccount.id, draftIdToUse, files);
       if (gen !== uploadGeneration) return; // stale upload; ignore
 
       setPersistedAttachments(res.data);
@@ -439,12 +443,12 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
       const draftIdToUse = draftId ?? id;
       if (!draftIdToUse) {
         // Fallback: send via old path if server didn't return a draft id.
-        await onSendClick({ mailboxId: selectedAccount.id, from: selectedAccount.address, to, cc, bcc, subject, body: text, bodyHtml: html });
+        await onSendClick({ mailboxId: selectedAccount.mailboxId ?? selectedAccount.id, from: selectedAccount.address, to, cc, bcc, subject, body: text, bodyHtml: html });
       } else {
         if (pendingAttachmentsRef.current.length && !isUploadingAttachments) {
           await uploadPendingAttachments(draftIdToUse);
         }
-        await webmailClient.sendDraft(selectedAccount.id, draftIdToUse, { from: selectedAccount.address, to, cc, bcc, subject: subject || '(No Subject)', body: text, bodyHtml: html });
+        await webmailClient.sendDraft(selectedAccount.mailboxId ?? selectedAccount.id, draftIdToUse, { from: selectedAccount.address, to, cc, bcc, subject: subject || '(No Subject)', body: text, bodyHtml: html });
       }
 
       if (autosaveRef.current) clearInterval(autosaveRef.current);
@@ -455,7 +459,7 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
       setStatus(`Send failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
     }
   };
-  const handleDiscard = async () => { if (selectedAccount && draftId) await webmailClient.discardDraft(selectedAccount.id, draftId).catch(() => undefined); onDiscardClick(); };
+  const handleDiscard = async () => { if (selectedAccount && draftId) await webmailClient.discardDraft(selectedAccount.mailboxId ?? selectedAccount.id, draftId).catch(() => undefined); onDiscardClick(); };
 
   return <div className="webmail-layout" style={{ background: '#f8fafc' }}>
     <div className="wm-header" style={{ padding: '10px 18px', borderBottom: '1px solid var(--neutral-border)' }}><div className="wm-compose-actions" style={{ marginBottom: 0 }}>
@@ -491,7 +495,7 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
               style={{ padding: 0, fontSize: 12 }}
               onClick={async () => {
                 if (!selectedAccount || !draftId) return;
-                await webmailClient.deleteDraftAttachment(selectedAccount.id, draftId, a.id).catch(() => undefined);
+                await webmailClient.deleteDraftAttachment(selectedAccount.mailboxId ?? selectedAccount.id, draftId, a.id).catch(() => undefined);
                 setPersistedAttachments((prev) => prev.filter((p) => p.id !== a.id));
               }}
               title="Remove attachment"

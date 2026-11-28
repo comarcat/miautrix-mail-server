@@ -5,12 +5,14 @@ using System.Net;
 using Microsoft.Extensions.Logging;
 using Miautrix.Mail.MailFlow;
 using Miautrix.Mail.Application.Mail.Mime;
+using Miautrix.Mail.Application.Mail;
 
 namespace Miautrix.Mail.Protocols.Smtp;
 
 public interface ISmtpInboundHandler
 {
     SmtpResponse HandleRcptTo(string recipientAddress, out Guid tenantId);
+    Task<(SmtpResponse Response, Guid TenantId)> HandleRcptToAsync(string recipientAddress, CancellationToken cancellationToken = default);
 
     Task<(SmtpResponse Response, SmtpQueueItem? QueueItem)> HandleDataAsync(
         Guid tenantId,
@@ -35,6 +37,7 @@ public sealed class SmtpInboundHandler : ISmtpInboundHandler
     private readonly ILogger<SmtpInboundHandler>? _logger;
     private readonly IMailFlowEngine? _mailFlowEngine;
     private readonly IMimeMessageParser? _mimeParser;
+    private readonly IRecipientResolver? _recipientResolver;
 
     public SmtpInboundHandler(
         ISmtpDomainValidator domainValidator,
@@ -43,7 +46,8 @@ public sealed class SmtpInboundHandler : ISmtpInboundHandler
         InboundAuthenticationOptions? authenticationOptions = null,
         ILogger<SmtpInboundHandler>? logger = null,
         IMailFlowEngine? mailFlowEngine = null,
-        IMimeMessageParser? mimeParser = null)
+        IMimeMessageParser? mimeParser = null,
+        IRecipientResolver? recipientResolver = null)
     {
         _domainValidator = domainValidator;
         _queueManager = queueManager;
@@ -52,16 +56,25 @@ public sealed class SmtpInboundHandler : ISmtpInboundHandler
         _logger = logger;
         _mailFlowEngine = mailFlowEngine;
         _mimeParser = mimeParser;
+        _recipientResolver = recipientResolver;
     }
 
-    public SmtpResponse HandleRcptTo(string recipientAddress, out Guid tenantId)
+    public async Task<(SmtpResponse Response, Guid TenantId)> HandleRcptToAsync(string recipientAddress, CancellationToken cancellationToken = default)
     {
-        if (!_domainValidator.IsDomainLocal(recipientAddress, out tenantId))
+        if (!_domainValidator.IsDomainLocal(recipientAddress, out var tenantId))
         {
             // Open-relay protection: reject recipient outside tenant domains
-            return SmtpResponse.RelayAccessDenied;
+            return (SmtpResponse.RelayAccessDenied, Guid.Empty);
         }
+        if (_recipientResolver is null) return (SmtpResponse.Ok, tenantId);
+        var resolved = await _recipientResolver.ResolveAsync(tenantId, recipientAddress, cancellationToken);
+        return (resolved.Kind == RecipientResolutionKind.Unknown ? SmtpResponse.InvalidRecipient : SmtpResponse.Ok, tenantId);
+    }
 
+    // Kept for direct protocol callers; SMTP listener uses the async resolver above.
+    public SmtpResponse HandleRcptTo(string recipientAddress, out Guid tenantId)
+    {
+        if (!_domainValidator.IsDomainLocal(recipientAddress, out tenantId)) return SmtpResponse.RelayAccessDenied;
         return SmtpResponse.Ok;
     }
 

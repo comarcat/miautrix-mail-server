@@ -31,3 +31,24 @@ describe('externally-created draft hydration', () => {
     expect(save).not.toHaveBeenCalled();
   });
 });
+
+describe('send identities', () => {
+  it('selects the addressed alias as the reply From identity', () => {
+    vi.spyOn(webmailClient, 'getSignatures').mockResolvedValue({ data: [] });
+    const { container } = render(
+      <ComposerView
+        accounts={[
+          { id: 'mailbox-1', address: 'owner@example.test', mailboxId: 'mailbox-1' },
+          { id: 'mailbox-1:sales', address: 'sales@example.test', mailboxId: 'mailbox-1' },
+        ]}
+        defaultAccountId="mailbox-1"
+        initialState={{ mode: 'reply', fromAddress: 'sales@example.test' }}
+        onDiscardClick={() => undefined}
+        onSendClick={async () => undefined}
+      />,
+    );
+    const from = container.querySelector('.from-selector select') as HTMLSelectElement;
+    expect(from.value).toBe('mailbox-1:sales');
+    expect(from.options[from.selectedIndex].textContent).toBe('sales@example.test');
+  });
+});

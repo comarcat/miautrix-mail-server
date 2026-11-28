@@ -5,6 +5,8 @@ using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
 using Miautrix.Mail.Web;
+using Miautrix.Mail.Protocols.Smtp;
+using Miautrix.Mail.Application.Mail;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -23,6 +25,84 @@ public sealed class CalendarServiceAccountTests : IClassFixture<WebApplicationFa
     public CalendarServiceAccountTests(WebApplicationFactory<Miautrix.Mail.Web.Program> factory)
     {
         _factory = factory;
+    }
+
+    [Fact]
+    public async Task Directory_contacts_never_include_alias_addresses()
+    {
+        var tenantId = Guid.NewGuid();
+        var user = CalendarTestHelpers.NewUser(email: $"owner-{Guid.NewGuid():N}@{tenantId:N}.test.local");
+        await CalendarTestHelpers.SeedTenantAsync(tenantId, "member", [user]);
+        try
+        {
+            var mailbox = await CalendarTestHelpers.SeedMailboxAsync(tenantId, user.Email);
+            await using (var db = CalendarTestHelpers.CreateContext())
+            {
+                var domain = await db.Domains.SingleAsync(x => x.TenantId == tenantId);
+                db.Aliases.Add(new Miautrix.Mail.Domain.Alias
+                {
+                    Id = Guid.NewGuid(), TenantId = tenantId, DomainId = domain.Id, MailboxId = mailbox,
+                    Address = $"public-{Guid.NewGuid():N}@{domain.Name}", TargetAddress = user.Email, IsEnabled = true,
+                    CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+                });
+                await db.SaveChangesAsync();
+            }
+
+            using var client = _factory.CreateClient();
+            using var response = await client.SendAsync(CalendarTestHelpers.Request(HttpMethod.Get, "/api/v1/contacts", tenantId, user.Id));
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var body = await response.Content.ReadAsStringAsync();
+            Assert.DoesNotContain("public-", body, StringComparison.OrdinalIgnoreCase);
+        }
+        finally { await CalendarTestHelpers.CleanupTenantAsync(tenantId); }
+    }
+
+    [Fact]
+    public async Task Recipient_resolver_maps_an_enabled_alias_to_its_mailbox_and_rejects_a_disabled_alias()
+    {
+        var tenantId = Guid.NewGuid();
+        var user = CalendarTestHelpers.NewUser();
+        await CalendarTestHelpers.SeedTenantAsync(tenantId, "member", [user]);
+        try
+        {
+            var mailboxId = await CalendarTestHelpers.SeedMailboxAsync(tenantId, user.Email);
+            await using var db = CalendarTestHelpers.CreateContext();
+            var domain = await db.Domains.SingleAsync(x => x.TenantId == tenantId);
+            var aliasAddress = $"alias-{Guid.NewGuid():N}@{domain.Name}";
+            var disabledAddress = $"disabled-{Guid.NewGuid():N}@{domain.Name}";
+            db.Aliases.AddRange(
+                new Miautrix.Mail.Domain.Alias { Id = Guid.NewGuid(), TenantId = tenantId, DomainId = domain.Id, MailboxId = mailboxId, Address = aliasAddress, TargetAddress = user.Email, IsEnabled = true },
+                new Miautrix.Mail.Domain.Alias { Id = Guid.NewGuid(), TenantId = tenantId, DomainId = domain.Id, MailboxId = mailboxId, Address = disabledAddress, TargetAddress = user.Email, IsEnabled = false });
+            await db.SaveChangesAsync();
+
+            var resolver = new RecipientResolver(db);
+            var resolved = await resolver.ResolveAsync(tenantId, aliasAddress);
+            var disabled = await resolver.ResolveAsync(tenantId, disabledAddress);
+            Assert.Equal(RecipientResolutionKind.Alias, resolved.Kind);
+            Assert.Equal(mailboxId, resolved.MailboxId);
+            Assert.Equal(RecipientResolutionKind.Unknown, disabled.Kind);
+
+            var queue = new UnusedQueueManager();
+            var inbound = new SmtpInboundHandler(new SmtpDomainValidator(db), queue, recipientResolver: resolver);
+            var (unknownResponse, _) = await inbound.HandleRcptToAsync($"unknown-{Guid.NewGuid():N}@{domain.Name}");
+            var (aliasResponse, _) = await inbound.HandleRcptToAsync(aliasAddress);
+            Assert.Equal(550, unknownResponse.Code);
+            Assert.Equal("5.1.1", unknownResponse.EnhancedCode);
+            Assert.Equal(250, aliasResponse.Code);
+            Assert.Equal(0, queue.Enqueued);
+        }
+        finally { await CalendarTestHelpers.CleanupTenantAsync(tenantId); }
+    }
+
+    private sealed class UnusedQueueManager : Miautrix.Mail.Queue.ISmtpQueueManager
+    {
+        public int Enqueued { get; private set; }
+        public Task<Miautrix.Mail.Domain.SmtpQueueItem> EnqueueAsync(Guid tenantId, string sender, string recipient, string rawMessage, Miautrix.Mail.Domain.QueueDirection direction, string? subject = null, CancellationToken cancellationToken = default, string? sourceIp = null)
+        {
+            Enqueued++;
+            throw new InvalidOperationException("RCPT validation must not enqueue mail.");
+        }
+        public Task<Miautrix.Mail.Domain.SmtpDeliveryAttempt> RecordDeliveryAttemptAsync(Guid queueItemId, bool success, string? errorMessage = null, int? responseCode = null, CancellationToken cancellationToken = default, bool permanentFailure = false) => throw new NotSupportedException();
     }
 
     [Fact]
