@@ -253,7 +253,7 @@ Licensed metric: **active mailboxes**. Domains, aliases, groups, mail-flow rules
 | T6 | Aliases end to end: admin CRUD API + screen; inbound alias → mailbox resolution; RCPT-time unknown-recipient `550 5.1.1`; webmail From picker with aliases; reply from the alias it was sent to | 7 | T1, T2, T3, T4 merged | **A5** wave 2 | M–L |
 | T7 | Licensing: DLL integration, Linux fingerprint, `License*` migration, activation/check-in service, edition entitlements, quota on mailbox creation, revoked → stop services, owner-only Licensing screen | 4 | T1 (owner-only permission model), T2 (AdminService churn) | **A6** wave 2 | L |
 | T8 | Honesty fixes from the T5 list (every other admin screen wired or "Not available yet") | 5 | T3, T5 | **A7** wave 2 | S–M |
-| T9 | (Optional) IMAP4rev2 Partial MUST rows | carried | T4 (IMAP CREATE check) | **A8** wave 2, or defer to v2.5 | L |
+| T9 | ~~IMAP4rev2~~ moved to v3 (owner, 2026-11-28) | — | — | — | — |
 | T10 | Integration: fresh-DB full suite, migrations in order, smoke test, docs/CHANGELOG/ERRORS/handoff, deploy notes, owner review list for disabled block rules and shared-mailbox personal folders | all | all | Coordinator, wave 3 | M |
 
 ### Path
@@ -269,7 +269,6 @@ wave 1  A1 T1 access isolation ──────┐            │  T5 sweep (c
 wave 2  A5 T6 aliases (needs T1,T2,T3,T4) ───┐
         A6 T7 licensing (needs T1,T2) ───────┤
         A7 T8 honesty fixes (needs T3,T5) ───┤
-        A8 T9 IMAP4rev2 (optional) ──────────┤
                                              ▼
 wave 3  T10 integration, docs, release (coordinator)
 ```
@@ -279,24 +278,32 @@ wave 3  T10 integration, docs, release (coordinator)
 ### Parallelism
 
 - **Wave 1: 4 agents** (A1–A4) plus the coordinator (T0, T5, merges).
-- **Wave 2: 3 agents** (A5–A7), **4** if IMAP4rev2 (A8) is included.
-- **Total: 7 agents** (8 with IMAP4rev2); at most 4 running at once.
+- **Wave 2: 3 agents** (A5–A7).
+- **Total: 7 agents**; at most 4 running at once. (IMAP4rev2 moved to v3.)
 
 ### Conflict rules for parallel work
 
 - **Migrations:** A1 (role grants, if a migration is needed), A2 (rule columns), A5 (alias columns), A6 (`License*`). Each agent adds its own migration; the coordinator merges in order T1 → T2 → T6 → T7 and regenerates `AppDbContextModelSnapshot` on each merge. Forward-only and idempotent as always.
-- **Shared files:** `MailboxService` (A1 access, A4 folders: different methods), `InboundQueueDispatcher` (A2 now, A5 later: sequential by design), `admin/src/api/client.ts` (A3 now, A5/A6/A7 later), `AdminService` (A2 simulate now, A6/A7 later), `ImapEngine` (A4 small check, A8 later).
+- **Shared files:** `MailboxService` (A1 access, A4 folders: different methods), `InboundQueueDispatcher` (A2 now, A5 later: sequential by design), `admin/src/api/client.ts` (A3 now, A5/A6/A7 later), `AdminService` (A2 simulate now, A6/A7 later), `ImapEngine` (A4 small check only).
 - Every agent: its own worktree and branch, test env only (dev DB or `miautrix_test_*` throwaway DBs), no `-pro`, no SSH/app server, no deploys, no push.
 
-### Owner decisions needed before wave 1
+### Owner decisions (2026-11-28)
 
-1. **Rules:** inbound only, and a form editor with a read-only flow view? (recommended)
-2. **Rule Designer edition gating:** Professional and above, or ungated in v2.4? (recommended: build ungated; gate in T7 through the entitlement map)
-3. **Mailbox access:** admins and owners get **no** mail-content access by role; they must add an explicit, audited delegation? (recommended)
-4. **Aliases:** each alias points to exactly one mailbox (user or shared); distribution to many is a group, not an alias; alias domains must be hosted domains; no catch-all in v2.4; only admins create aliases? (recommended)
-5. **Unknown recipients:** reject at SMTP RCPT with `550 5.1.1` instead of accepting and dead-lettering? (recommended)
-6. **Licensing:** `MaxUsers` counts active **user** mailboxes (shared mailboxes and aliases free)? Check-in at start plus the signed policy interval (`CheckIntervalHours`, 24 h in the sample) rather than monthly? Our own Linux fingerprint (the guide allows "equivalent stable values")? DLL vendored under `lib/` as a reference (no NuGet feed exists)?
-7. **IMAP4rev2:** include in v2.4 (A8), or defer to v2.5?
+1. **Rules:** inbound only in v2.4, form editor plus a read-only flow view. **Outbound rules are the next phase** (keep `direction` in schema v1 so outbound needs no schema change).
+2. **Rule Designer edition:** open to all editions in v2.4; gated later through the licensing entitlement map (T7).
+3. **Mailbox access:** admins and owners get **no** mail-content access by role. Access requires an explicit delegation, and granting it is audited.
+4. **Aliases:**
+   - each alias points to exactly one mailbox (user or shared); **a mailbox can have many aliases**;
+   - aliases are **external-facing addresses**: they receive mail and can be used as From, but they **never appear in the directory / address book / autocomplete** as an address. Sending to many people remains a group;
+   - alias addresses only on hosted domains; no catch-all;
+   - created and managed by **admins and owners** only (permission-checked, audited).
+5. **Unknown recipients:** rejected at SMTP `RCPT TO` with `550 5.1.1 User unknown` (a recipient is known if it is an active mailbox, an alias, or a group on a hosted domain).
+6. **Licensing:**
+   - the cap (`MaxUsers`) counts active **user** mailboxes only; shared mailboxes and aliases are free;
+   - validate at every service start, then on the signed policy interval, **capped at 30 days** (never less often than once a month);
+   - Miautrix Mail supplies its own stable Linux machine identity;
+   - **DLL location (coordinator decision):** vendor it at `lib/MiautrixLicensingClient/2.1.0/` (DLL + `SHA256SUMS` + a README with source and version), referenced with a `HintPath` from the licensing infrastructure project and marked binary in `.gitattributes`. Do **not** vendor `System.Management`/`System.CodeDom`; never call `HardwareFingerprint.Read()` (Windows WMI). If the compiler needs `System.Management`, use a `PackageReference` on the .NET 10 major. Reason: there is no NuGet feed for it; a versioned folder with a checksum is reproducible and easy to swap for a package later. The `licensing/` zip itself stays uncommitted.
+7. **IMAP4rev2:** **moved out of v2.4 to v3** (not a priority). T9 / agent A8 are dropped. v2.4 therefore uses **7 agents, at most 4 at once**.
 
 ## Owner questions
 
