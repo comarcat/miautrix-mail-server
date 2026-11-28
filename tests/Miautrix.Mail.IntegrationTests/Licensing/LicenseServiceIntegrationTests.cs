@@ -264,6 +264,7 @@ public sealed class LicenseServiceIntegrationTests(IsolatedPostgresFixture postg
         services.AddLogging();
         services.AddScoped<ISmtpSubmissionHandler, TestSubmissionHandler>();
         services.AddScoped<ISmtpInboundHandler, TestInboundHandler>();
+        services.AddScoped<IRecipientResolver, RecipientResolver>();
         services.AddScoped<AppDbContext>(_ => h.CreateNewContext());
         services.AddScoped<ILicenseService>(sp => h.CreateService(sp.GetRequiredService<AppDbContext>()));
         services.AddSingleton<ILicenseSuspensionProbe, LicenseSuspensionProbe>();
