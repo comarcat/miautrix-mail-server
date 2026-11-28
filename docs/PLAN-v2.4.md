@@ -128,9 +128,17 @@ Backups (originally #3) was a missing permission and is resolved by the owner; t
 
 The schema (step 1) is written first and frozen, so the backend and UI can proceed in parallel.
 
-### WP4 — Licensing (LAST in v2.4; waiting on the owner's LicensingApi change)
+### WP4 — Licensing (wave 2; LicensingApi change delivered as client 2.1.0)
 
-**Review on 2026-11-28:** the owner added an updated `licensing/MiautrixLicensingClient.zip` (2026-11-26) with the suggested improvements (edition/version in the licence, and related changes). Review it: the new licence XML fields, edition and mailbox limit, the Linux fingerprint support, check-in policy, and the API surface. Then close the WP4 "Still open" items that it answers. The two reference `.md` files are no longer in `licensing/`; the zip is the source.
+**Reviewed 2026-11-28: `MiautrixLicensingClient` 2.1.0** (from `licensing/MiautrixLicensingClient.zip`):
+- targets .NET 10; depends on `System.Management` 8.0 (Windows-only WMI, used only by `HardwareFingerprint.Read()`);
+- the signed XML (`urn:licensing:v1`) now carries **`ProductId`, `VersionId`, `VersionName`** (the edition, e.g. "Professional") and optional **`MaxUsers`** (per-licence cap, absent when unlimited);
+- `ActivationResultData.VersionId` is returned on activate and check-in, including `Locked`;
+- `Policy`: `CheckIntervalHours`, `GraceDays`, `SubscriptionGraceDays` come from the server (sample 24 h / 7 / 3);
+- the guide allows supplying "equivalent stable values" for hardware, so a Linux fingerprint built by Miautrix Mail is supported; never random or changing values;
+- the guide recommends a project or package reference over copying the DLL.
+
+This closes: the edition source (`VersionName`), the mailbox allowance (`MaxUsers`, else the edition default), and the check-in interval (the signed policy). Remaining choices are in "Owner decisions needed" (question 6).
 
 **Owner decisions (2026-11-25):**
 - **Editions = product versions** in the Miautrix Licensing service (Community, Professional, Enterprise, MSP).
@@ -200,13 +208,17 @@ Licensed metric: **active mailboxes**. Domains, aliases, groups, mail-flow rules
 
 **Deferred (owner to define, not v2.4 code unless decided):** what happens to a user's personal folders when the user is deleted and their address is converted to a shared mailbox. Options: (a) convert them into ordinary folders of the new shared mailbox (an explicit exception to the rule), (b) merge their messages into the shared Archive under a folder-name tag, (c) export them to a backup and drop them. This needs a decision before the delete-user → shared-mailbox flow is built or changed.
 
-### WP7 — Mail aliases (to be planned with the owner on 2026-11-28)
+### WP7 — Mail aliases (wave 2)
 **Owner request:** add mail aliases to the platform, and let users send from their aliases in the webmail.
 
 **What exists today:**
 - an `Alias` entity / `aliases` table (`Address`, `TargetAddress`, tenant-scoped; `Entities.cs:306`);
 - `SenderAuthorizationService` already lets a mailbox send as its own aliases (covered by `SenderAuthorizationTests`), and `SieveDeliveryService` uses aliases to skip vacation replies to own addresses;
-- **missing:** no admin screen or API to manage aliases, no inbound delivery to an alias address found yet (to verify), and no "From" picker in the webmail compose.
+- **missing (verified 2026-11-28):**
+  - no admin API or screen to manage aliases;
+  - **mail sent to an alias is not delivered:** `InboundQueueDispatcher.cs:268` looks up only `mailboxes.address`, so an alias recipient is dead-lettered as "Recipient mailbox not found";
+  - **unknown recipients are never rejected at SMTP:** `SmtpResponse.InvalidRecipient` (`550 5.1.1`) is defined but unused, so mail to any address on a hosted domain is accepted and then dead-lettered silently;
+  - the webmail compose already has a From account picker (`App.tsx:747`: own mailbox plus shared mailboxes with write); aliases are not in it.
 
 **Scope to define on Saturday:** admin CRUD (per domain, domain combo), inbound routing of alias → mailbox (SMTP RCPT, Cloudflare webhook, IMAP/autodiscovery unaffected), webmail compose From selector (own address, aliases, shared mailboxes with Send As), replies defaulting to the alias the message was sent to, Sent-folder placement, licensing (aliases are never licensed, architecture §36), and tests.
 
@@ -226,17 +238,65 @@ Licensed metric: **active mailboxes**. Domains, aliases, groups, mail-flow rules
 - **Acceptance:** each user sees only their own mailbox plus shared mailboxes they are delegated to, in the webmail and in IMAP, and direct API calls by ID to anything else return 404 and are audited.
 - **Docs:** ERRORS_AND_ISSUES entry and a CHANGELOG security note; consider a review of audit logs for past cross-mailbox access after the fix.
 
-## Suggested order
+## Execution plan (2026-11-28)
 
-0. **WP8** mailbox access isolation, early in v2.4 (owner: no hotfix, server is internal only); a release blocker for any wider use.
-1. **WP1** as **v2.3.1** (days, low risk; fixes Mail Flow and Shared Mailboxes).
-2. **WP6** personal folders (with WP1 if the fix is small), then **WP5** sweep, so we know the full list of admin gaps before committing scope.
-3. **WP2 + WP3 Rule Designer** (phases A–D) as the core of v2.4.
-4. **WP4** licensing **last**, after the owner finishes the LicensingApi version change.
+### Task graph
 
-5. **WP7** mail aliases: position decided in the 2026-11-28 planning session.
+| ID | Task | WP | Depends on | Agent / wave | Size |
+|---|---|---|---|---|---|
+| T0 | Freeze contracts: rule schema v1 + rules API DTOs; alias API DTOs; mailbox-access model; licence state model | 2, 7, 8, 4 | owner answers below | Coordinator, wave 0 | S |
+| T1 | Mailbox access isolation: confirm leak on dev DB, fix `AssertMailboxAccess`, role grants, calendar/send checks, security tests | 8 | T0 | **A1** wave 1 | M |
+| T2 | Rules engine backend: schema v1, migration, safe engine, SMTP DATA reject, webhook, dispatcher actions, real simulate, trace/audit, block rules shipped disabled | 2 (A+B) | T0 | **A2** wave 1 | L |
+| T3 | Admin UI: WP1 quick fixes + admin API contract test, then Rule Designer UI (list, form editor, flow view, test panel, broad-reject warning) | 1, 3 (C) | T0 (schema frozen) | **A3** wave 1 | M–L |
+| T4 | Personal folders: webmail always targets the primary mailbox, dialog, errors, typo, sidebar order; server + IMAP refuse custom folders on shared mailboxes; cleanup CLI | 6 | T0 | **A4** wave 1 | M |
+| T5 | Admin honesty sweep, read-only audit producing the gap list | 5 | — | Coordinator, wave 1 | S |
+| T6 | Aliases end to end: admin CRUD API + screen; inbound alias → mailbox resolution; RCPT-time unknown-recipient `550 5.1.1`; webmail From picker with aliases; reply from the alias it was sent to | 7 | T1, T2, T3, T4 merged | **A5** wave 2 | M–L |
+| T7 | Licensing: DLL integration, Linux fingerprint, `License*` migration, activation/check-in service, edition entitlements, quota on mailbox creation, revoked → stop services, owner-only Licensing screen | 4 | T1 (owner-only permission model), T2 (AdminService churn) | **A6** wave 2 | L |
+| T8 | Honesty fixes from the T5 list (every other admin screen wired or "Not available yet") | 5 | T3, T5 | **A7** wave 2 | S–M |
+| T9 | (Optional) IMAP4rev2 Partial MUST rows | carried | T4 (IMAP CREATE check) | **A8** wave 2, or defer to v2.5 | L |
+| T10 | Integration: fresh-DB full suite, migrations in order, smoke test, docs/CHANGELOG/ERRORS/handoff, deploy notes, owner review list for disabled block rules and shared-mailbox personal folders | all | all | Coordinator, wave 3 | M |
 
-Carried over from v2.3: the **IMAP4rev2** Partial MUST rows (`docs/IMAP4rev2-v2.3-Audit.md`, ERRORS §13.21) can run as a separate parallel package.
+### Path
+
+```
+wave 0  T0 contracts (coordinator) ───────────────┐
+                                                  │
+wave 1  A1 T1 access isolation ──────┐            │  T5 sweep (coordinator, read-only)
+        A2 T2 rules backend ─────────┤            │        │
+        A3 T3 WP1 + designer UI ─────┤            │        │
+        A4 T4 personal folders ──────┤            │        │
+                                     ▼            ▼        ▼
+wave 2  A5 T6 aliases (needs T1,T2,T3,T4) ───┐
+        A6 T7 licensing (needs T1,T2) ───────┤
+        A7 T8 honesty fixes (needs T3,T5) ───┤
+        A8 T9 IMAP4rev2 (optional) ──────────┤
+                                             ▼
+wave 3  T10 integration, docs, release (coordinator)
+```
+
+**Critical path:** T0 → T2 rules backend (largest) → T6 aliases (same dispatcher code) → T10.
+
+### Parallelism
+
+- **Wave 1: 4 agents** (A1–A4) plus the coordinator (T0, T5, merges).
+- **Wave 2: 3 agents** (A5–A7), **4** if IMAP4rev2 (A8) is included.
+- **Total: 7 agents** (8 with IMAP4rev2); at most 4 running at once.
+
+### Conflict rules for parallel work
+
+- **Migrations:** A1 (role grants, if a migration is needed), A2 (rule columns), A5 (alias columns), A6 (`License*`). Each agent adds its own migration; the coordinator merges in order T1 → T2 → T6 → T7 and regenerates `AppDbContextModelSnapshot` on each merge. Forward-only and idempotent as always.
+- **Shared files:** `MailboxService` (A1 access, A4 folders: different methods), `InboundQueueDispatcher` (A2 now, A5 later: sequential by design), `admin/src/api/client.ts` (A3 now, A5/A6/A7 later), `AdminService` (A2 simulate now, A6/A7 later), `ImapEngine` (A4 small check, A8 later).
+- Every agent: its own worktree and branch, test env only (dev DB or `miautrix_test_*` throwaway DBs), no `-pro`, no SSH/app server, no deploys, no push.
+
+### Owner decisions needed before wave 1
+
+1. **Rules:** inbound only, and a form editor with a read-only flow view? (recommended)
+2. **Rule Designer edition gating:** Professional and above, or ungated in v2.4? (recommended: build ungated; gate in T7 through the entitlement map)
+3. **Mailbox access:** admins and owners get **no** mail-content access by role; they must add an explicit, audited delegation? (recommended)
+4. **Aliases:** each alias points to exactly one mailbox (user or shared); distribution to many is a group, not an alias; alias domains must be hosted domains; no catch-all in v2.4; only admins create aliases? (recommended)
+5. **Unknown recipients:** reject at SMTP RCPT with `550 5.1.1` instead of accepting and dead-lettering? (recommended)
+6. **Licensing:** `MaxUsers` counts active **user** mailboxes (shared mailboxes and aliases free)? Check-in at start plus the signed policy interval (`CheckIntervalHours`, 24 h in the sample) rather than monthly? Our own Linux fingerprint (the guide allows "equivalent stable values")? DLL vendored under `lib/` as a reference (no NuGet feed exists)?
+7. **IMAP4rev2:** include in v2.4 (A8), or defer to v2.5?
 
 ## Owner questions
 
