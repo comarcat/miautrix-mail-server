@@ -1,6 +1,6 @@
 # Plan — Miautrix Mail Server v2.4 (admin console)
 
-**Status:** planning only; nothing is implemented yet. Base: v2.3 (`main` = `017a549`, deployed 2026-11-25).
+**Status:** implemented and verified on `v24-integration` (2026-11-28); awaiting owner review. See `docs/HANDOFF-v2.4.md`.
 **Theme:** make every admin screen real. Today several screens look finished but call wrong endpoints, filter incorrectly, or show hardcoded data.
 
 ## Findings (root causes from the code)

@@ -2,11 +2,74 @@
 
 All notable changes to this project are documented here.
 
-## [Unreleased] — v2.4.0
+## [2.4.0] - 2026-11-28
+
+Four idempotent migrations: deploy with `-RunMigrations`. Two new optional `.env` settings, validated at boot:
+- `MIAUTRIX_LICENSING_URL` (default `https://licensing-api.miautrix.tech`);
+- `MIAUTRIX_LICENSE_COMMUNITY_MAX_USERS` (default `5`).
+
+Handoff, with the owner steps before and after deploy: `docs/HANDOFF-v2.4.md`.
+
+### Security
+- **Mailbox access isolation** (ERRORS §13.22). The tenant-wide `mailbox.read`/`mailbox.update` permissions no longer grant mail content.
+  - Messages, folders, sending, drafts, calendar and IMAP are available only to the mailbox owner or an explicit shared-mailbox delegate (read or write). This applies to admins and owners too.
+  - The member and operator roles lost those grants (`V24_Access_RoleGrants`).
+  - Before this, any member could list, and likely read, every mailbox in the tenant.
 
 ### Added
-- Mail aliases can be managed per hosted domain, deliver to a user or shared mailbox, and be selected as a permitted webmail From identity. Unknown recipients on hosted domains are rejected at SMTP RCPT with `550 5.1.1`.
-- Installation licensing with signed activation/check-in, Linux hardware fingerprinting, owner-only licensing API and admin controls, mailbox quota enforcement, and suspension handling.
+- **Mail Flow rules engine and Rule Designer.**
+  - **Schema v1 and API:** rule schema v1, validated on save, with an admin API at `/api/v1/admin/mail/rules` (CRUD, order, enable/disable, simulate, dry-run, fired).
+  - **Where rules run:**
+    - reject at SMTP DATA (real 550/554) and on the Cloudflare webhook;
+    - delivery actions after antispam and before user Sieve: quarantine, folder, junk, spam score, headers, subject tag, redirect, BCC.
+  - **Safety:**
+    - fail-open on engine errors;
+    - invalid rules are skipped;
+    - fired rules are traced per message;
+    - all changes are audited.
+  - **Admin Rule Designer:**
+    - rules list (reorder, enable, duplicate, delete);
+    - form editor and read-only flow view;
+    - test panel using the real engine trace;
+    - broad-reject warning;
+    - dry-run count before enabling.
+
+  Migration `V24_MailFlow_RulesV1`.
+- **Mail aliases.**
+  - Admin/owner-managed (admin → Aliases): one target mailbox per alias, many per mailbox, hosted domains only, no catch-all, hidden from the directory.
+  - Delivered with `X-Original-To`.
+  - The webmail From picker lists aliases, and replies default to the address the mail was sent to.
+
+  Migration `V24_Aliases_Mailbox`; duplicate legacy addresses are resolved by keeping the oldest enabled.
+- **Licensing.**
+  - Owner-only admin → Licensing (key entry, activation, check-in, edition, cap, events), using MiautrixLicensingClient 2.1.0 (vendored under `lib/`) with a Linux machine identity.
+  - Validated at every start, then on the licence interval, at least monthly.
+  - No licence means Community: 5 active user mailboxes. Shared mailboxes and aliases are free, and over the cap only new user mailboxes are refused.
+  - If the licensing service is unreachable, mail keeps flowing.
+  - Revoked, or expired past grace: mail services stop and data is untouched.
+
+  Migration `V24_Licensing_Tables`.
+- **CLI:** `folders shared-custom list | move | delete` for personal folders found on shared mailboxes.
+
+### Changed
+- Unknown recipients on hosted domains are rejected at SMTP `RCPT TO` with `550 5.1.1 User unknown`. They were accepted and then silently dead-lettered.
+- Quarantine "Block sender domain" rules are now enforced (550 5.7.1). Blocks created before v2.4 are migrated **disabled, marked "Review before enabling"**.
+- Personal folders are allowed only in the user's own mailbox, never on shared mailboxes (API and IMAP).
+
+### Fixed
+- **Admin → Mail Flow** returned 404: the admin client called the webmail Sieve API path.
+- **Admin → Shared Mailboxes:** the domain filter didn't filter (arguments swapped).
+- **Webmail Personal Folders:**
+  - folders were created, moved or deleted in whichever mailbox was open (for example a shared mailbox);
+  - the browser prompts are replaced by a dialog;
+  - errors are now shown;
+  - the "Fersonal" typo and the sidebar order are fixed.
+- Mail sent to an alias was dead-lettered as "Recipient mailbox not found".
+
+### Moved out of v2.4
+- **Admin honesty fixes** (Reports, Identity, System, Dashboard show invented data): v2.5, after owner review (PLAN-v2.4 WP5).
+- **Outbound rules:** next phase.
+- **IMAP4rev2:** v3.
 
 ## [2.3.0] - 2026-11-25
 

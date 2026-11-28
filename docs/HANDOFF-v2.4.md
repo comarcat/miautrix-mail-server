@@ -1,6 +1,6 @@
 # Handoff — Miautrix Mail Server v2.4
 
-**Status:** integrated on branch `v24-integration`, verified, **not pushed and not deployed**. Production runs v2.3. Previous handoff: `docs/HANDOFF-v2.3.md`.
+**Status:** integrated on branch `v24-integration`, verified, **not pushed and not deployed** (awaiting owner review). Production runs v2.3. Previous handoff: `docs/HANDOFF-v2.3.md`.
 
 - Plan and owner decisions: `docs/PLAN-v2.4.md`.
 - Frozen contracts: `docs/v2.4-contracts.md`.
@@ -66,7 +66,21 @@ scripts/deploy-release.ps1 -Status
 
 ## Verification (fresh throwaway PostgreSQL, all migrations from empty)
 
-See the final run in the coordinator report. Every worker also ran the full suites on its branch.
+Final run on `v24-integration` (13ca3f1), 2026-11-28:
+
+| Check | Result |
+|---|---|
+| `dotnet build Miautrix.Mail.sln -warnaserror` | 0 warnings, 0 errors |
+| Migrations from empty | all applied; `has-pending-model-changes`: none |
+| Unit | 323/323 |
+| Integration | 177/177 |
+| Protocol | 44/44 |
+| Security | 9/9 |
+| End-to-end | 1/1 |
+| Admin (vitest) / build | 35/35 / OK |
+| Webmail (vitest) / build | 26/26 / OK |
+
+Every worker also ran the full suites on its own branch.
 
 ## Known issues / follow-ups
 

@@ -56,6 +56,17 @@ Cleanup runs only after a successful verification marker. `cleanup --keep 2` ret
 - **After deploy:** run `messages reparse --tenant all` (dry run first) with `.env` loaded in a subshell; see `docs/HANDOFF-v2.1.md` and TROUBLESHOOTING §18.
 - **Before switching a domain to `direct`:** outbound port 25 reachable, PTR matches the EHLO name, SPF includes the server IP, DKIM TXT published (TROUBLESHOOTING §17).
 
+## v2.4 upgrade notes
+
+- **Four idempotent migrations:** deploy with `-RunMigrations`.
+- **Optional `.env`:** `MIAUTRIX_LICENSING_URL` (default `https://licensing-api.miautrix.tech`), `MIAUTRIX_LICENSE_COMMUNITY_MAX_USERS` (default `5`). Outbound HTTPS to the licensing API is needed for activation and check-in.
+- **Mailbox access changes:** admins and owners no longer see shared mailboxes by role. Add delegates in admin → Shared Mailboxes right after the deploy.
+- **Licence:** with no licence the server runs as Community (5 active user mailboxes). Activate in admin → Licensing (owner).
+- **Mail Flow:** review the migrated "Block sender domain" rules (disabled, "Review before enabling").
+- **Shared-mailbox folders:** `folders shared-custom list --tenant all`, then `move`/`delete` (dry run first).
+- **Rollback** to v2.3 code is possible, but the member/operator calendar returns 404 until the removed role grants are restored. See `docs/HANDOFF-v2.4.md`.
+- Run the smoke test after deploy.
+
 ## v2.3 upgrade notes
 
 - **No migrations and no `.env` changes;** deploy without `-RunMigrations`.
