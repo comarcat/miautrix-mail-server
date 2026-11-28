@@ -24,6 +24,18 @@ public sealed record LicensingOptions(string BaseUrl, int CommunityMaxUsers)
     }
 }
 
+/// <summary>Supplies the public key used to verify signed license files.</summary>
+public interface ILicensePublicKeyProvider
+{
+    string PublicKeyPem { get; }
+}
+
+/// <summary>Production public key. Keep this bound to the vendored client key in every host.</summary>
+public sealed class EmbeddedLicensePublicKeyProvider : ILicensePublicKeyProvider
+{
+    public string PublicKeyPem => Keys.LicensingPublicKeyPem;
+}
+
 /// <summary>The HTTP boundary around the vendored activation API. Tests may replace this boundary.</summary>
 public interface ILicensingApiClient
 {
@@ -54,11 +66,14 @@ public sealed class LicenseService : ILicenseService
     private readonly IDataProtector _protector;
     private readonly LicensingOptions _options;
     private readonly ILogger<LicenseService> _logger;
+    private readonly ILicensePublicKeyProvider _publicKey;
 
     public LicenseService(AppDbContext db, ILicensingApiClient api, IHardwareFingerprintProvider hardware,
-        IDataProtectionProvider protection, LicensingOptions options, ILogger<LicenseService> logger)
+        IDataProtectionProvider protection, LicensingOptions options, ILogger<LicenseService> logger,
+        ILicensePublicKeyProvider publicKey)
     {
         _db = db; _api = api; _hardware = hardware; _options = options; _logger = logger;
+        _publicKey = publicKey;
         _protector = protection.CreateProtector("Miautrix.Mail.Licensing.v1");
     }
 
@@ -247,6 +262,17 @@ public sealed class LicenseService : ILicenseService
 
     public Task CheckinAtStartupAsync(CancellationToken ct = default) => CheckinAsync(ct);
 
+    public async Task RecordAdminActionAsync(Guid tenantId, Guid userId, string action, CancellationToken ct = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        _db.AuditLogs.Add(new AuditLog
+        {
+            Id = Guid.NewGuid(), TenantId = tenantId, ActorId = userId, Action = $"license.{action}",
+            TargetType = "installation_license", DetailsJson = "{}", CreatedAt = now, UpdatedAt = now
+        });
+        await _db.SaveChangesAsync(ct);
+    }
+
     public async Task<bool> IsSuspendedAsync(CancellationToken ct = default)
     {
         var license = await GetLicenseAsync(ct);
@@ -282,7 +308,7 @@ public sealed class LicenseService : ILicenseService
     {
         try
         {
-            using var rsa = RSA.Create(); rsa.ImportFromPem(Keys.LicensingPublicKeyPem);
+            using var rsa = RSA.Create(); rsa.ImportFromPem(_publicKey.PublicKeyPem);
             var parsed = LicenseFile.VerifyAndParse(file, rsa);
             if (!parsed.SignatureVerified || !parsed.MatchesHardware(hardware))
                 throw new CryptographicException("License signature or hardware verification failed.");
@@ -295,7 +321,15 @@ public sealed class LicenseService : ILicenseService
         }
     }
 
-    private async Task<InstallationLicense?> GetLicenseAsync(CancellationToken ct) => await _db.InstallationLicenses.FirstOrDefaultAsync(ct);
+    private async Task<InstallationLicense?> GetLicenseAsync(CancellationToken ct)
+    {
+        // Hosted listeners keep a scoped service/context alive for the process lifetime. Refresh
+        // the singleton row on every status probe so a check-in performed by a later scope can
+        // resume those listeners without leaving a stale tracked "Suspended" row behind.
+        foreach (var entry in _db.ChangeTracker.Entries<InstallationLicense>().ToArray())
+            entry.State = EntityState.Detached;
+        return await _db.InstallationLicenses.FirstOrDefaultAsync(ct);
+    }
 
     private async Task<InstallationLicense> GetOrCreateLicenseAsync(CancellationToken ct)
     {

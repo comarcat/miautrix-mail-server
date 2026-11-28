@@ -5,6 +5,21 @@ using Microsoft.Extensions.Logging;
 
 namespace Miautrix.Mail.Licensing;
 
+/// <summary>Creates a short-lived license-service scope for long-running worker components.</summary>
+public interface ILicenseSuspensionProbe
+{
+    Task<bool> IsSuspendedAsync(CancellationToken cancellationToken = default);
+}
+
+public sealed class LicenseSuspensionProbe(IServiceScopeFactory scopeFactory) : ILicenseSuspensionProbe
+{
+    public async Task<bool> IsSuspendedAsync(CancellationToken cancellationToken = default)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ILicenseService>().IsSuspendedAsync(cancellationToken);
+    }
+}
+
 public sealed class LicenseCheckinHostedService(IServiceScopeFactory scopeFactory, ILogger<LicenseCheckinHostedService> logger) : BackgroundService
 {
     public override async Task StartAsync(CancellationToken cancellationToken)

@@ -57,6 +57,49 @@ public class LicensingQuotaTests : IClassFixture<IsolatedPostgresFixture>
     }
 
     [Fact]
+    public async Task NoLicense_RefusesSixthActiveUser_ButAllowsSharedMailboxesAndAliases()
+    {
+        var tenantId = Guid.NewGuid();
+        var domainId = Guid.NewGuid();
+        var host = tenantId.ToString("N");
+        await using var db = IsolatedPostgresFixture.CreateContext(_database.PrimaryConnectionString);
+        db.Tenants.Add(new Tenant { Id = tenantId, Slug = $"community-{host}" });
+        db.Domains.Add(new DomainEntity { Id = domainId, TenantId = tenantId, Name = $"{host}.corp" });
+        db.Mailboxes.AddRange(Enumerable.Range(1, 5).Select(i => new Mailbox
+        {
+            TenantId = tenantId, DomainId = domainId, Address = $"user{i}@{host}.corp"
+        }));
+        db.Mailboxes.AddRange(Enumerable.Range(1, 6).Select(i => new Mailbox
+        {
+            TenantId = tenantId, DomainId = domainId, Address = $"shared{i}@{host}.corp", Kind = "shared"
+        }));
+        db.Aliases.AddRange(Enumerable.Range(1, 8).Select(i => new Alias
+        {
+            TenantId = tenantId, Address = $"alias{i}@{host}.corp", TargetAddress = $"user1@{host}.corp"
+        }));
+        try
+        {
+            await db.SaveChangesAsync();
+            var quota = new LicenseQuotaEnforcer(db, new LicensingOptions("https://licensing-api.miautrix.tech", 5));
+
+            Assert.Equal(5, await quota.GetMailboxAllowanceAsync(tenantId));
+            var exception = await Assert.ThrowsAsync<LicenseQuotaException>(() =>
+                quota.CreateMailboxGuardedAsync(tenantId, domainId, $"user6@{host}.corp", 1_000_000));
+            Assert.Contains("limit of 5 active user mailboxes", exception.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(5, await db.Mailboxes.CountAsync(m => m.TenantId == tenantId && m.Kind == "user" && m.IsActive));
+            Assert.Equal(6, await db.Mailboxes.CountAsync(m => m.TenantId == tenantId && m.Kind == "shared"));
+            Assert.Equal(8, await db.Aliases.CountAsync(a => a.TenantId == tenantId));
+        }
+        finally
+        {
+            await db.Aliases.Where(a => a.TenantId == tenantId).ExecuteDeleteAsync();
+            await db.Mailboxes.Where(m => m.TenantId == tenantId).ExecuteDeleteAsync();
+            await db.Domains.Where(d => d.TenantId == tenantId).ExecuteDeleteAsync();
+            await db.Tenants.Where(t => t.Id == tenantId).ExecuteDeleteAsync();
+        }
+    }
+
+    [Fact]
     public async Task TenantOverAllowance_BlocksNewMailboxes_ContinuesMailDelivery_PreservesData()
     {
         var tenantId = Guid.NewGuid();

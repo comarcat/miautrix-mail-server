@@ -188,8 +188,10 @@ var host = Host.CreateDefaultBuilder(args)
         services.AddScoped<IMailboxService, MailboxService>();
         services.AddScoped<ILicenseQuotaService, LicenseQuotaEnforcer>();
         services.AddSingleton<IHardwareFingerprintProvider, LinuxHardwareFingerprintProvider>();
+        services.AddSingleton<ILicensePublicKeyProvider, EmbeddedLicensePublicKeyProvider>();
         services.AddScoped<ILicensingApiClient, LicensingApiClient>();
         services.AddScoped<ILicenseService, LicenseService>();
+        services.AddSingleton<ILicenseSuspensionProbe, LicenseSuspensionProbe>();
         services.AddHostedService<LicenseCheckinHostedService>();
         services.AddScoped<IMessageService, MessageService>();
         services.AddScoped<ISenderAuthorizationService, SenderAuthorizationService>();

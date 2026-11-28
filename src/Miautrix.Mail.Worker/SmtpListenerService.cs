@@ -9,6 +9,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Miautrix.Mail.Application.Transport;
 using Miautrix.Mail.Application.Licensing;
+using Miautrix.Mail.Licensing;
 using Miautrix.Mail.Protocols.Smtp;
 
 namespace Miautrix.Mail.Worker;
@@ -42,7 +43,8 @@ public class SmtpListenerService : BackgroundService
     private readonly X509Certificate2? _tlsCert;
     private readonly string _hostname;
     private readonly SmtpListenerOptions _options;
-    private readonly ILicenseService? _licenseService;
+    private readonly ILicenseSuspensionProbe? _licenseProbe;
+    public int BoundPort { get; private set; }
 
     public SmtpListenerService(
         IServiceScopeFactory scopeFactory,
@@ -52,7 +54,7 @@ public class SmtpListenerService : BackgroundService
         X509Certificate2? tlsCert,
         string hostname,
         SmtpListenerOptions? options = null,
-        ILicenseService? licenseService = null)
+        ILicenseSuspensionProbe? licenseSuspensionProbe = null)
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
@@ -61,7 +63,7 @@ public class SmtpListenerService : BackgroundService
         _tlsCert = tlsCert;
         _hostname = hostname;
         _options = options ?? SmtpListenerOptions.Default;
-        _licenseService = licenseService;
+        _licenseProbe = licenseSuspensionProbe;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -79,14 +81,15 @@ public class SmtpListenerService : BackgroundService
 
         while (!stoppingToken.IsCancellationRequested)
         {
-            if (_licenseService is not null && await _licenseService.IsSuspendedAsync(stoppingToken))
+            if (_licenseProbe is not null && await _licenseProbe.IsSuspendedAsync(stoppingToken))
             {
+                BoundPort = 0;
                 await Task.Delay(TimeSpan.FromSeconds(3), stoppingToken);
                 continue;
             }
 
             var listener = new TcpListener(IPAddress.Any, _port);
-            try { listener.Start(); }
+            try { listener.Start(); BoundPort = ((IPEndPoint)listener.LocalEndpoint).Port; }
             catch (SocketException ex)
             {
                 _logger.LogError(ex, "Cannot bind SMTP port {Port} ({Mode}): {Reason}.", _port, _mode, ex.SocketErrorCode);
@@ -95,7 +98,7 @@ public class SmtpListenerService : BackgroundService
 
             _logger.LogInformation("SMTP listener started on port {Port} ({Mode})", _port, _mode);
             using var listenerCts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-            var monitor = _licenseService is null ? Task.CompletedTask : MonitorSuspensionAsync(listener, listenerCts, stoppingToken);
+            var monitor = _licenseProbe is null ? Task.CompletedTask : MonitorSuspensionAsync(listener, listenerCts, stoppingToken);
             try
             {
                 while (!listenerCts.IsCancellationRequested)
@@ -114,7 +117,7 @@ public class SmtpListenerService : BackgroundService
             }
             finally
             {
-                listenerCts.Cancel(); listener.Stop();
+                listenerCts.Cancel(); listener.Stop(); BoundPort = 0;
                 try { await monitor; } catch (OperationCanceledException) { }
                 _logger.LogInformation("SMTP listener on port {Port} stopped", _port);
             }
@@ -128,7 +131,7 @@ public class SmtpListenerService : BackgroundService
             while (!listenerCts.IsCancellationRequested)
             {
                 await Task.Delay(TimeSpan.FromSeconds(3), listenerCts.Token);
-                if (await _licenseService!.IsSuspendedAsync(stoppingToken))
+                if (await _licenseProbe!.IsSuspendedAsync(stoppingToken))
                 {
                     _logger.LogWarning("Stopping SMTP listener on port {Port} while licensing is suspended.", _port);
                     listener.Stop(); listenerCts.Cancel(); return;
@@ -143,7 +146,7 @@ public class SmtpListenerService : BackgroundService
         using (client)
         {
             var remoteEndpoint = client.Client.RemoteEndPoint?.ToString() ?? "unknown";
-            if (_licenseService is not null && await _licenseService.IsSuspendedAsync(ct))
+            if (_licenseProbe is not null && await _licenseProbe.IsSuspendedAsync(ct))
             {
                 _logger.LogInformation("Rejected SMTP connection while mail service is suspended.");
                 return;

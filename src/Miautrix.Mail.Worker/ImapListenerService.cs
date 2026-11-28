@@ -14,6 +14,7 @@ using Miautrix.Mail.Security;
 using Miautrix.Mail.Application.Mail;
 using Miautrix.Mail.Application.Mail.Mime;
 using Miautrix.Mail.Application.Licensing;
+using Miautrix.Mail.Licensing;
 
 namespace Miautrix.Mail.Worker;
 
@@ -35,7 +36,7 @@ public sealed class ImapListenerService : BackgroundService
     private readonly IMailStorage _storage;
     private readonly ILogger<ImapListenerService> _logger;
     private readonly X509Certificate2? _tlsCert;
-    private readonly ILicenseService? _licenseService;
+    private readonly ILicenseSuspensionProbe? _licenseProbe;
     public int BoundPort { get; private set; }
 
     public ImapListenerService(
@@ -47,13 +48,13 @@ public sealed class ImapListenerService : BackgroundService
         TimeSpan? idleTimeout = null,
         TimeSpan? idlePollInterval = null,
         int? maxLiteralBytes = null,
-        ILicenseService? licenseService = null)
+        ILicenseSuspensionProbe? licenseSuspensionProbe = null)
     {
         _scopeFactory = scopeFactory;
         _storage = storage;
         _logger = logger;
         _tlsCert = tlsCertificateProvider.Certificate;
-        _licenseService = licenseService;
+        _licenseProbe = licenseSuspensionProbe;
         _port = port;
         _maxLiteralBytesOverride = maxLiteralBytes is > 0 ? Math.Clamp(maxLiteralBytes.Value, 1024, 50 * 1024 * 1024) : null;
         _idleTimeout = idleTimeout is { } configuredTimeout && configuredTimeout > TimeSpan.Zero
@@ -73,7 +74,7 @@ public sealed class ImapListenerService : BackgroundService
 
         while (!stoppingToken.IsCancellationRequested)
         {
-            if (_licenseService is not null && await _licenseService.IsSuspendedAsync(stoppingToken))
+            if (_licenseProbe is not null && await _licenseProbe.IsSuspendedAsync(stoppingToken))
             {
                 BoundPort = 0;
                 await Task.Delay(TimeSpan.FromSeconds(3), stoppingToken);
@@ -93,7 +94,7 @@ public sealed class ImapListenerService : BackgroundService
 
             _logger.LogInformation("IMAP listener started on port {Port} (IMAPS)", BoundPort);
             using var listenerCts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-            var monitor = _licenseService is null ? Task.CompletedTask : MonitorSuspensionAsync(listener, listenerCts, stoppingToken);
+            var monitor = _licenseProbe is null ? Task.CompletedTask : MonitorSuspensionAsync(listener, listenerCts, stoppingToken);
             try
             {
                 while (!listenerCts.IsCancellationRequested)
@@ -126,7 +127,7 @@ public sealed class ImapListenerService : BackgroundService
             while (!listenerCts.IsCancellationRequested)
             {
                 await Task.Delay(TimeSpan.FromSeconds(3), listenerCts.Token);
-                if (await _licenseService!.IsSuspendedAsync(stoppingToken))
+                if (await _licenseProbe!.IsSuspendedAsync(stoppingToken))
                 {
                     _logger.LogWarning("Stopping IMAP listener on port {Port} while licensing is suspended.", _port);
                     listener.Stop(); listenerCts.Cancel(); return;
@@ -140,7 +141,7 @@ public sealed class ImapListenerService : BackgroundService
     {
         using (client)
         {
-            if (_licenseService is not null && await _licenseService.IsSuspendedAsync(ct))
+            if (_licenseProbe is not null && await _licenseProbe.IsSuspendedAsync(ct))
             {
                 _logger.LogInformation("Rejected IMAP connection while mail service is suspended.");
                 return;

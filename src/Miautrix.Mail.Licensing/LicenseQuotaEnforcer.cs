@@ -56,10 +56,7 @@ public class LicenseQuotaEnforcer : ILicenseQuotaEnforcer
 
     public async Task<Mailbox> CreateMailboxGuardedAsync(Guid tenantId, Guid domainId, string address, long quotaBytes, CancellationToken cancellationToken = default)
     {
-        if (!await CanCreateMailboxAsync(tenantId, cancellationToken))
-        {
-            throw new LicenseQuotaException("This installation has reached its active user mailbox allowance.");
-        }
+        await EnsureCanCreateUserMailboxAsync(tenantId, cancellationToken);
 
         var mailbox = new Mailbox
         {

@@ -14,4 +14,5 @@ public interface ILicenseService
     Task<LicenseStatusDto> DeactivateAsync(CancellationToken cancellationToken = default);
     Task CheckinAtStartupAsync(CancellationToken cancellationToken = default);
     Task<bool> IsSuspendedAsync(CancellationToken cancellationToken = default);
+    Task RecordAdminActionAsync(Guid tenantId, Guid userId, string action, CancellationToken cancellationToken = default);
 }

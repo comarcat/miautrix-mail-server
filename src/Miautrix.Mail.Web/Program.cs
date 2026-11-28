@@ -138,6 +138,7 @@ public class Program
         builder.Services.AddScoped<IAdminService, AdminService>();
         builder.Services.AddScoped<ILicenseQuotaService, LicenseQuotaEnforcer>();
         builder.Services.AddSingleton<IHardwareFingerprintProvider, LinuxHardwareFingerprintProvider>();
+        builder.Services.AddSingleton<ILicensePublicKeyProvider, EmbeddedLicensePublicKeyProvider>();
         builder.Services.AddScoped<ILicensingApiClient, LicensingApiClient>();
         builder.Services.AddScoped<ILicenseService, LicenseService>();
         builder.Services.AddHostedService<LicenseCheckinHostedService>();
@@ -201,21 +202,7 @@ public class Program
 
         var app = builder.Build();
 
-        app.Use(async (context, next) =>
-        {
-            var path = context.Request.Path;
-            var allowed = path == "/health" || path == "/healthz" || path.StartsWithSegments("/api/v1/auth") ||
-                path.StartsWithSegments("/api/v1/admin/licensing") || path == "/admin" || path.StartsWithSegments("/admin") ||
-                path.StartsWithSegments("/assets");
-            if (!allowed && await context.RequestServices.GetRequiredService<ILicenseService>().IsSuspendedAsync(context.RequestAborted))
-            {
-                context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-                context.Response.ContentType = "text/plain; charset=utf-8";
-                await context.Response.WriteAsync("Service suspended — contact your administrator", context.RequestAborted);
-                return;
-            }
-            await next();
-        });
+        app.UseMiddleware<LicenseSuspensionGateMiddleware>();
         app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
         // Windows packages expose the application directly over HTTPS. Keep HSTS scoped to

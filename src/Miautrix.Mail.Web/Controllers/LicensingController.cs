@@ -15,28 +15,36 @@ public sealed class LicensingController(ILicenseService licenseService, ITenantA
     public async Task<IResult> Get(CancellationToken ct)
     {
         authorization.AssertPermission(context.CurrentTenantId, context.CurrentUserId, "license.manage");
-        return Results.Json(new ApiResponse<LicenseStatusDto>(await licenseService.GetStatusAsync(ct)), ApiJson.Options);
+        var status = await licenseService.GetStatusAsync(ct);
+        await licenseService.RecordAdminActionAsync(context.CurrentTenantId, context.CurrentUserId, "viewed", ct);
+        return Results.Json(new ApiResponse<LicenseStatusDto>(status), ApiJson.Options);
     }
 
     [HttpPost("activate")]
     public async Task<IResult> Activate([FromBody] ActivateLicenseRequest request, CancellationToken ct)
     {
         authorization.AssertPermission(context.CurrentTenantId, context.CurrentUserId, "license.manage");
-        return Results.Json(new ApiResponse<LicenseStatusDto>(await licenseService.ActivateAsync(request.LicenseKey, ct)), ApiJson.Options);
+        var status = await licenseService.ActivateAsync(request.LicenseKey, ct);
+        await licenseService.RecordAdminActionAsync(context.CurrentTenantId, context.CurrentUserId, "activated", ct);
+        return Results.Json(new ApiResponse<LicenseStatusDto>(status), ApiJson.Options);
     }
 
     [HttpPost("checkin")]
     public async Task<IResult> Checkin(CancellationToken ct)
     {
         authorization.AssertPermission(context.CurrentTenantId, context.CurrentUserId, "license.manage");
-        return Results.Json(new ApiResponse<LicenseStatusDto>(await licenseService.CheckinAsync(ct)), ApiJson.Options);
+        var status = await licenseService.CheckinAsync(ct);
+        await licenseService.RecordAdminActionAsync(context.CurrentTenantId, context.CurrentUserId, "checked_in", ct);
+        return Results.Json(new ApiResponse<LicenseStatusDto>(status), ApiJson.Options);
     }
 
     [HttpDelete]
     public async Task<IResult> Deactivate(CancellationToken ct)
     {
         authorization.AssertPermission(context.CurrentTenantId, context.CurrentUserId, "license.manage");
-        return Results.Json(new ApiResponse<LicenseStatusDto>(await licenseService.DeactivateAsync(ct)), ApiJson.Options);
+        var status = await licenseService.DeactivateAsync(ct);
+        await licenseService.RecordAdminActionAsync(context.CurrentTenantId, context.CurrentUserId, "deactivated", ct);
+        return Results.Json(new ApiResponse<LicenseStatusDto>(status), ApiJson.Options);
     }
 }
 
