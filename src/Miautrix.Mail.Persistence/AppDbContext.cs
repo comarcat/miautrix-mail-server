@@ -440,6 +440,10 @@ public class AppDbContext : DbContext
             entity.Property(e => e.MailboxId).HasColumnName("mailbox_id");
             entity.Property(e => e.DomainId).HasColumnName("domain_id");
             entity.Property(e => e.IsEnabled).HasColumnName("is_enabled").HasDefaultValue(true);
+            entity.HasIndex(e => e.Address)
+                .HasDatabaseName("ix_aliases_address_lower")
+                .IsUnique()
+                .HasFilter("is_enabled");
             entity.HasOne<Mailbox>().WithMany().HasForeignKey(e => e.MailboxId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Miautrix.Mail.Domain.Domain>().WithMany().HasForeignKey(e => e.DomainId).OnDelete(DeleteBehavior.Restrict);
         });

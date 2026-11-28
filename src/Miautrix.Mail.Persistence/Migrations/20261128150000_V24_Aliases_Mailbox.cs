@@ -33,7 +33,28 @@ public sealed partial class V24_Aliases_Mailbox : Migration
             ALTER TABLE aliases ADD CONSTRAINT "FK_aliases_domains_domain_id" FOREIGN KEY (domain_id) REFERENCES domains(id) ON DELETE RESTRICT;
           END IF;
         END $$;
-        CREATE UNIQUE INDEX IF NOT EXISTS ix_aliases_address_lower ON aliases (lower(address));
+
+        DO $$ DECLARE resolved_count integer; BEGIN
+          WITH ranked_aliases AS (
+            SELECT id,
+                   row_number() OVER (PARTITION BY lower(address) ORDER BY created_at, id) AS address_rank,
+                   count(*) OVER (PARTITION BY lower(address)) AS address_count
+              FROM aliases
+          ), resolved AS (
+            UPDATE aliases a
+               SET is_enabled = (ranked.address_rank = 1)
+              FROM ranked_aliases ranked
+             WHERE a.id = ranked.id
+               AND ranked.address_count > 1
+               AND a.is_enabled IS DISTINCT FROM (ranked.address_rank = 1)
+            RETURNING a.id
+          )
+          SELECT count(*) INTO resolved_count FROM resolved;
+          RAISE NOTICE 'V24_Aliases_Mailbox: resolved % duplicate alias rows; retained earliest address rows enabled', resolved_count;
+        END $$;
+
+        CREATE UNIQUE INDEX IF NOT EXISTS ix_aliases_address_lower
+          ON aliases (lower(address)) WHERE is_enabled;
 
         DO $$ DECLARE t record; p record; r record; grant_id uuid; inserted_count integer; BEGIN
           FOR t IN SELECT id FROM tenants LOOP
