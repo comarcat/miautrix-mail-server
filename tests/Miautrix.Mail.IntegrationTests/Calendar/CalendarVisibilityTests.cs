@@ -11,7 +11,7 @@ namespace Miautrix.Mail.IntegrationTests.Calendar;
 
 /// <summary>
 /// Who sees whose calendar: own events always, a subscribed colleague's events only as
-/// "Busy", and everything for an owner or admin.
+/// "Busy"; tenant owner/admin roles do not bypass calendar visibility.
 /// </summary>
 [Trait("Category", "Calendar")]
 public sealed class CalendarVisibilityTests : IClassFixture<WebApplicationFactory<Miautrix.Mail.Web.Program>>
@@ -105,7 +105,7 @@ public sealed class CalendarVisibilityTests : IClassFixture<WebApplicationFactor
     }
 
     [Fact]
-    public async Task Owner_sees_full_details_of_another_users_private_event()
+    public async Task Owner_without_calendar_delegation_cannot_read_another_users_private_event()
     {
         var tenantId = Guid.NewGuid();
         var owner = CalendarTestHelpers.NewUser();
@@ -131,11 +131,7 @@ public sealed class CalendarVisibilityTests : IClassFixture<WebApplicationFactor
             await CalendarTestHelpers.AssertStatusAsync(response, HttpStatusCode.OK);
             var data = await CalendarTestHelpers.ReadDataAsync(response);
 
-            Assert.Equal(1, data.GetArrayLength());
-            Assert.Equal("Board review", data[0].GetProperty("title").GetString());
-            Assert.Equal("Board room", data[0].GetProperty("location").GetString());
-            Assert.False(data[0].GetProperty("is_own").GetBoolean());
-            Assert.False(data[0].GetProperty("can_edit").GetBoolean());
+            Assert.Equal(0, data.GetArrayLength());
         }
         finally
         {

@@ -113,12 +113,6 @@ public sealed class TenantAuthorizationHelper : ITenantAuthorizationHelper
             return;
         }
 
-        var permission = requireWrite ? "mailbox.update" : "mailbox.read";
-        if (_permissionRepo.HasPermission(tenantId, userId, permission))
-        {
-            return;
-        }
-
         if (_permissionRepo.IsMailboxOwner(tenantId, userId, mailbox.Id))
         {
             return;

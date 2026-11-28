@@ -57,11 +57,8 @@ public static class Program
     /// catalogue never hands it to every role by accident.
     /// </summary>
     /// <remarks>
-    /// <c>mailbox.read</c> is load-bearing far beyond reading mail: every calendar endpoint
-    /// asserts it before doing anything else, and <c>mailbox.update</c> is what authorizes
-    /// sending. A role holding neither can sign in and then do nothing — its own mail still
-    /// opens, because owning the mailbox satisfies <c>AssertMailboxAccess</c> on its own,
-    /// while the entire calendar answers 404.
+    /// These permissions remain available for tenant mailbox administration. They do not
+    /// authorize mail content; ownership or an explicit shared-mailbox delegation does.
     /// </remarks>
     private static readonly Dictionary<string, string[]> RolePermissionGrants = new(StringComparer.Ordinal)
     {
@@ -87,8 +84,6 @@ public static class Program
         ],
         ["operator"] =
         [
-            "mailbox.read",
-            "mailbox.update",
             "domain.view",
             "queue.view",
             "queue.retry",
@@ -100,8 +95,6 @@ public static class Program
         ],
         ["member"] =
         [
-            "mailbox.read",
-            "mailbox.update",
             "rule.view",
             "sieve.edit"
         ]
