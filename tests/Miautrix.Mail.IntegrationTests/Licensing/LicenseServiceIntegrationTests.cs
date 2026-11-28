@@ -401,6 +401,8 @@ public sealed class LicenseServiceIntegrationTests(IsolatedPostgresFixture postg
     private sealed class TestInboundHandler : ISmtpInboundHandler
     {
         public SmtpResponse HandleRcptTo(string recipientAddress, out Guid tenantId) { tenantId = Guid.Empty; return SmtpResponse.SyntaxError; }
+        public Task<(SmtpResponse Response, Guid TenantId)> HandleRcptToAsync(string recipientAddress, CancellationToken cancellationToken = default)
+            => Task.FromResult((SmtpResponse.SyntaxError, Guid.Empty));
         public Task<(SmtpResponse Response, SmtpQueueItem? QueueItem)> HandleDataAsync(Guid tenantId, string sender, string recipient, string rawMessage, string? subject = null, CancellationToken cancellationToken = default, InboundMailPath path = InboundMailPath.Smtp25, IPAddress? clientIp = null, string? helo = null, string? cloudflareAuthenticationResults = null, InboundAuthenticationResult? precomputedAuthentication = null) => Task.FromResult<(SmtpResponse, SmtpQueueItem?)>((SmtpResponse.SyntaxError, null));
     }
 
