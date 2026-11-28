@@ -21,6 +21,12 @@ export interface MailboxAccount {
   usedBytes?: number;
 }
 
+export interface SendIdentity {
+  address: string;
+  kind: 'mailbox' | 'alias';
+  display_name?: string | null;
+}
+
 export interface SharedMailboxGroup {
   account: MailboxAccount;
   folders: Mailbox[];
@@ -73,6 +79,7 @@ export interface EmailMessage {
     spamScore?: number;
   };
   attachments: EmailAttachment[];
+  rawHeaders?: string;
 }
 
 export interface RawEmailMessage {

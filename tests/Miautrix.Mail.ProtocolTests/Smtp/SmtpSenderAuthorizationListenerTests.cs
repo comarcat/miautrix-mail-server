@@ -47,7 +47,16 @@ public sealed class SmtpSenderAuthorizationListenerTests
     {
         public SmtpResponse HandleAuth(string username, string password, bool isTlsEncrypted, out Guid? tenantId, out Guid? userId) { tenantId = null; userId = null; return SmtpResponse.AuthenticationRequired; }
         public Task<bool> IsEnvelopeSenderAllowedAsync(Guid tenantId, Guid userId, string sender, CancellationToken ct = default) => Task.FromResult(false);
-        public Task<(SmtpResponse Response, SmtpQueueItem? QueueItem)> HandleSubmissionAsync(bool isAuthenticated, bool isTlsEncrypted, Guid? tenantId, Guid? userId, string sender, string recipient, string rawMessage, string? subject = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<(SmtpResponse Response, SmtpQueueItem? QueueItem)> HandleSubmissionAsync(
+            bool isAuthenticated,
+            bool isTlsEncrypted,
+            Guid? tenantId,
+            Guid? userId,
+            string sender,
+            string recipient,
+            string rawMessage,
+            string? subject = null,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
     private sealed class CapturingQueue : ISmtpQueueManager
     {
@@ -57,7 +66,13 @@ public sealed class SmtpSenderAuthorizationListenerTests
             var item = new SmtpQueueItem { Id = Guid.NewGuid(), TenantId = tenantId, Direction = direction, Sender = sender, Recipient = recipient, RawMessage = rawMessage, Status = "Pending", SourceIp = sourceIp };
             Items.Add(item); return Task.FromResult(item);
         }
-        public Task<SmtpDeliveryAttempt> RecordDeliveryAttemptAsync(Guid queueItemId, bool success, string? errorMessage = null, int? responseCode = null, CancellationToken cancellationToken = default, bool permanentFailure = false) => throw new NotSupportedException();
+        public Task<SmtpDeliveryAttempt> RecordDeliveryAttemptAsync(
+            Guid queueItemId,
+            bool success,
+            string? errorMessage = null,
+            int? responseCode = null,
+            CancellationToken cancellationToken = default,
+            bool permanentFailure = false) => throw new NotSupportedException();
     }
 
     private sealed class CapturingInboundAuthentication : IInboundAuthenticationService
@@ -92,17 +107,29 @@ public sealed class SmtpSenderAuthorizationListenerTests
     {
         var dbString = Environment.GetEnvironmentVariable("MIAUTRIX_DB_CONNECTION") ?? throw new InvalidOperationException("MIAUTRIX_DB_CONNECTION required.");
         var options = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(dbString).Options;
-        var tenantId = Guid.NewGuid(); var foreignTenantId = Guid.NewGuid(); var userId = Guid.NewGuid();
-        var own = "delegate@sender-test.invalid"; var ownAlias = "d@sender-test.invalid"; var sharedAddress = "sales@sender-test.invalid";
-        var domainId = Guid.NewGuid(); var foreignDomainId = Guid.NewGuid(); var ownMailboxId = Guid.NewGuid(); var sharedMailboxId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid(); var foreignTenantId = Guid.NewGuid(); var userId = Guid.NewGuid(); var otherUserId = Guid.NewGuid();
+        var own = "delegate@sender-test.invalid"; var ownAlias = "d@sender-test.invalid"; var sharedAddress = "sales@sender-test.invalid"; var sharedAlias = "s@sender-test.invalid";
+        var otherAddress = "another@sender-test.invalid"; var otherAlias = "a@sender-test.invalid";
+        var domainId = Guid.NewGuid(); var foreignDomainId = Guid.NewGuid(); var ownMailboxId = Guid.NewGuid(); var sharedMailboxId = Guid.NewGuid(); var otherMailboxId = Guid.NewGuid();
         var grant = new MailboxDelegate { Id = Guid.NewGuid(), TenantId = tenantId, UserId = userId, MailboxId = sharedMailboxId, AccessLevel = "read" };
         await using (var db = new AppDbContext(options))
         {
             db.Tenants.AddRange(new Tenant { Id = tenantId, Slug = "smtp-" + Guid.NewGuid().ToString("N") }, new Tenant { Id = foreignTenantId, Slug = "smtp-foreign-" + Guid.NewGuid().ToString("N") });
-            db.Domains.AddRange(new Miautrix.Mail.Domain.Domain { Id = domainId, TenantId = tenantId, Name = "sender-test.invalid" }, new Miautrix.Mail.Domain.Domain { Id = foreignDomainId, TenantId = foreignTenantId, Name = "other-test.invalid" });
-            db.Users.Add(new User { Id = userId, TenantId = tenantId, Email = own, Name = "Delegate" });
-            db.Mailboxes.AddRange(new Mailbox { Id = ownMailboxId, TenantId = tenantId, DomainId = domainId, Address = own, Name = "Delegate" }, new Mailbox { Id = sharedMailboxId, TenantId = tenantId, DomainId = domainId, Address = sharedAddress, Name = "Sales", Kind = "shared" }, new Mailbox { Id = Guid.NewGuid(), TenantId = foreignTenantId, DomainId = foreignDomainId, Address = "other@other-test.invalid", Name = "Foreign", Kind = "shared" });
-            db.Aliases.Add(new Alias { Id = Guid.NewGuid(), TenantId = tenantId, Address = ownAlias, TargetAddress = own });
+            db.Domains.AddRange(
+                new Miautrix.Mail.Domain.Domain { Id = domainId, TenantId = tenantId, Name = "sender-test.invalid" },
+                new Miautrix.Mail.Domain.Domain { Id = foreignDomainId, TenantId = foreignTenantId, Name = "other-test.invalid" });
+            db.Users.AddRange(
+                new User { Id = userId, TenantId = tenantId, Email = own, Name = "Delegate" },
+                new User { Id = otherUserId, TenantId = tenantId, Email = otherAddress, Name = "Other user" });
+            db.Mailboxes.AddRange(
+                new Mailbox { Id = ownMailboxId, TenantId = tenantId, DomainId = domainId, Address = own, Name = "Delegate" },
+                new Mailbox { Id = sharedMailboxId, TenantId = tenantId, DomainId = domainId, Address = sharedAddress, Name = "Sales", Kind = "shared" },
+                new Mailbox { Id = otherMailboxId, TenantId = tenantId, DomainId = domainId, Address = otherAddress, Name = "Other user", IsActive = true },
+                new Mailbox { Id = Guid.NewGuid(), TenantId = foreignTenantId, DomainId = foreignDomainId, Address = "other@other-test.invalid", Name = "Foreign", Kind = "shared" });
+            db.Aliases.AddRange(
+                new Alias { Id = Guid.NewGuid(), TenantId = tenantId, Address = ownAlias, TargetAddress = own, MailboxId = ownMailboxId, DomainId = domainId },
+                new Alias { Id = Guid.NewGuid(), TenantId = tenantId, Address = sharedAlias, TargetAddress = sharedAddress, MailboxId = sharedMailboxId, DomainId = domainId },
+                new Alias { Id = Guid.NewGuid(), TenantId = tenantId, Address = otherAlias, TargetAddress = otherAddress, MailboxId = otherMailboxId, DomainId = domainId });
             db.MailboxDelegates.Add(grant);
             await db.SaveChangesAsync();
         }
@@ -140,10 +167,26 @@ public sealed class SmtpSenderAuthorizationListenerTests
                 Stream stream = ssl;
                 var tlsReader = new StreamReader(stream, Encoding.ASCII, leaveOpen: true); var tlsWriter = new StreamWriter(stream, Encoding.ASCII, leaveOpen: true) { AutoFlush = true, NewLine = "\r\n" };
                 async Task<string> TlsReply() { var first = await tlsReader.ReadLineAsync() ?? ""; while (first.Length > 3 && first[3] == '-') first = await tlsReader.ReadLineAsync() ?? ""; return first; }
-                async Task<List<string>> TlsReplyLines() { var lines = new List<string>(); var line = await tlsReader.ReadLineAsync() ?? ""; lines.Add(line); while (line.Length > 3 && line[3] == '-') { line = await tlsReader.ReadLineAsync() ?? ""; lines.Add(line); } return lines; }
+                async Task<List<string>> TlsReplyLines()
+                {
+                    var lines = new List<string>();
+                    var line = await tlsReader.ReadLineAsync() ?? "";
+                    lines.Add(line);
+                    while (line.Length > 3 && line[3] == '-')
+                    {
+                        line = await tlsReader.ReadLineAsync() ?? "";
+                        lines.Add(line);
+                    }
+                    return lines;
+                }
                 _ = await TlsReply();
                 await tlsWriter.WriteLineAsync("EHLO localhost"); Assert.Equal(new[] { "250-localhost", "250-AUTH LOGIN PLAIN", "250-SIZE 26214400", "250 2.0.0 OK" }, await TlsReplyLines());
-                await tlsWriter.WriteLineAsync("AUTH LOGIN"); _ = await TlsReply(); await tlsWriter.WriteLineAsync(Convert.ToBase64String(Encoding.UTF8.GetBytes("delegate@sender-test.invalid"))); _ = await TlsReply(); await tlsWriter.WriteLineAsync(Convert.ToBase64String(Encoding.UTF8.GetBytes("test-password"))); _ = await TlsReply();
+                await tlsWriter.WriteLineAsync("AUTH LOGIN");
+                _ = await TlsReply();
+                await tlsWriter.WriteLineAsync(Convert.ToBase64String(Encoding.UTF8.GetBytes("delegate@sender-test.invalid")));
+                _ = await TlsReply();
+                await tlsWriter.WriteLineAsync(Convert.ToBase64String(Encoding.UTF8.GetBytes("test-password")));
+                _ = await TlsReply();
                 await tlsWriter.WriteLineAsync($"MAIL FROM:<{mailFrom}>"); var mailReply = await TlsReply();
                 if (!mailReply.StartsWith("250")) return (mailReply, "", queue.Items.LastOrDefault()?.Sender, queue.Items.LastOrDefault()?.RawMessage);
                 for (var recipientIndex = 0; recipientIndex < recipientCount; recipientIndex++)
@@ -151,7 +194,13 @@ public sealed class SmtpSenderAuthorizationListenerTests
                     await tlsWriter.WriteLineAsync($"RCPT TO:<dest{recipientIndex}@outside.invalid>"); _ = await TlsReply();
                 }
                 await tlsWriter.WriteLineAsync("DATA"); _ = await TlsReply();
-                await tlsWriter.WriteLineAsync($"From: {from}"); if (sender is not null) await tlsWriter.WriteLineAsync($"Sender: {sender}"); await tlsWriter.WriteLineAsync("Subject: test"); await tlsWriter.WriteLineAsync(""); await tlsWriter.WriteLineAsync("body"); await tlsWriter.WriteLineAsync("."); var dataReply = await TlsReply();
+                await tlsWriter.WriteLineAsync($"From: {from}");
+                if (sender is not null) await tlsWriter.WriteLineAsync($"Sender: {sender}");
+                await tlsWriter.WriteLineAsync("Subject: test");
+                await tlsWriter.WriteLineAsync("");
+                await tlsWriter.WriteLineAsync("body");
+                await tlsWriter.WriteLineAsync(".");
+                var dataReply = await TlsReply();
                 var item = queue.Items.LastOrDefault(); return (mailReply, dataReply, item?.Sender, item?.RawMessage);
             }
 
@@ -164,15 +213,35 @@ public sealed class SmtpSenderAuthorizationListenerTests
             Assert.Equal(new[] { "dest0@outside.invalid", "dest1@outside.invalid", "dest2@outside.invalid" }, multiItems.Select(item => item.Recipient));
             Assert.All(multiItems, item => Assert.Equal(multiItems[0].RawMessage, item.RawMessage));
             var alias = await Send(ownAlias, ownAlias); Assert.StartsWith("250", alias.Data); Assert.Equal(ownAlias, alias.QueuedSender);
+            var deniedOtherAliasCount = queue.Items.Count;
+            var deniedOtherAlias = await Send(own, otherAlias);
+            Assert.StartsWith("550 5.7.1", deniedOtherAlias.Data);
+            Assert.Equal(deniedOtherAliasCount, queue.Items.Count);
+            var deniedSharedAliasCount = queue.Items.Count;
+            var deniedSharedAlias = await Send(own, sharedAlias);
+            Assert.StartsWith("550 5.7.1", deniedSharedAlias.Data);
+            Assert.Equal(deniedSharedAliasCount, queue.Items.Count);
             grant.CanSendAs = true; await using (var db = new AppDbContext(options)) { db.MailboxDelegates.Update(grant); await db.SaveChangesAsync(); }
             var asResult = await Send(own, sharedAddress); Assert.StartsWith("250", asResult.Data); Assert.Equal(own, asResult.QueuedSender); Assert.DoesNotContain("Sender:", asResult.QueuedMessage, StringComparison.OrdinalIgnoreCase);
+            var sharedAliasAsResult = await Send(sharedAlias, sharedAlias);
+            Assert.StartsWith("250", sharedAliasAsResult.Data);
+            Assert.Equal(sharedAlias, sharedAliasAsResult.QueuedSender);
             grant.CanSendAs = false; grant.CanSendOnBehalf = true; await using (var db = new AppDbContext(options)) { db.MailboxDelegates.Update(grant); await db.SaveChangesAsync(); }
-            var behalf = await Send(own, sharedAddress, "forged@sender-test.invalid"); Assert.StartsWith("250", behalf.Data); Assert.Equal(own, behalf.QueuedSender); Assert.Contains("Sender: delegate@sender-test.invalid", behalf.QueuedMessage, StringComparison.OrdinalIgnoreCase); Assert.DoesNotContain("forged@", behalf.QueuedMessage);
+            var behalf = await Send(own, sharedAddress, "forged@sender-test.invalid");
+            Assert.StartsWith("250", behalf.Data);
+            Assert.Equal(own, behalf.QueuedSender);
+            Assert.Contains("Sender: delegate@sender-test.invalid", behalf.QueuedMessage, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("forged@", behalf.QueuedMessage);
             grant.CanSendOnBehalf = false; grant.AccessLevel = "write"; await using (var db = new AppDbContext(options)) { db.MailboxDelegates.Update(grant); await db.SaveChangesAsync(); }
             var rejectedCount = queue.Items.Count; var fullAccess = await Send(own, sharedAddress); Assert.StartsWith("550 5.7.1", fullAccess.Data); Assert.Equal(rejectedCount, queue.Items.Count);
             await using (var db = new AppDbContext(options)) { db.MailboxDelegates.RemoveRange(db.MailboxDelegates.Where(d => d.MailboxId == sharedMailboxId)); await db.SaveChangesAsync(); }
             rejectedCount = queue.Items.Count; var noGrant = await Send(own, sharedAddress); Assert.StartsWith("550 5.7.1", noGrant.Data); Assert.Equal(rejectedCount, queue.Items.Count);
-            rejectedCount = queue.Items.Count; var foreign = await Send("other@other-test.invalid", "other@other-test.invalid"); var unknown = await Send("unknown@other-test.invalid", "unknown@other-test.invalid"); Assert.Equal(unknown.Mail, foreign.Mail); Assert.StartsWith("550 5.7.1", foreign.Mail); Assert.Equal(rejectedCount, queue.Items.Count);
+            rejectedCount = queue.Items.Count;
+            var foreign = await Send("other@other-test.invalid", "other@other-test.invalid");
+            var unknown = await Send("unknown@other-test.invalid", "unknown@other-test.invalid");
+            Assert.Equal(unknown.Mail, foreign.Mail);
+            Assert.StartsWith("550 5.7.1", foreign.Mail);
+            Assert.Equal(rejectedCount, queue.Items.Count);
             rejectedCount = queue.Items.Count; var external = await Send("outside@external.invalid", "outside@external.invalid"); Assert.StartsWith("550 5.7.1", external.Mail); Assert.Equal(rejectedCount, queue.Items.Count);
             rejectedCount = queue.Items.Count; var nullSender = await Send("", own); Assert.StartsWith("550 5.7.1", nullSender.Mail); Assert.Equal(rejectedCount, queue.Items.Count);
             rejectedCount = queue.Items.Count; var forged = await Send(own, "other@sender-test.invalid"); Assert.StartsWith("550 5.7.1", forged.Data); Assert.Equal(rejectedCount, queue.Items.Count);

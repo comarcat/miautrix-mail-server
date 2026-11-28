@@ -491,6 +491,7 @@ internal static class CalendarTestHelpers
         await context.Messages.Where(x => x.TenantId == tenantId).ExecuteDeleteAsync();
         await context.Folders.Where(x => x.TenantId == tenantId).ExecuteDeleteAsync();
         await context.MailboxDelegates.Where(x => x.TenantId == tenantId).ExecuteDeleteAsync();
+        await context.Aliases.Where(x => x.TenantId == tenantId).ExecuteDeleteAsync();
         await context.Mailboxes.Where(x => x.TenantId == tenantId).ExecuteDeleteAsync();
         await context.CalendarSubscriptions.Where(x => x.TenantId == tenantId).ExecuteDeleteAsync();
         await context.CalendarEventAttendees.Where(x => x.TenantId == tenantId).ExecuteDeleteAsync();

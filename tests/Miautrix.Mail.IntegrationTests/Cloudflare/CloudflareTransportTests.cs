@@ -272,7 +272,23 @@ public sealed class CloudflareTransportTests : IClassFixture<WebApplicationFacto
         var tenant = await SeedTenantAsync();
         try
         {
-            await SeedDomainAsync(tenant, LocalDomain, "local", isVerified: true);
+            var domainId = await SeedDomainAsync(tenant, LocalDomain, "local", isVerified: true);
+            await using (var mailboxSeed = CreateContext())
+            {
+                mailboxSeed.Mailboxes.Add(new Mailbox
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenant.TenantId,
+                    DomainId = domainId,
+                    Address = $"user@{LocalDomain}",
+                    Name = "Local recipient",
+                    Kind = "user",
+                    IsActive = true,
+                    CreatedAt = DateTimeOffset.UtcNow,
+                    UpdatedAt = DateTimeOffset.UtcNow
+                });
+                await mailboxSeed.SaveChangesAsync();
+            }
 
             var client = CreateInboundClient().CreateClient();
             const string rawMime =
@@ -464,6 +480,7 @@ public sealed class CloudflareTransportTests : IClassFixture<WebApplicationFacto
         await using var context = CreateContext();
 
         await context.SmtpQueue.Where(q => q.TenantId == tenantId).ExecuteDeleteAsync();
+        await context.Mailboxes.Where(m => m.TenantId == tenantId).ExecuteDeleteAsync();
         await context.Domains.Where(d => d.TenantId == tenantId).ExecuteDeleteAsync();
         await context.RolePermissions.Where(rp => rp.TenantId == tenantId).ExecuteDeleteAsync();
         await context.Memberships.Where(m => m.TenantId == tenantId).ExecuteDeleteAsync();

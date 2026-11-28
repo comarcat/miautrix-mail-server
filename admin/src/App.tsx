@@ -6,6 +6,7 @@ import { RuleDesignerScreen } from './components/RuleDesignerScreen';
 import { MailFlowScreen } from './components/MailFlowScreen';
 import { UsersScreen } from './components/UsersScreen';
 import { SharedMailboxesScreen } from './components/SharedMailboxesScreen';
+import { AliasesScreen } from './components/AliasesScreen';
 import { DomainsScreen } from './components/DomainsScreen';
 import { IdentityScreen } from './components/IdentityScreen';
 import { SecurityScreen } from './components/SecurityScreen';
@@ -121,6 +122,8 @@ export const App: React.FC = () => {
         return <UsersScreen domainFilter={selectedDomain} />;
       case 'shared-mailboxes':
         return <SharedMailboxesScreen domainFilter={selectedDomain} />;
+      case 'aliases':
+        return <AliasesScreen domainFilter={selectedDomain} />;
       case 'domains':
         return <DomainsScreen />;
       case 'identity':

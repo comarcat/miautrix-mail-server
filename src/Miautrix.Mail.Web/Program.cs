@@ -91,6 +91,7 @@ public class Program
         builder.Services.AddScoped<ISmtpQueueManager, SmtpQueueManager>();
         builder.Services.AddScoped<ISmtpDomainValidator, SmtpDomainValidator>();
         builder.Services.AddScoped<ISmtpInboundHandler, SmtpInboundHandler>();
+        builder.Services.AddScoped<IRecipientResolver, RecipientResolver>();
         builder.Services.AddSingleton<IDnsResolver, DnsClientResolver>();
         builder.Services.AddSingleton(inboundAuthOptions);
         builder.Services.AddScoped<IInboundAuthenticationService, InboundAuthenticationService>();

@@ -171,6 +171,7 @@ var host = Host.CreateDefaultBuilder(args)
         services.AddScoped<ISmtpAuthenticator, SmtpAuthenticator>();
         services.AddScoped<ISmtpSubmissionHandler, SmtpSubmissionHandler>();
         services.AddScoped<ISmtpInboundHandler, SmtpInboundHandler>();
+        services.AddScoped<IRecipientResolver, RecipientResolver>();
         services.AddScoped<IImapAuthenticator, ImapAuthenticator>();
         services.AddScoped<IPermissionRepository, EfPermissionRepository>();
         services.AddScoped<ITenantAuthorizationHelper, TenantAuthorizationHelper>();

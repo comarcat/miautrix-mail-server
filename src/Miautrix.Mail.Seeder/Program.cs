@@ -33,6 +33,8 @@ public static class Program
         "licence.manage",
         "rule.manage",
         "rule.view",
+        "alias.view",
+        "alias.manage",
         "sieve.edit",
         "antispam.manage",
         "backup.create",
@@ -79,6 +81,8 @@ public static class Program
             "quarantine.manage",
             "rule.view",
             "rule.manage",
+            "alias.view",
+            "alias.manage",
             "sieve.edit",
             "system.view"
         ],

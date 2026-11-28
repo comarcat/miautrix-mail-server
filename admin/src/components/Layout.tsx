@@ -6,6 +6,7 @@ export type ScreenId =
   | 'mail-flow'
   | 'users'
   | 'shared-mailboxes'
+  | 'aliases'
   | 'domains'
   | 'identity'
   | 'security'
@@ -34,6 +35,7 @@ export const MENU_ITEMS: MenuItem[] = [
   { id: 'rule-designer', label: 'Rule Designer', icon: 'branch', group: 'Operations' },
   { id: 'users', label: 'Users', icon: 'users', group: 'Directory' },
   { id: 'shared-mailboxes', label: 'Shared Mailboxes', icon: 'inbox', group: 'Directory' },
+  { id: 'aliases', label: 'Aliases', icon: 'inbox', group: 'Directory' },
   { id: 'domains', label: 'Domains', icon: 'globe', group: 'Directory' },
   { id: 'identity', label: 'Identity', icon: 'shield', group: 'Directory' },
   { id: 'security', label: 'Security', icon: 'lock', group: 'Protection' },

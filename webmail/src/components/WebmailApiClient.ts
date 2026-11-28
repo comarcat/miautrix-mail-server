@@ -290,6 +290,11 @@ export class WebmailApiClient {
     return this.normalizeArray<Mailbox>(res);
   }
 
+  async getSendIdentities(mailboxId: string): Promise<{ data: import('../types').SendIdentity[] }> {
+    const res = await this.request<any>(`/mailboxes/${mailboxId}/send-identities`);
+    return this.normalizeArray<import('../types').SendIdentity>(res);
+  }
+
   async getFolders(mailboxId: string): Promise<{ data: Mailbox[] }> {
     const res = await this.request<any>(`/mailboxes/${mailboxId}/folders`);
     return this.normalizeArray<Mailbox>(res);
@@ -350,6 +355,7 @@ export class WebmailApiClient {
       snippet: d.body_text ? String(d.body_text).slice(0, 80) : '',
       bodyHtml: d.body_html ?? d.bodyHtml ?? '',
       bodyText: d.body_text ?? d.bodyText ?? undefined,
+      rawHeaders: d.raw_headers ?? d.rawHeaders ?? '',
       receivedAt: d.date,
       isUnread: !d.is_read,
       flagColor: d.flag_color ?? d.flagColor ?? undefined,

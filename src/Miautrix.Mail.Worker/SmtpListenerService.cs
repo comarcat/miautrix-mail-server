@@ -454,7 +454,7 @@ public class SmtpListenerService : BackgroundService
 
                 if (_mode == SmtpListenerMode.Inbound)
                 {
-                    var check = inboundHandler.HandleRcptTo(recipient, out var rcptTenant);
+                    var (check, rcptTenant) = await inboundHandler.HandleRcptToAsync(recipient, ct);
                     if (!check.IsSuccess)
                     {
                         await writer.WriteLineAsync(check.ToSmtpString());

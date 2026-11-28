@@ -7,6 +7,7 @@ import {
 } from '../types';
 import { AdminApiClient, apiClient as defaultClient } from '../api/client';
 import { matchesDomain, ALL_DOMAINS } from '../utils/domainFilter';
+import { MailboxAliasesSection } from './MailboxAliasesSection';
 import { MailboxDelegatePicker } from './MailboxDelegatePicker';
 
 interface SharedMailboxesScreenProps {
@@ -325,6 +326,7 @@ export const SharedMailboxesScreen: React.FC<SharedMailboxesScreenProps> = ({
                 label="Delegates (same domain)"
                 testIdPrefix="edit-delegate"
               />
+              <MailboxAliasesSection mailboxId={editingMailbox.id} client={client} />
 
               <div
                 className="modal-footer"

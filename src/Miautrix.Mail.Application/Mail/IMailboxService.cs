@@ -7,6 +7,7 @@ namespace Miautrix.Mail.Application.Mail;
 
 public interface IMailboxService
 {
+    Task<IReadOnlyList<SendIdentityDto>?> GetSendIdentitiesAsync(Guid tenantId, Guid userId, Guid mailboxId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<MailboxDto>> ListMailboxesAsync(
         Guid tenantId,
         Guid userId,

@@ -98,13 +98,14 @@ public sealed class InboundQueueDispatcher : BackgroundService
             var sieveDeliveryService = itemScope.ServiceProvider.GetRequiredService<ISieveDeliveryService>();
             var mailFlowEngine = itemScope.ServiceProvider.GetRequiredService<IMailFlowEngine>();
             var smtpQueueManager = itemScope.ServiceProvider.GetRequiredService<ISmtpQueueManager>();
+            var recipientResolver = itemScope.ServiceProvider.GetRequiredService<IRecipientResolver>();
 
             var item = await db.SmtpQueue.FirstOrDefaultAsync(q => q.Id == itemId, ct);
             if (item == null) continue;
 
             try
             {
-                await ProcessItemAsync(db, quarantineService, antiMalwareScanner, storage, mimeParser, uidAllocator, sieveDeliveryService, mailFlowEngine, smtpQueueManager, item, ct);
+                await ProcessItemAsync(db, quarantineService, antiMalwareScanner, storage, mimeParser, uidAllocator, sieveDeliveryService, mailFlowEngine, smtpQueueManager, recipientResolver, item, ct);
                 await db.SaveChangesAsync(ct);
             }
             catch (Exception ex)
@@ -136,8 +137,28 @@ public sealed class InboundQueueDispatcher : BackgroundService
         }
     }
 
-    private async Task ProcessItemAsync(AppDbContext db, IQuarantineService quarantineService, IAntiMalwareScanner antiMalwareScanner, IMailStorage storage, IMimeMessageParser mimeParser, IMessageUidAllocator uidAllocator, ISieveDeliveryService sieveDeliveryService, IMailFlowEngine mailFlowEngine, ISmtpQueueManager smtpQueueManager, SmtpQueueItem item, CancellationToken ct)
+    private async Task ProcessItemAsync(
+        AppDbContext db,
+        IQuarantineService quarantineService,
+        IAntiMalwareScanner antiMalwareScanner,
+        IMailStorage storage,
+        IMimeMessageParser mimeParser,
+        IMessageUidAllocator uidAllocator,
+        ISieveDeliveryService sieveDeliveryService,
+        IMailFlowEngine mailFlowEngine,
+        ISmtpQueueManager smtpQueueManager,
+        IRecipientResolver recipientResolver,
+        SmtpQueueItem item,
+        CancellationToken ct)
     {
+        var originalRecipient = item.Recipient;
+        var resolvedRecipient = await recipientResolver.ResolveAsync(item.TenantId, originalRecipient, ct);
+        var mailbox = resolvedRecipient.MailboxId is { } mailboxId
+            ? await db.Mailboxes.FirstOrDefaultAsync(m => m.TenantId == item.TenantId && m.IsActive && m.Id == mailboxId, ct)
+            : null;
+        if (mailbox is not null && !HasHeader(item.RawMessage, "X-Original-To"))
+            item.RawMessage = AddDeliveryHeaders(item.RawMessage, originalRecipient, !HasHeader(item.RawMessage, "Delivered-To"));
+
         var parsed = mimeParser.Parse(item.RawMessage);
         var subject = item.Subject ?? parsed.Subject ?? "No Subject";
 
@@ -308,7 +329,13 @@ public sealed class InboundQueueDispatcher : BackgroundService
                         case "deliver_to_folder": policyFolderName = action.FolderName; break;
                         case "mark_as_spam": markAsSpam = true; break;
                         case "set_spam_score": effectiveScore = action.Score ?? effectiveScore; break;
-                        case "add_header": item.RawMessage = RewriteHeader(item.RawMessage, action.Name!, action.Value); parsed = mimeParser.Parse(item.RawMessage); subject = action.Name!.Equals("Subject", StringComparison.OrdinalIgnoreCase) ? action.Value ?? subject : subject; break;
+                        case "add_header":
+                            item.RawMessage = RewriteHeader(item.RawMessage, action.Name!, action.Value);
+                            parsed = mimeParser.Parse(item.RawMessage);
+                            subject = action.Name!.Equals("Subject", StringComparison.OrdinalIgnoreCase)
+                                ? action.Value ?? subject
+                                : subject;
+                            break;
                         case "remove_header": item.RawMessage = RewriteHeader(item.RawMessage, action.Name!, null); parsed = mimeParser.Parse(item.RawMessage); break;
                         case "prepend_subject": subject = action.Text + subject; item.RawMessage = RewriteHeader(item.RawMessage, "Subject", subject); parsed = mimeParser.Parse(item.RawMessage); break;
                         case "redirect": policyRedirect = action.Address; break;
@@ -317,7 +344,16 @@ public sealed class InboundQueueDispatcher : BackgroundService
                 }
             }
 
-            if (policyRedirect is not null) item.Recipient = policyRedirect;
+            if (policyRedirect is not null)
+            {
+                item.Recipient = policyRedirect;
+                var redirectedRecipient = await recipientResolver.ResolveAsync(item.TenantId, policyRedirect, ct);
+                mailbox = redirectedRecipient.MailboxId is { } redirectedMailboxId
+                    ? await db.Mailboxes.FirstOrDefaultAsync(
+                        candidate => candidate.TenantId == item.TenantId && candidate.IsActive && candidate.Id == redirectedMailboxId,
+                        ct)
+                    : null;
+            }
             foreach (var bcc in bccAddresses)
                 await smtpQueueManager.EnqueueAsync(item.TenantId, item.Sender, bcc, item.RawMessage, QueueDirection.Outbound, subject, ct);
         }
@@ -352,9 +388,6 @@ public sealed class InboundQueueDispatcher : BackgroundService
                 return;
             }
         }
-        var mailbox = await db.Mailboxes
-            .FirstOrDefaultAsync(m => m.TenantId == item.TenantId && m.Address.ToLower() == recipient, ct);
-
         if (mailbox == null)
         {
             _logger.LogWarning(
@@ -525,6 +558,19 @@ public sealed class InboundQueueDispatcher : BackgroundService
     {
         var match = Regex.Match(results, $@"(?:^|;\s*){protocol}=([a-z]+)", RegexOptions.IgnoreCase);
         return match.Success ? match.Groups[1].Value.ToLowerInvariant() : "none";
+    }
+
+    private static bool HasHeader(string rawMessage, string name) =>
+        System.Text.RegularExpressions.Regex.IsMatch(rawMessage, $@"^(?:{System.Text.RegularExpressions.Regex.Escape(name)}):", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Multiline);
+
+    private static string AddDeliveryHeaders(string rawMessage, string originalRecipient, bool addDeliveredTo)
+    {
+        var boundary = rawMessage.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+        var separator = "\r\n\r\n";
+        if (boundary < 0) { boundary = rawMessage.IndexOf("\n\n", StringComparison.Ordinal); separator = "\n\n"; }
+        if (boundary < 0) { boundary = rawMessage.Length; separator = "\r\n\r\n"; }
+        var headers = $"X-Original-To: {originalRecipient}\r\n" + (addDeliveredTo ? $"Delivered-To: {originalRecipient}\r\n" : "");
+        return rawMessage[..boundary] + "\r\n" + headers + separator + (boundary == rawMessage.Length ? string.Empty : rawMessage[(boundary + separator.Length)..]);
     }
 
     private static string RewriteHeader(string rawMessage, string name, string? value)

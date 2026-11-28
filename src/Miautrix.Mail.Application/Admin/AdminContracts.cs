@@ -5,6 +5,16 @@ using Miautrix.Mail.MailFlow;
 
 namespace Miautrix.Mail.Application.Admin;
 
+public sealed record AliasDto(Guid Id, string Address, Guid? DomainId, Guid? MailboxId, string MailboxAddress, string MailboxKind, bool IsEnabled, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+public sealed record CreateAliasRequest(string Address, Guid MailboxId, bool IsEnabled = true);
+public sealed record UpdateAliasRequest(Guid MailboxId, bool IsEnabled);
+public sealed record AliasValidationIssue(string Path, string Message);
+public sealed class AliasValidationException(IReadOnlyList<AliasValidationIssue> errors) : Exception("Alias validation failed.")
+{
+    public IReadOnlyList<AliasValidationIssue> Errors { get; } = errors;
+}
+public sealed class AliasAddressTakenException : Exception { }
+
 // Domain Contracts
 public sealed record DomainDto(
     Guid Id,
@@ -73,7 +83,8 @@ public sealed record AdminUserDto(
     DateTimeOffset CreatedAt,
     bool MustChangePassword,
     bool IsService,
-    string MailboxKind);
+    string MailboxKind,
+    Guid? MailboxId = null);
 
 public sealed record MailboxDelegateDto(
     Guid UserId,

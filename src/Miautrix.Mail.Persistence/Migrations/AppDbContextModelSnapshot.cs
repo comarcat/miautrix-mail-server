@@ -85,10 +85,28 @@ namespace Miautrix.Mail.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("address");
 
+                    b.Property<Guid?>("DomainId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("domain_id");
+
+                    b.Property<bool>("IsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_enabled");
+
+                    b.Property<Guid?>("MailboxId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mailbox_id");
+
                     b.Property<string>("TargetAddress")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("target_address");
+
+                    b.HasIndex("DomainId");
+
+                    b.HasIndex("MailboxId");
 
                     b.ToTable("aliases", (string)null);
                 });
@@ -1545,10 +1563,6 @@ namespace Miautrix.Mail.Persistence.Migrations
                 {
                     b.HasBaseType("Miautrix.Mail.Domain.TenantScopedEntityBase");
 
-                    b.Property<string>("SourceIp")
-                        .HasColumnType("text")
-                        .HasColumnName("source_ip");
-
                     b.Property<int>("Attempts")
                         .HasColumnType("integer")
                         .HasColumnName("attempts");
@@ -1585,6 +1599,10 @@ namespace Miautrix.Mail.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("sender");
+
+                    b.Property<string>("SourceIp")
+                        .HasColumnType("text")
+                        .HasColumnName("source_ip");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -1732,6 +1750,19 @@ namespace Miautrix.Mail.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("Miautrix.Mail.Domain.Alias", b =>
+                {
+                    b.HasOne("Miautrix.Mail.Domain.Domain", null)
+                        .WithMany()
+                        .HasForeignKey("DomainId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Miautrix.Mail.Domain.Mailbox", null)
+                        .WithMany()
+                        .HasForeignKey("MailboxId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Miautrix.Mail.Domain.Folder", b =>

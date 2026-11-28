@@ -3,6 +3,8 @@ using System.Collections.Generic;
 
 namespace Miautrix.Mail.Application.Mail;
 
+public sealed record SendIdentityDto(string Address, string Kind, string? DisplayName);
+
 public sealed record MailboxDto(
     Guid Id,
     Guid TenantId,

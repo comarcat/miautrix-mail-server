@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased] — v2.4.0
+
+### Added
+- Mail aliases can be managed per hosted domain, deliver to a user or shared mailbox, and be selected as a permitted webmail From identity. Unknown recipients on hosted domains are rejected at SMTP RCPT with `550 5.1.1`.
+
 ## [2.3.0] - 2026-11-25
 
 No migrations and no `.env` changes; deploy without `-RunMigrations`. Handoff: `docs/HANDOFF-v2.3.md`.

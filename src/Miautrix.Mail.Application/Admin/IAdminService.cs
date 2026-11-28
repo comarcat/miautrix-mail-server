@@ -8,6 +8,10 @@ namespace Miautrix.Mail.Application.Admin;
 
 public interface IAdminService
 {
+    Task<IReadOnlyList<AliasDto>> ListAliasesAsync(Guid tenantId, Guid userId, Guid? domainId, Guid? mailboxId, CancellationToken ct = default);
+    Task<AliasDto> CreateAliasAsync(Guid tenantId, Guid userId, CreateAliasRequest request, CancellationToken ct = default);
+    Task<AliasDto?> UpdateAliasAsync(Guid tenantId, Guid userId, Guid id, UpdateAliasRequest request, CancellationToken ct = default);
+    Task<bool> DeleteAliasAsync(Guid tenantId, Guid userId, Guid id, CancellationToken ct = default);
     // Domains
     Task<IReadOnlyList<DomainDto>> ListDomainsAsync(Guid tenantId, Guid userId, CancellationToken ct = default);
     Task<DomainDto?> GetDomainAsync(Guid tenantId, Guid userId, Guid domainId, CancellationToken ct = default);

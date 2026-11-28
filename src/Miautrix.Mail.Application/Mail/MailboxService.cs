@@ -23,6 +23,20 @@ public sealed class MailboxService : IMailboxService
         _permissionRepo = permissionRepo;
     }
 
+    public async Task<IReadOnlyList<SendIdentityDto>?> GetSendIdentitiesAsync(Guid tenantId, Guid userId, Guid mailboxId, CancellationToken cancellationToken = default)
+    {
+        var mailbox = await _db.Mailboxes.FirstOrDefaultAsync(m => m.TenantId == tenantId && m.Id == mailboxId, cancellationToken);
+        if (mailbox is null) return null;
+        _auth.AssertMailboxAccess(tenantId, userId, mailbox, requireWrite: false);
+        var isOwner = mailbox.Kind == "user" && await _db.Users.AnyAsync(u => u.TenantId == tenantId && u.Id == userId && u.Email.ToLower() == mailbox.Address.ToLower(), cancellationToken);
+        var canSend = isOwner || await _db.MailboxDelegates.AnyAsync(d => d.TenantId == tenantId && d.MailboxId == mailboxId && d.UserId == userId && (d.CanSendAs || d.CanSendOnBehalf), cancellationToken);
+        if (!canSend) return [];
+        var identities = new List<SendIdentityDto> { new(mailbox.Address, "mailbox", mailbox.Name) };
+        identities.AddRange(await _db.Aliases.Where(a => a.TenantId == tenantId && a.MailboxId == mailboxId && a.IsEnabled)
+            .OrderBy(a => a.Address).Select(a => new SendIdentityDto(a.Address, "alias", a.Address)).ToListAsync(cancellationToken));
+        return identities;
+    }
+
     public async Task<FolderDto> UpdateFolderParentAsync(
         Guid tenantId,
         Guid userId,

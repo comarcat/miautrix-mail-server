@@ -10,6 +10,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Net.Sockets;
+using System.Net.Mail;
 using Miautrix.Mail.Application.Transport;
 using Miautrix.Mail.Application.Mail.Mime;
 using Miautrix.Mail.Domain;
@@ -74,6 +75,87 @@ public sealed class AdminService : IAdminService
         _lockoutOptions = lockoutOptions;
         _smtpQueueManager = smtpQueueManager;
         _mimeParser = mimeParser;
+    }
+
+    public async Task<IReadOnlyList<AliasDto>> ListAliasesAsync(Guid tenantId, Guid userId, Guid? domainId, Guid? mailboxId, CancellationToken ct = default)
+    {
+        _auth.AssertPermission(tenantId, userId, "alias.view");
+        var query = from alias in _db.Aliases.AsNoTracking()
+                    join mailbox in _db.Mailboxes.AsNoTracking() on alias.MailboxId equals (Guid?)mailbox.Id
+                    where alias.TenantId == tenantId && mailbox.TenantId == tenantId
+                    select new { alias, mailbox };
+        if (domainId.HasValue) query = query.Where(x => x.alias.DomainId == domainId.Value);
+        if (mailboxId.HasValue) query = query.Where(x => x.alias.MailboxId == mailboxId.Value);
+        return await query.OrderBy(x => x.alias.Address).Select(x => new AliasDto(x.alias.Id, x.alias.Address, x.alias.DomainId,
+            x.alias.MailboxId, x.mailbox.Address, x.mailbox.Kind, x.alias.IsEnabled, x.alias.CreatedAt, x.alias.UpdatedAt)).ToListAsync(ct);
+    }
+
+    public async Task<AliasDto> CreateAliasAsync(Guid tenantId, Guid userId, CreateAliasRequest request, CancellationToken ct = default)
+    {
+        _auth.AssertPermission(tenantId, userId, "alias.manage");
+        var address = ValidateAliasAddress(request.Address);
+        var domainName = address[(address.LastIndexOf('@') + 1)..];
+        var domain = await _db.Domains.FirstOrDefaultAsync(d => d.TenantId == tenantId && d.IsVerified && d.Name.ToLower() == domainName.ToLower(), ct);
+        if (domain is null) throw AliasInvalid("address", "The address must use a hosted domain of this tenant.");
+        var mailbox = await _db.Mailboxes.FirstOrDefaultAsync(m => m.TenantId == tenantId && m.Id == request.MailboxId, ct);
+        if (mailbox is null) throw new KeyNotFoundException();
+        var taken = await _db.Mailboxes.AnyAsync(m => m.Address.ToLower() == address.ToLower(), ct)
+            || await _db.Aliases.AnyAsync(a => a.Address.ToLower() == address.ToLower(), ct)
+            || await _db.Groups.AnyAsync(g => g.Address.ToLower() == address.ToLower(), ct);
+        if (taken) throw new AliasAddressTakenException();
+        var now = DateTimeOffset.UtcNow;
+        var alias = new Alias { Id = Guid.NewGuid(), TenantId = tenantId, Address = address,
+            MailboxId = mailbox.Id, DomainId = domain.Id, IsEnabled = request.IsEnabled, CreatedAt = now, UpdatedAt = now };
+        _db.Aliases.Add(alias);
+        AddAliasAudit(tenantId, userId, "alias.created", alias, new { alias.Address, alias.MailboxId, alias.IsEnabled });
+        await _db.SaveChangesAsync(ct);
+        return new(alias.Id, alias.Address, alias.DomainId, alias.MailboxId, mailbox.Address, mailbox.Kind, alias.IsEnabled, alias.CreatedAt, alias.UpdatedAt);
+    }
+
+    public async Task<AliasDto?> UpdateAliasAsync(Guid tenantId, Guid userId, Guid id, UpdateAliasRequest request, CancellationToken ct = default)
+    {
+        _auth.AssertPermission(tenantId, userId, "alias.manage");
+        var alias = await _db.Aliases.FirstOrDefaultAsync(a => a.TenantId == tenantId && a.Id == id, ct);
+        if (alias is null) return null;
+        var mailbox = await _db.Mailboxes.FirstOrDefaultAsync(m => m.TenantId == tenantId && m.Id == request.MailboxId, ct);
+        if (mailbox is null) throw new KeyNotFoundException();
+        alias.MailboxId = mailbox.Id;
+        alias.IsEnabled = request.IsEnabled;
+        alias.UpdatedAt = DateTimeOffset.UtcNow;
+        AddAliasAudit(tenantId, userId, "alias.updated", alias, new { alias.Address, alias.MailboxId, alias.IsEnabled });
+        await _db.SaveChangesAsync(ct);
+        return new(alias.Id, alias.Address, alias.DomainId, alias.MailboxId, mailbox.Address, mailbox.Kind, alias.IsEnabled, alias.CreatedAt, alias.UpdatedAt);
+    }
+
+    public async Task<bool> DeleteAliasAsync(Guid tenantId, Guid userId, Guid id, CancellationToken ct = default)
+    {
+        _auth.AssertPermission(tenantId, userId, "alias.manage");
+        var alias = await _db.Aliases.FirstOrDefaultAsync(a => a.TenantId == tenantId && a.Id == id, ct);
+        if (alias is null) return false;
+        AddAliasAudit(tenantId, userId, "alias.deleted", alias, new { alias.Address });
+        _db.Aliases.Remove(alias);
+        await _db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    private static string ValidateAliasAddress(string value)
+    {
+        try
+        {
+            var parsed = new MailAddress(value.Trim());
+            if (parsed.Address.Contains('*') || parsed.Address.Contains('%') || !parsed.Address.Contains('@')) throw new FormatException();
+            return parsed.Address;
+        }
+        catch (FormatException) { throw AliasInvalid("address", "Enter one valid email address. Wildcards and catch-all addresses are not allowed."); }
+    }
+
+    private static AliasValidationException AliasInvalid(string path, string message) => new([new(path, message)]);
+
+    private void AddAliasAudit(Guid tenantId, Guid userId, string action, Alias alias, object details)
+    {
+        var now = DateTimeOffset.UtcNow;
+        _db.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), TenantId = tenantId, ActorId = userId, Action = action,
+            TargetType = "alias", TargetId = alias.Id, DetailsJson = JsonSerializer.Serialize(details), CreatedAt = now, UpdatedAt = now });
     }
 
     // -------------------------------------------------------------
@@ -2188,7 +2270,8 @@ public sealed class AdminService : IAdminService
         user.CreatedAt,
         mustChangePassword,
         user.IsService,
-        mailbox?.Kind ?? "user");
+        mailbox?.Kind ?? "user",
+        mailbox?.Id);
 
     private static string NormalizeEmail(string email)
     {

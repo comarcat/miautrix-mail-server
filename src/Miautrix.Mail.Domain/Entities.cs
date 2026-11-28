@@ -307,6 +307,9 @@ public class Alias : TenantScopedEntityBase
 {
     public string Address { get; set; } = string.Empty;
     public string TargetAddress { get; set; } = string.Empty;
+    public Guid? MailboxId { get; set; }
+    public Guid? DomainId { get; set; }
+    public bool IsEnabled { get; set; } = true;
 }
 
 public class Group : TenantScopedEntityBase

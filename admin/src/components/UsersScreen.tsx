@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { AdminUserItem, CreateUserRequest, UpdateUserRequest, ResetPasswordRequest, ApiResponse, DomainItem, MailboxDelegateRequest, OrphanMailboxItem } from '../types';
 import { AdminApiClient, apiClient as defaultClient } from '../api/client';
 import { matchesDomain } from '../utils/domainFilter';
+import { MailboxAliasesSection } from './MailboxAliasesSection';
 import { downloadBlob, archiveFileName } from '../utils/download';
 import { MailboxDelegatePicker } from './MailboxDelegatePicker';
 import { AssignMailboxModal } from './AssignMailboxModal';
@@ -858,6 +859,7 @@ export const UsersScreen: React.FC<UsersScreenProps> = ({ client = defaultClient
                     Service account
                   </label>
                 </div>
+                <MailboxAliasesSection mailboxId={editingUser.mailbox_id} client={client} />
               </div>
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={() => setEditingUser(null)}>
