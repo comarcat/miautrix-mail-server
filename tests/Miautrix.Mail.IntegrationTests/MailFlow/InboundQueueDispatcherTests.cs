@@ -345,10 +345,25 @@ public sealed class InboundQueueDispatcherTests
             var queue = new Dictionary<string, Guid>();
             foreach (var (subject, action) in actions)
             {
-                await SeedRuleAsync(tenantId, subject, action);
+                _ = await SeedRuleAsync(tenantId, subject, action);
                 var removeHeader = subject == "policy remove header" ? "X-Remove: delete\r\n" : string.Empty;
                 queue[subject] = await SeedQueueItemAsync(tenantId, $"user@{TestDomain}",
                     $"From: sender@example.com\r\nSubject: {subject}\r\n{removeHeader}\r\nRule body");
+            }
+
+            var simulatedRuleIds = new Dictionary<Guid, HashSet<Guid>>();
+            await using (var simulationDb = CreateContext())
+            {
+                var engine = new MailFlowEngine(simulationDb);
+                foreach (var (subject, queueItemId) in queue)
+                {
+                    var sample = new RuleSampleV1("sender@example.com", $"user@{TestDomain}", subject,
+                        subject == "policy remove header" ? new Dictionary<string, string> { ["X-Remove"] = "delete" } : new Dictionary<string, string>(),
+                        "Rule body", 100, [], 0, "none", "none", "none", "");
+                    var simulated = await engine.EvaluateAsync(tenantId, sample);
+                    simulatedRuleIds[queueItemId] = simulated.Rules.Where(trace => trace.Matched && trace.RuleId.HasValue)
+                        .Select(trace => trace.RuleId!.Value).ToHashSet();
+                }
             }
 
             await RunOnePassAsync();
@@ -369,6 +384,12 @@ public sealed class InboundQueueDispatcherTests
             Assert.Contains(await verify.SmtpQueue.AsNoTracking().Where(item => item.TenantId == tenantId && item.Direction == QueueDirection.Outbound).Select(item => item.Recipient).ToListAsync(), address => address == "archive@example.net");
             Assert.Equal(actions.Count, await verify.MailFlowRuleTraces.AsNoTracking().CountAsync(trace => trace.TenantId == tenantId));
             Assert.All(await verify.MailFlowRules.AsNoTracking().Where(rule => rule.TenantId == tenantId).Select(rule => rule.FireCount).ToListAsync(), count => Assert.Equal(1, count));
+            foreach (var (queueItemId, simulatedIds) in simulatedRuleIds)
+            {
+                var runtimeIds = await verify.MailFlowRuleTraces.AsNoTracking().Where(trace => trace.TenantId == tenantId && trace.QueueItemId == queueItemId)
+                    .Select(trace => trace.RuleId).ToHashSetAsync();
+                Assert.True(simulatedIds.SetEquals(runtimeIds), "Simulation and runtime must fire the same rules for the same sample.");
+            }
         }
         finally { await CleanupAsync(tenantId); }
     }
@@ -630,18 +651,20 @@ public sealed class InboundQueueDispatcherTests
         return id;
     }
 
-    private static async Task SeedRuleAsync(Guid tenantId, string subject, object[] actions)
+    private static async Task<Guid> SeedRuleAsync(Guid tenantId, string subject, object[] actions)
     {
         var now = DateTimeOffset.UtcNow;
+        var id = Guid.NewGuid();
         await using var context = CreateContext();
         context.MailFlowRules.Add(new MailFlowRule
         {
-            Id = Guid.NewGuid(), TenantId = tenantId, Name = $"test:{subject}", Priority = 1, IsEnabled = true,
+            Id = id, TenantId = tenantId, Name = $"test:{subject}", Priority = 1, IsEnabled = true,
             Direction = "inbound", MatchMode = "all", SchemaVersion = 1,
             ConditionsJson = JsonSerializer.Serialize(new[] { new { field = "subject", @operator = "equals", value = subject, negate = false } }),
             ActionsJson = JsonSerializer.Serialize(actions), CreatedAt = now, UpdatedAt = now
         });
         await context.SaveChangesAsync();
+        return id;
     }
 
     private sealed class ThrowingMailFlowEngine : IMailFlowEngine
