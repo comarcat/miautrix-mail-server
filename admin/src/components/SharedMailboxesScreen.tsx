@@ -91,7 +91,7 @@ export const SharedMailboxesScreen: React.FC<SharedMailboxesScreenProps> = ({
     : '';
 
   const filtered = mailboxes.filter((m) => {
-    const inDomain = !domainFilter || domainFilter === ALL_DOMAINS || matchesDomain(m.email, domainFilter);
+    const inDomain = matchesDomain(domainFilter, m.email);
     const inSearch =
       !search ||
       m.email.toLowerCase().includes(search.toLowerCase()) ||

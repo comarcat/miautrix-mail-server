@@ -67,6 +67,14 @@ describe('UsersScreen — mailboxes without users', () => {
     vi.spyOn(client, 'getOrphanMailboxes').mockResolvedValue({ data: [makeOrphan()] });
   });
 
+  it('filters users to the selected domain', async () => {
+    vi.spyOn(client, 'getUsers').mockResolvedValue({ data: [makeUser(), makeUser({ id: 'u-2', email: 'bob@other.test', name: 'Bob' })] });
+    render(<UsersScreen client={client} domainFilter="other.test" />);
+    await waitFor(() => expect(screen.getByTestId('users-table')).toBeInTheDocument());
+    expect(screen.getByText('bob@other.test')).toBeInTheDocument();
+    expect(screen.queryByText('alice@example.com')).not.toBeInTheDocument();
+  });
+
   it('shows the mailbox scope filter and only fetches orphans when it is selected', async () => {
     const getOrphans = vi.spyOn(client, 'getOrphanMailboxes');
 
