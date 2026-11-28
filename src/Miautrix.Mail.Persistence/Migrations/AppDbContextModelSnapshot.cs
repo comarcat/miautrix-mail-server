@@ -108,6 +108,11 @@ namespace Miautrix.Mail.Persistence.Migrations
 
                     b.HasIndex("MailboxId");
 
+                    b.HasIndex("Address")
+                        .IsUnique()
+                        .HasDatabaseName("ix_aliases_address_lower")
+                        .HasFilter("is_enabled");
+
                     b.ToTable("aliases", (string)null);
                 });
 

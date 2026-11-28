@@ -61,6 +61,33 @@ public sealed class AliasApiTests : IClassFixture<WebApplicationFactory<Miautrix
             Assert.Equal(HttpStatusCode.Conflict, groupClash.StatusCode);
             using var aliasClash = await Create(createdData.GetProperty("address").GetString()!, targetMailboxId);
             Assert.Equal(HttpStatusCode.Conflict, aliasClash.StatusCode);
+            var disabledDuplicateId = Guid.NewGuid();
+            var disabledDuplicateAddress = createdData.GetProperty("address").GetString()!;
+            await using (var aliasSeed = CalendarTestHelpers.CreateContext())
+            {
+                aliasSeed.Aliases.Add(new Miautrix.Mail.Domain.Alias
+                {
+                    Id = disabledDuplicateId,
+                    TenantId = tenantId,
+                    DomainId = domain.Id,
+                    MailboxId = targetMailboxId,
+                    Address = disabledDuplicateAddress,
+                    TargetAddress = admin.Email,
+                    IsEnabled = false,
+                    CreatedAt = DateTimeOffset.UtcNow,
+                    UpdatedAt = DateTimeOffset.UtcNow
+                });
+                await aliasSeed.SaveChangesAsync();
+            }
+            using var disabledClash = await Create(disabledDuplicateAddress, targetMailboxId);
+            Assert.Equal(HttpStatusCode.Conflict, disabledClash.StatusCode);
+            using var enablingDuplicate = await client.SendAsync(CalendarTestHelpers.Request(
+                HttpMethod.Put,
+                $"/api/v1/admin/aliases/{disabledDuplicateId}",
+                tenantId,
+                admin.Id,
+                new { mailbox_id = targetMailboxId, is_enabled = true }));
+            Assert.Equal(HttpStatusCode.Conflict, enablingDuplicate.StatusCode);
             using var wildcard = await Create($"*@{domain.Name}", targetMailboxId);
             Assert.Equal(HttpStatusCode.BadRequest, wildcard.StatusCode);
             using var foreignDomainCreate = await Create($"foreign-{Guid.NewGuid():N}@{foreignDomain.Name}", targetMailboxId);

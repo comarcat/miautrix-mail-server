@@ -37,6 +37,7 @@ public sealed class AliasController(IAdminService adminService, IRequestContextA
             var alias = await adminService.UpdateAliasAsync(context.CurrentTenantId, context.CurrentUserId, id, request, ct);
             return alias is null ? Results.NotFound() : Results.Json(new ApiResponse<AliasDto>(alias), ApiJson.Options);
         }
+        catch (AliasAddressTakenException) { return Results.Json(new { error = "address_taken" }, ApiJson.Options, statusCode: StatusCodes.Status409Conflict); }
         catch (KeyNotFoundException) { return Results.NotFound(); }
     }
 

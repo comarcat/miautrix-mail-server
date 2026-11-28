@@ -99,9 +99,10 @@ public sealed class AdminService : IAdminService
         if (domain is null) throw AliasInvalid("address", "The address must use a hosted domain of this tenant.");
         var mailbox = await _db.Mailboxes.FirstOrDefaultAsync(m => m.TenantId == tenantId && m.Id == request.MailboxId, ct);
         if (mailbox is null) throw new KeyNotFoundException();
-        var taken = await _db.Mailboxes.AnyAsync(m => m.Address.ToLower() == address.ToLower(), ct)
-            || await _db.Aliases.AnyAsync(a => a.Address.ToLower() == address.ToLower(), ct)
-            || await _db.Groups.AnyAsync(g => g.Address.ToLower() == address.ToLower(), ct);
+        var normalizedAddress = address.ToLower();
+        var taken = await _db.Mailboxes.IgnoreQueryFilters().AnyAsync(m => m.Address.ToLower() == normalizedAddress, ct)
+            || await _db.Aliases.IgnoreQueryFilters().AnyAsync(a => a.Address.ToLower() == normalizedAddress, ct)
+            || await _db.Groups.IgnoreQueryFilters().AnyAsync(g => g.Address.ToLower() == normalizedAddress, ct);
         if (taken) throw new AliasAddressTakenException();
         var now = DateTimeOffset.UtcNow;
         var alias = new Alias { Id = Guid.NewGuid(), TenantId = tenantId, Address = address,
@@ -119,6 +120,11 @@ public sealed class AdminService : IAdminService
         if (alias is null) return null;
         var mailbox = await _db.Mailboxes.FirstOrDefaultAsync(m => m.TenantId == tenantId && m.Id == request.MailboxId, ct);
         if (mailbox is null) throw new KeyNotFoundException();
+        if (request.IsEnabled && await _db.Aliases.IgnoreQueryFilters().AnyAsync(
+                other => other.Id != alias.Id && other.IsEnabled && other.Address.ToLower() == alias.Address.ToLower(), ct))
+        {
+            throw new AliasAddressTakenException();
+        }
         alias.MailboxId = mailbox.Id;
         alias.IsEnabled = request.IsEnabled;
         alias.UpdatedAt = DateTimeOffset.UtcNow;
