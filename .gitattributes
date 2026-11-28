@@ -7,3 +7,4 @@ graphify-out/graph.json merge=graphify
 
 # Vendored binaries
 lib/**/*.dll binary
+lib/**/SHA256SUMS text eol=lf
