@@ -135,16 +135,26 @@ public sealed class CliTests
         var userMailboxId = Guid.NewGuid();
         var sharedMailboxId = Guid.NewGuid();
         var domainId = Guid.NewGuid();
+        var sourceParentId = Guid.NewGuid();
         var rootFolderId = Guid.NewGuid();
         var childFolderId = Guid.NewGuid();
-        var oldValidity = 123u;
+        uint oldParentValidity;
+        uint oldValidity;
+        uint oldChildValidity;
+        uint targetExistingValidity;
         await SeedTenantAndUserAsync(tenantId, $"tenant-cli-{Guid.NewGuid():N}", userId, userMailboxId, domainId, "folder-move@clitest.org", "mailbox.read");
         await using (var context = CreateContext())
         {
+            oldParentValidity = checked((uint)await context.Database.SqlQueryRaw<long>("SELECT nextval('imap_uid_validity_seq') AS \"Value\"").SingleAsync());
+            oldValidity = checked((uint)await context.Database.SqlQueryRaw<long>("SELECT nextval('imap_uid_validity_seq') AS \"Value\"").SingleAsync());
+            oldChildValidity = checked((uint)await context.Database.SqlQueryRaw<long>("SELECT nextval('imap_uid_validity_seq') AS \"Value\"").SingleAsync());
+            targetExistingValidity = checked((uint)await context.Database.SqlQueryRaw<long>("SELECT nextval('imap_uid_validity_seq') AS \"Value\"").SingleAsync());
             context.Mailboxes.Add(new Mailbox { Id = sharedMailboxId, TenantId = tenantId, DomainId = domainId, Address = "shared@clitest.org", Name = "Shared", Kind = "shared", CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
             context.Folders.AddRange(
-                new Folder { Id = rootFolderId, TenantId = tenantId, MailboxId = sharedMailboxId, Name = "Legacy", Role = "custom", UidValidity = oldValidity, UidNext = 3 },
-                new Folder { Id = childFolderId, TenantId = tenantId, MailboxId = sharedMailboxId, Name = "Nested", Role = "custom", ParentId = rootFolderId, UidValidity = 124, UidNext = 2 });
+                new Folder { Id = Guid.NewGuid(), TenantId = tenantId, MailboxId = userMailboxId, Name = "INBOX", Role = "inbox", UidValidity = targetExistingValidity },
+                new Folder { Id = sourceParentId, TenantId = tenantId, MailboxId = sharedMailboxId, Name = "Container", Role = "custom", UidValidity = oldParentValidity },
+                new Folder { Id = rootFolderId, TenantId = tenantId, MailboxId = sharedMailboxId, Name = "Legacy", Role = "custom", ParentId = sourceParentId, UidValidity = oldValidity, UidNext = 3 },
+                new Folder { Id = childFolderId, TenantId = tenantId, MailboxId = sharedMailboxId, Name = "Nested", Role = "custom", ParentId = rootFolderId, UidValidity = oldChildValidity, UidNext = 2 });
             context.Messages.AddRange(
                 new Message { Id = Guid.NewGuid(), TenantId = tenantId, MailboxId = sharedMailboxId, FolderId = rootFolderId, Sender = "a@example.test", Recipient = "shared@clitest.org", Subject = "one", ContentHash = Guid.NewGuid().ToString("N"), StoragePath = "test/one", SizeBytes = 1, Uid = 10 },
                 new Message { Id = Guid.NewGuid(), TenantId = tenantId, MailboxId = sharedMailboxId, FolderId = rootFolderId, Sender = "a@example.test", Recipient = "shared@clitest.org", Subject = "two", ContentHash = Guid.NewGuid().ToString("N"), StoragePath = "test/two", SizeBytes = 1, Uid = 11 },
@@ -163,13 +173,22 @@ public sealed class CliTests
             Assert.Equal(0, await verify.Messages.CountAsync(message => message.TenantId == tenantId && message.MailboxId == sharedMailboxId));
             Assert.Equal(3, await verify.Messages.CountAsync(message => message.TenantId == tenantId && message.MailboxId == userMailboxId));
             Assert.Equal(2, await verify.Folders.CountAsync(folder => folder.TenantId == tenantId && folder.MailboxId == userMailboxId && folder.Role == "custom"));
-            Assert.Equal(0, await verify.Folders.CountAsync(folder => folder.TenantId == tenantId && folder.MailboxId == sharedMailboxId && folder.Role == "custom"));
+            Assert.Equal(1, await verify.Folders.CountAsync(folder => folder.TenantId == tenantId && folder.MailboxId == sharedMailboxId && folder.Role == "custom"));
+            Assert.Equal(sharedMailboxId, (await verify.Folders.SingleAsync(folder => folder.Id == sourceParentId)).MailboxId);
             var root = await verify.Folders.SingleAsync(folder => folder.Id == rootFolderId);
-            Assert.NotEqual(oldValidity, root.UidValidity);
+            Assert.True(root.UidValidity > oldValidity);
+            Assert.True(root.UidValidity > targetExistingValidity);
             Assert.Equal(3u, root.UidNext);
+            Assert.Null(root.ParentId);
             var rootUids = await verify.Messages.Where(message => message.FolderId == rootFolderId).Select(message => message.Uid).OrderBy(uid => uid).ToListAsync();
             Assert.Equal(new uint[] { 1, 2 }, rootUids);
-            Assert.Equal(userMailboxId, (await verify.Folders.SingleAsync(folder => folder.Id == childFolderId)).MailboxId);
+            var child = await verify.Folders.SingleAsync(folder => folder.Id == childFolderId);
+            Assert.Equal(userMailboxId, child.MailboxId);
+            Assert.Equal(rootFolderId, child.ParentId);
+            Assert.True(child.UidValidity > oldChildValidity);
+            Assert.True(child.UidValidity > targetExistingValidity);
+            Assert.Equal(2u, child.UidNext);
+            Assert.Equal(new uint[] { 1 }, await verify.Messages.Where(message => message.FolderId == childFolderId).Select(message => message.Uid).ToArrayAsync());
         }
         finally { await CleanupTenantAsync(tenantId); }
     }

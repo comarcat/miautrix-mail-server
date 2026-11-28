@@ -45,6 +45,7 @@ public class Program
         services.AddSingleton<ISecurityEventSink, InMemorySecurityEventSink>();
         services.AddScoped<IPermissionRepository, EfPermissionRepository>();
         services.AddScoped<ITenantAuthorizationHelper, TenantAuthorizationHelper>();
+        services.AddScoped<MailboxService>();
         services.AddScoped<IBackupService, BackupService>();
         services.AddScoped<MessageReparseService>();
         services.AddSingleton<IMimeMessageParser, MimeKitMimeMessageParser>();

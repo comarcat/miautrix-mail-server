@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Miautrix.Mail.Application.Mail;
 using Miautrix.Mail.Domain;
 using Miautrix.Mail.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -47,7 +48,7 @@ public sealed class SharedCustomFolderMoveSettings : CommandSettings
     public bool DryRun { get; set; }
 }
 
-public sealed class SharedCustomFolderMoveCommand(AppDbContext db) : AsyncCommand<SharedCustomFolderMoveSettings>
+public sealed class SharedCustomFolderMoveCommand(AppDbContext db, MailboxService mailboxService) : AsyncCommand<SharedCustomFolderMoveSettings>
 {
     protected override async Task<int> ExecuteAsync(CommandContext context, SharedCustomFolderMoveSettings settings, CancellationToken cancellationToken)
     {
@@ -82,7 +83,7 @@ public sealed class SharedCustomFolderMoveCommand(AppDbContext db) : AsyncComman
         {
             if (folder.Id == root.Id) folder.ParentId = null;
             folder.MailboxId = target.Id;
-            folder.UidValidity = (uint)Random.Shared.Next(1, int.MaxValue);
+            folder.UidValidity = await mailboxService.AllocateUidValidityAsync(cancellationToken);
             var inFolder = messages.Where(message => message.FolderId == folder.Id).OrderBy(message => message.Date).ThenBy(message => message.Id).ToList();
             uint uid = 1;
             foreach (var message in inFolder) { message.MailboxId = target.Id; message.Uid = uid++; }

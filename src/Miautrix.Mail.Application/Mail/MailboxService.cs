@@ -452,7 +452,7 @@ public sealed class MailboxService : IMailboxService
         m.Kind,
         _permissionRepo.GetMailboxEffectiveAccess(tenantId, userId, m));
 
-    private async Task<uint> AllocateUidValidityAsync(CancellationToken cancellationToken)
+    public async Task<uint> AllocateUidValidityAsync(CancellationToken cancellationToken = default)
     {
         if (!_db.Database.IsRelational())
             return (uint)System.Security.Cryptography.RandomNumberGenerator.GetInt32(1, int.MaxValue);

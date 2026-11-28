@@ -166,132 +166,132 @@ public sealed partial class ImapSession
 
         try
         {
-            switch (commandName)
-            {
-                case "CAPABILITY":
-                    return new ImapCommandResult(
-                        tag, "OK", "CAPABILITY completed",
-                        new[] { CapabilityLine });
+        switch (commandName)
+        {
+            case "CAPABILITY":
+                return new ImapCommandResult(
+                    tag, "OK", "CAPABILITY completed",
+                    new[] { CapabilityLine });
 
-                case "NOOP":
-                    return await HandleNoopAsync(tag, cancellationToken);
+            case "NOOP":
+                return await HandleNoopAsync(tag, cancellationToken);
 
-                case "LOGOUT":
-                    State = ImapState.LoggedOut;
-                    return new ImapCommandResult(
-                        tag, "OK", "LOGOUT completed",
-                        new[] { "* BYE Miautrix Mail Server logging out" });
+            case "LOGOUT":
+                State = ImapState.LoggedOut;
+                return new ImapCommandResult(
+                    tag, "OK", "LOGOUT completed",
+                    new[] { "* BYE Miautrix Mail Server logging out" });
 
-                case "LOGIN":
-                    return await HandleLoginAsync(tag, args, cancellationToken);
+            case "LOGIN":
+                return await HandleLoginAsync(tag, args, cancellationToken);
 
-                case "AUTHENTICATE":
-                    return await HandleAuthenticateAsync(tag, args, cancellationToken);
+            case "AUTHENTICATE":
+                return await HandleAuthenticateAsync(tag, args, cancellationToken);
 
-                case "STARTTLS":
-                    // This listener is Implicit TLS. RFC 9051 requires BAD on STARTTLS once TLS is active.
-                    return new ImapCommandResult(tag, "BAD", "STARTTLS is not available on an Implicit TLS port", Array.Empty<string>());
+            case "STARTTLS":
+                // This listener is Implicit TLS. RFC 9051 requires BAD on STARTTLS once TLS is active.
+                return new ImapCommandResult(tag, "BAD", "STARTTLS is not available on an Implicit TLS port", Array.Empty<string>());
 
-                case "ENABLE":
-                    return HandleEnable(tag, args);
+            case "ENABLE":
+                return HandleEnable(tag, args);
 
-                case "SELECT":
-                    return await HandleSelectAsync(tag, args.FirstOrDefault()?.Text ?? string.Empty, false, cancellationToken);
+            case "SELECT":
+                return await HandleSelectAsync(tag, args.FirstOrDefault()?.Text ?? string.Empty, false, cancellationToken);
 
-                case "EXAMINE":
-                    return await HandleSelectAsync(tag, args.FirstOrDefault()?.Text ?? string.Empty, true, cancellationToken);
+            case "EXAMINE":
+                return await HandleSelectAsync(tag, args.FirstOrDefault()?.Text ?? string.Empty, true, cancellationToken);
 
-                case "LIST":
-                    return await HandleListAsync(tag, args, cancellationToken);
+            case "LIST":
+                return await HandleListAsync(tag, args, cancellationToken);
 
-                case "LSUB":
-                    if (_imap4Rev2Enabled)
-                        return new ImapCommandResult(tag, "BAD", "LSUB is not available in IMAP4rev2", Array.Empty<string>());
-                    return await HandleListAsync(tag, args, cancellationToken, subscribed: true);
+            case "LSUB":
+                if (_imap4Rev2Enabled)
+                    return new ImapCommandResult(tag, "BAD", "LSUB is not available in IMAP4rev2", Array.Empty<string>());
+                return await HandleListAsync(tag, args, cancellationToken, subscribed: true);
 
-                case "SUBSCRIBE":
-                    return await HandleSubscriptionAsync(tag, args, subscribe: true, cancellationToken);
-                case "UNSUBSCRIBE":
-                    return await HandleSubscriptionAsync(tag, args, subscribe: false, cancellationToken);
+            case "SUBSCRIBE":
+                return await HandleSubscriptionAsync(tag, args, subscribe: true, cancellationToken);
+            case "UNSUBSCRIBE":
+                return await HandleSubscriptionAsync(tag, args, subscribe: false, cancellationToken);
 
-                case "STATUS":
-                    return await HandleStatusAsync(tag, args, cancellationToken);
+            case "STATUS":
+                return await HandleStatusAsync(tag, args, cancellationToken);
 
-                case "NAMESPACE":
-                    return HandleNamespace(tag);
+            case "NAMESPACE":
+                return HandleNamespace(tag);
 
-                case "ID":
-                    return HandleId(tag, args);
+            case "ID":
+                return HandleId(tag, args);
 
-                case "CHECK":
-                    if (_imap4Rev2Enabled) return await HandleNoopAsync(tag, cancellationToken);
-                    return State == ImapState.Selected
-                        ? new ImapCommandResult(tag, "OK", "CHECK completed", Array.Empty<string>())
-                        : new ImapCommandResult(tag, "NO", "No mailbox selected", Array.Empty<string>());
+            case "CHECK":
+                if (_imap4Rev2Enabled) return await HandleNoopAsync(tag, cancellationToken);
+                return State == ImapState.Selected
+                    ? new ImapCommandResult(tag, "OK", "CHECK completed", Array.Empty<string>())
+                    : new ImapCommandResult(tag, "NO", "No mailbox selected", Array.Empty<string>());
 
-                case "UNSELECT":
-                    SelectedFolder = null; State = ImapState.Authenticated; SelectedReadOnly = false;
-                    _selectedUidSnapshot.Clear(); _selectedFlagsSnapshot.Clear();
-                    return new ImapCommandResult(tag, "OK", "UNSELECT completed", Array.Empty<string>());
+            case "UNSELECT":
+                SelectedFolder = null; State = ImapState.Authenticated; SelectedReadOnly = false;
+                _selectedUidSnapshot.Clear(); _selectedFlagsSnapshot.Clear();
+                return new ImapCommandResult(tag, "OK", "UNSELECT completed", Array.Empty<string>());
 
-                case "CLOSE":
-                    if (!SelectedReadOnly && SelectedFolder is not null && _messageService is not null)
-                        await HandleExpungeAsync(tag, null, cancellationToken);
-                    SelectedFolder = null; State = ImapState.Authenticated;
-                    _selectedUidSnapshot.Clear(); _selectedFlagsSnapshot.Clear();
-                    return new ImapCommandResult(tag, "OK", "CLOSE completed", Array.Empty<string>());
+            case "CLOSE":
+                if (!SelectedReadOnly && SelectedFolder is not null && _messageService is not null)
+                    await HandleExpungeAsync(tag, null, cancellationToken);
+                SelectedFolder = null; State = ImapState.Authenticated;
+                _selectedUidSnapshot.Clear(); _selectedFlagsSnapshot.Clear();
+                return new ImapCommandResult(tag, "OK", "CLOSE completed", Array.Empty<string>());
 
-                case "STORE":
-                    return await HandleStoreAsync(tag, args, false, cancellationToken);
+            case "STORE":
+                return await HandleStoreAsync(tag, args, false, cancellationToken);
 
-                case "EXPUNGE":
-                    return await HandleExpungeAsync(tag, null, cancellationToken);
+            case "EXPUNGE":
+                return await HandleExpungeAsync(tag, null, cancellationToken);
 
-                case "COPY":
-                    return await HandleCopyAsync(tag, args, false, cancellationToken);
+            case "COPY":
+                return await HandleCopyAsync(tag, args, false, cancellationToken);
 
-                case "MOVE":
-                    return await HandleMoveAsync(tag, args, false, cancellationToken);
+            case "MOVE":
+                return await HandleMoveAsync(tag, args, false, cancellationToken);
 
-                case "IDLE":
-                    return HandleIdle(tag, args);
+            case "IDLE":
+                return HandleIdle(tag, args);
 
-                case "CREATE":
-                    return await HandleCreateFolderAsync(tag, args, cancellationToken);
+            case "CREATE":
+                return await HandleCreateFolderAsync(tag, args, cancellationToken);
 
-                case "DELETE":
-                    return await HandleDeleteFolderAsync(tag, args, cancellationToken);
+            case "DELETE":
+                return await HandleDeleteFolderAsync(tag, args, cancellationToken);
 
-                case "RENAME":
-                    return await HandleRenameFolderAsync(tag, args, cancellationToken);
+            case "RENAME":
+                return await HandleRenameFolderAsync(tag, args, cancellationToken);
 
-                case "SEARCH":
-                    return await HandleSearchAsync(tag, args, false, cancellationToken);
+            case "SEARCH":
+                return await HandleSearchAsync(tag, args, false, cancellationToken);
 
-                case "APPEND":
-                    return await HandleAppendAsync(tag, args, literalStream, cancellationToken);
+            case "APPEND":
+                return await HandleAppendAsync(tag, args, literalStream, cancellationToken);
 
-                case "FETCH":
+            case "FETCH":
+                return await HandleFetchOrUidAsync(tag, commandName, arguments, cancellationToken);
+
+            case "UID":
+                if (args.FirstOrDefault()?.Text.Equals("STORE", StringComparison.OrdinalIgnoreCase) == true)
+                    return await HandleStoreAsync(tag, args.Skip(1).ToArray(), true, cancellationToken);
+                if (args.FirstOrDefault()?.Text.Equals("COPY", StringComparison.OrdinalIgnoreCase) == true)
+                    return await HandleCopyAsync(tag, args.Skip(1).ToArray(), true, cancellationToken);
+                if (args.FirstOrDefault()?.Text.Equals("MOVE", StringComparison.OrdinalIgnoreCase) == true)
+                    return await HandleMoveAsync(tag, args.Skip(1).ToArray(), true, cancellationToken);
+                if (args.FirstOrDefault()?.Text.Equals("EXPUNGE", StringComparison.OrdinalIgnoreCase) == true)
+                    return args.Count > 1 ? await HandleExpungeAsync(tag, args[1].Text, cancellationToken) : new ImapCommandResult(tag, "BAD", "UID EXPUNGE requires a sequence set", Array.Empty<string>());
+                if (args.FirstOrDefault()?.Text.Equals("SEARCH", StringComparison.OrdinalIgnoreCase) == true)
+                    return await HandleSearchAsync(tag, args.Skip(1).ToArray(), true, cancellationToken);
+                if (args.FirstOrDefault()?.Text.Equals("FETCH", StringComparison.OrdinalIgnoreCase) == true)
                     return await HandleFetchOrUidAsync(tag, commandName, arguments, cancellationToken);
+                return new ImapCommandResult(tag, "BAD", "Unsupported UID command", Array.Empty<string>());
 
-                case "UID":
-                    if (args.FirstOrDefault()?.Text.Equals("STORE", StringComparison.OrdinalIgnoreCase) == true)
-                        return await HandleStoreAsync(tag, args.Skip(1).ToArray(), true, cancellationToken);
-                    if (args.FirstOrDefault()?.Text.Equals("COPY", StringComparison.OrdinalIgnoreCase) == true)
-                        return await HandleCopyAsync(tag, args.Skip(1).ToArray(), true, cancellationToken);
-                    if (args.FirstOrDefault()?.Text.Equals("MOVE", StringComparison.OrdinalIgnoreCase) == true)
-                        return await HandleMoveAsync(tag, args.Skip(1).ToArray(), true, cancellationToken);
-                    if (args.FirstOrDefault()?.Text.Equals("EXPUNGE", StringComparison.OrdinalIgnoreCase) == true)
-                        return args.Count > 1 ? await HandleExpungeAsync(tag, args[1].Text, cancellationToken) : new ImapCommandResult(tag, "BAD", "UID EXPUNGE requires a sequence set", Array.Empty<string>());
-                    if (args.FirstOrDefault()?.Text.Equals("SEARCH", StringComparison.OrdinalIgnoreCase) == true)
-                        return await HandleSearchAsync(tag, args.Skip(1).ToArray(), true, cancellationToken);
-                    if (args.FirstOrDefault()?.Text.Equals("FETCH", StringComparison.OrdinalIgnoreCase) == true)
-                        return await HandleFetchOrUidAsync(tag, commandName, arguments, cancellationToken);
-                    return new ImapCommandResult(tag, "BAD", "Unsupported UID command", Array.Empty<string>());
-
-                default:
-                    return new ImapCommandResult(tag, "BAD", $"Unsupported command {commandName}", Array.Empty<string>());
-            }
+            default:
+                return new ImapCommandResult(tag, "BAD", $"Unsupported command {commandName}", Array.Empty<string>());
+        }
         }
         catch (ResourceNotFoundException)
         {
@@ -1074,12 +1074,7 @@ public sealed partial class ImapSession
         var listAttributes = new List<string> { hasChildren ? "\\HasChildren" : "\\HasNoChildren" };
         var specialUse = folder.Role.ToLowerInvariant() switch
         {
-            "sent" => "\\Sent",
-            "drafts" => "\\Drafts",
-            "trash" => "\\Trash",
-            "junk" => "\\Junk",
-            "archive" => "\\Archive",
-            _ => null
+            "sent" => "\\Sent", "drafts" => "\\Drafts", "trash" => "\\Trash", "junk" => "\\Junk", "archive" => "\\Archive", _ => null
         };
         if (specialUse is not null) listAttributes.Add(specialUse);
         var escapedFolderPath = EncodeMailboxPath(folderPath).Replace("\\", "\\\\").Replace("\"", "\\\"");
@@ -1296,12 +1291,7 @@ public sealed partial class ImapSession
                 : new List<string> { hasChildren ? "\\HasChildren" : "\\HasNoChildren" };
             var special = pair.Folder?.Role.ToLowerInvariant() switch
             {
-                "sent" => "\\Sent",
-                "drafts" => "\\Drafts",
-                "trash" => "\\Trash",
-                "junk" => "\\Junk",
-                "archive" => "\\Archive",
-                _ => null
+                "sent" => "\\Sent", "drafts" => "\\Drafts", "trash" => "\\Trash", "junk" => "\\Junk", "archive" => "\\Archive", _ => null
             };
             if (special is not null && !((subscribed || isRecursiveParent) && !pair.IsSubscribed)) attributes.Add(special);
             if ((subscribedSelection || returnOptions.Contains("SUBSCRIBED")) && pair.IsSubscribed) attributes.Add("\\Subscribed");
@@ -1550,30 +1540,21 @@ public sealed partial class ImapSession
         return key.Name switch
         {
             "ALL" => true,
-            "SEEN" => seen,
-            "UNSEEN" => !seen,
-            "ANSWERED" => flags.Contains("\\Answered"),
-            "UNANSWERED" => !flags.Contains("\\Answered"),
-            "FLAGGED" => flags.Contains("\\Flagged"),
-            "UNFLAGGED" => !flags.Contains("\\Flagged"),
-            "DELETED" => flags.Contains("\\Deleted"),
-            "UNDELETED" => !flags.Contains("\\Deleted"),
-            "DRAFT" => flags.Contains("\\Draft"),
-            "UNDRAFT" => !flags.Contains("\\Draft"),
+            "SEEN" => seen, "UNSEEN" => !seen,
+            "ANSWERED" => flags.Contains("\\Answered"), "UNANSWERED" => !flags.Contains("\\Answered"),
+            "FLAGGED" => flags.Contains("\\Flagged"), "UNFLAGGED" => !flags.Contains("\\Flagged"),
+            "DELETED" => flags.Contains("\\Deleted"), "UNDELETED" => !flags.Contains("\\Deleted"),
+            "DRAFT" => flags.Contains("\\Draft"), "UNDRAFT" => !flags.Contains("\\Draft"),
             "NEW" => message.IsRecent && !message.IsRead && !message.Flags.Contains("\\Seen", StringComparison.OrdinalIgnoreCase),
-            "OLD" => !message.IsRecent,
-            "RECENT" => !imap4Rev2Enabled && message.IsRecent,
+            "OLD" => !message.IsRecent, "RECENT" => !imap4Rev2Enabled && message.IsRecent,
             "$" => imap4Rev2Enabled && savedSearchResultUids.Contains(message.Uid),
-            "FROM" => contains(message.Sender, arg),
-            "TO" => contains(message.Recipient, arg),
+            "FROM" => contains(message.Sender, arg), "TO" => contains(message.Recipient, arg),
             "CC" => recipients.Any(r => r.MessageId == message.Id && r.Type.Equals("cc", StringComparison.OrdinalIgnoreCase) && contains(r.Address, arg)),
             "BCC" => recipients.Any(r => r.MessageId == message.Id && r.Type.Equals("bcc", StringComparison.OrdinalIgnoreCase) && contains(r.Address, arg)),
-            "SUBJECT" => contains(message.Subject, arg),
-            "BODY" => contains(message.BodyText ?? string.Empty, arg) || contains(message.BodyHtml ?? string.Empty, arg),
+            "SUBJECT" => contains(message.Subject, arg), "BODY" => contains(message.BodyText ?? string.Empty, arg) || contains(message.BodyHtml ?? string.Empty, arg),
             "TEXT" => contains(message.RawHeaders + message.Subject + message.BodyText + message.BodyHtml, arg),
             "HEADER" => key.Values.Count == 2 && message.RawHeaders.Split("\r\n", StringSplitOptions.None).Any(line => line.StartsWith(key.Values[0] + ":", StringComparison.OrdinalIgnoreCase) && contains(line, key.Values[1])),
-            "KEYWORD" => flags.Contains(arg),
-            "UNKEYWORD" => !flags.Contains(arg),
+            "KEYWORD" => flags.Contains(arg), "UNKEYWORD" => !flags.Contains(arg),
             "LARGER" => long.TryParse(arg, out var larger) && message.SizeBytes > larger,
             "SMALLER" => long.TryParse(arg, out var smaller) && message.SizeBytes < smaller,
             "SINCE" => date() is DateTime since && message.Date.Date >= since,
@@ -1902,7 +1883,7 @@ public sealed partial class ImapSession
                     prefix += sep + itemName + $" {{{literalBytes.Length}}}\r\n";
                     responseSegments.Add(ImapResponseSegment.Data(Encoding.UTF8.GetBytes(prefix)));
                     responseSegments.Add(ImapResponseSegment.Data(literalBytes));
-                    prefix = string.Empty;
+                prefix = string.Empty;
                 }
             }
             responseSegments.Add(ImapResponseSegment.Line(prefix + ")"));
