@@ -340,13 +340,30 @@ public sealed class MailboxAdminApiTests : IClassFixture<WebApplicationFactory<M
             var bodyHash = await StoreBlobAsync("raw message body");
             var attachmentHash = await StoreBlobAsync("attachment bytes");
 
-            await SeedMailboxAsync(tenant, mailboxId, address, "user", "Export");
+            await SeedMailboxAsync(tenant, mailboxId, address, "shared", "Export");
             var folderId = await SeedFolderAsync(tenant, mailboxId, "INBOX");
             var messageId = await SeedMessageAsync(tenant, mailboxId, folderId, bodyHash, uid: 7,
                 subject: "Quarterly report",
                 rawHeaders: "From: sender@example.org\r\nTo: export@" + DomainName + "\r\nSubject: Quarterly report",
                 bodyText: "Please find the report attached.");
             await SeedAttachmentAsync(tenant, mailboxId, folderId, attachmentHash, messageId, fileName: "report.pdf", contentType: "application/pdf");
+
+            // Tenant admin permissions do not grant message-content access. Explicit
+            // delegation is required even for the administrative archive endpoint.
+            using (var deniedRequest = BuildRequest(tenant, HttpMethod.Get, $"/api/v1/mailboxes/{mailboxId}/export"))
+            using (var deniedResponse = await _factory.CreateClient().SendAsync(deniedRequest))
+                Assert.Equal(HttpStatusCode.NotFound, deniedResponse.StatusCode);
+
+            await using (var db = CreateContext())
+            {
+                db.MailboxDelegates.Add(new MailboxDelegate
+                {
+                    Id = Guid.NewGuid(), TenantId = tenant.TenantId, UserId = tenant.AdminUserId,
+                    MailboxId = mailboxId, AccessLevel = "read", CreatedAt = DateTimeOffset.UtcNow,
+                    UpdatedAt = DateTimeOffset.UtcNow
+                });
+                await db.SaveChangesAsync();
+            }
 
             using var request = BuildRequest(tenant, HttpMethod.Get, $"/api/v1/mailboxes/{mailboxId}/export");
             var response = await _factory.CreateClient().SendAsync(request);
