@@ -187,6 +187,18 @@ Licensed metric: **active mailboxes**. Domains, aliases, groups, mail-flow rules
 - Audit every admin screen for hardcoded, mock or fallback data (Reports, Dashboard, Security, System, Logs) and list them.
 - Each one either gets wired to the API or shows an explicit "Not available yet" state. No screen may show invented numbers.
 
+**T5 sweep result (2026-11-28):**
+
+| Screen | Problem | Fix in T8 |
+|---|---|---|
+| **Reports** | 100% fake. No API call. Hardcoded totals (12,450 / 98.9% / 1,840 / 42 per timeframe), a fake weekly bar chart, and "Export" only shows a "Generated and downloaded" message without exporting anything. | Real report endpoint (messages in/out, delivery rate, spam/quarantine, rejected, by day) for 24h/7d/30d/90d, and real CSV/JSON export; or "Not available yet". |
+| **Identity** | 100% fake. No API call. "SSO Federation active", "Tenant: miautrix.onmicrosoft.com", "SCIM Synchronized, 42 active federated accounts"; "Save providers" does nothing real. | No SSO/SCIM exists (external identity providers are a Professional feature). Show the real state: local auth + MFA policy, and "External identity providers: not configured / not available in this version". |
+| **System** | `ActiveWorkers` is `Environment.ProcessorCount` (CPU count shown as workers); `Version` is the assembly version, not the release (`v2.x-sha-date`); UI fallbacks `'1.0.0-rtm'` and `'Linux x86_64 / Debian 12'` are shown when data is missing. | Release version from the deployed release marker; drop or rename "Active workers" to "CPU cores"; show "Unknown" instead of invented fallbacks. |
+| **Dashboard** | Delivery success rate shows **100%** when there were no attempts; "Delivered 24h" counts all stored messages (sent copies included). | Show "—" with no attempts; label or filter the counts correctly. |
+| **Licensing** | Hardcoded "Enterprise Edition", 1000 mailboxes, valid "now + 1 year". | Covered by WP4 (A6), not T8. |
+| Mail Flow / Rule Designer | Wrong path + fake simulation. | Covered by WP1/WP3 (A3). |
+| Security, Anti-spam, Anti-malware, Domains, Users, Shared Mailboxes, Queue, Quarantine, Logs, Backups | Wired to real APIs (no invented data found). | — |
+
 ### WP6 — Personal folders (S–M)
 **Owner rule:** personal folders belong only to a user's own (real) mailbox, never to shared mailboxes. The sidebar order is: system folders (Inbox, Sent, Drafts, Archive, Junk, Trash), then **Personal Folders**, then **Shared Mailboxes**.
 
