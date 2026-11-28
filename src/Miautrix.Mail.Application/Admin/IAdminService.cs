@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Miautrix.Mail.MailFlow;
 
 namespace Miautrix.Mail.Application.Admin;
 
@@ -38,19 +39,23 @@ public interface IAdminService
     Task<QuarantineItemDto?> GetQuarantineItemAsync(Guid tenantId, Guid userId, Guid id, CancellationToken ct = default);
     Task<bool> ReleaseQuarantineItemAsync(Guid tenantId, Guid userId, Guid id, CancellationToken ct = default);
     Task<bool> DeliverAndDeleteQuarantineItemAsync(Guid tenantId, Guid userId, Guid id, CancellationToken ct = default);
-    Task<MailFlowRuleDto?> BlockQuarantineSenderDomainAsync(Guid tenantId, Guid userId, Guid id, CancellationToken ct = default);
+    Task<MailFlowRuleContract?> BlockQuarantineSenderDomainAsync(Guid tenantId, Guid userId, Guid id, CancellationToken ct = default);
     Task<bool> DeleteQuarantineItemAsync(Guid tenantId, Guid userId, Guid id, CancellationToken ct = default);
 
     // Audit
     Task<IReadOnlyList<AuditLogDto>> ListAuditLogsAsync(Guid tenantId, Guid userId, AuditFilter filter, CancellationToken ct = default);
 
     // Mail Flow Rules
-    Task<IReadOnlyList<MailFlowRuleDto>> ListRulesAsync(Guid tenantId, Guid userId, CancellationToken ct = default);
-    Task<MailFlowRuleDto?> GetRuleAsync(Guid tenantId, Guid userId, Guid id, CancellationToken ct = default);
-    Task<MailFlowRuleDto> CreateRuleAsync(Guid tenantId, Guid userId, CreateRuleRequest request, CancellationToken ct = default);
-    Task<MailFlowRuleDto?> UpdateRuleAsync(Guid tenantId, Guid userId, Guid id, UpdateRuleRequest request, CancellationToken ct = default);
+    Task<IReadOnlyList<MailFlowRuleContract>> ListRulesAsync(Guid tenantId, Guid userId, CancellationToken ct = default);
+    Task<MailFlowRuleContract?> GetRuleAsync(Guid tenantId, Guid userId, Guid id, CancellationToken ct = default);
+    Task<MailFlowRuleContract> CreateRuleAsync(Guid tenantId, Guid userId, MailFlowRuleWrite request, CancellationToken ct = default);
+    Task<MailFlowRuleContract?> UpdateRuleAsync(Guid tenantId, Guid userId, Guid id, MailFlowRuleWrite request, CancellationToken ct = default);
     Task<bool> DeleteRuleAsync(Guid tenantId, Guid userId, Guid id, CancellationToken ct = default);
-    Task<RuleSimulationResult> SimulateRuleAsync(Guid tenantId, Guid userId, RuleSimulationRequest request, CancellationToken ct = default);
+    Task<IReadOnlyList<MailFlowRuleContract>?> OrderRulesAsync(Guid tenantId, Guid userId, IReadOnlyList<Guid> ids, CancellationToken ct = default);
+    Task<MailFlowRuleContract?> SetRuleEnabledAsync(Guid tenantId, Guid userId, Guid id, bool enabled, CancellationToken ct = default);
+    Task<RuleSimulationResultV1> SimulateRuleAsync(Guid tenantId, Guid userId, RuleSimulationRequestV1 request, CancellationToken ct = default);
+    Task<RuleDryRunResult> DryRunRuleAsync(Guid tenantId, Guid userId, MailFlowRuleWrite request, int last, CancellationToken ct = default);
+    Task<IReadOnlyList<FiredRuleTrace>?> GetFiredRulesAsync(Guid tenantId, Guid userId, Guid queueItemId, CancellationToken ct = default);
 
     // System
     Task<DashboardSummaryDto> GetDashboardSummaryAsync(Guid tenantId, Guid userId, CancellationToken ct = default);

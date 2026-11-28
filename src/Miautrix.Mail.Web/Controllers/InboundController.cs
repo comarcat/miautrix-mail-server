@@ -145,6 +145,12 @@ public sealed class InboundController : ControllerBase
 
         if (!response.IsSuccess)
         {
+            if (response.Code is 550 or 554)
+            {
+                // The Email Worker treats any non-success webhook response as a setReject
+                // decision. Preserve the SMTP policy code as the HTTP status for that mapping.
+                return Results.Text(response.ToSmtpString(), statusCode: response.Code, contentType: "text/plain");
+            }
             return ApiResults.Error(
                 HttpContext,
                 response.Code == 550 ? StatusCodes.Status403Forbidden : StatusCodes.Status502BadGateway,

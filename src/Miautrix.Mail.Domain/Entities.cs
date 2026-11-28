@@ -374,6 +374,7 @@ public enum QueueDirection
 public class SmtpQueueItem : TenantScopedEntityBase
 {
     public QueueDirection Direction { get; set; }
+    public string? SourceIp { get; set; }
     public string Sender { get; set; } = string.Empty;
     /// <summary>Verified mailbox address used to choose a transport for system-generated Sieve mail.</summary>
     public string? TransportSenderOverride { get; set; }

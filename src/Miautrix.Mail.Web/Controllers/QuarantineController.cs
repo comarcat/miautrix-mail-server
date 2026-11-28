@@ -126,7 +126,7 @@ public sealed class QuarantineController : ControllerBase
     }
 
     [HttpPost("{id:guid}/block-sender-domain")]
-    [ProducesResponseType(typeof(ApiResponse<MailFlowRuleDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<Miautrix.Mail.MailFlow.MailFlowRuleContract>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiError), StatusCodes.Status404NotFound)]
     public async Task<IResult> BlockSenderDomain(Guid id, CancellationToken cancellationToken)
     {
@@ -146,7 +146,7 @@ public sealed class QuarantineController : ControllerBase
         }
 
         return Results.Json(
-            new ApiResponse<MailFlowRuleDto>(rule),
+            new ApiResponse<Miautrix.Mail.MailFlow.MailFlowRuleContract>(rule),
             ApiJson.Options,
             statusCode: StatusCodes.Status200OK);
     }

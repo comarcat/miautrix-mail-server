@@ -3,6 +3,7 @@ using System.Net;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Text.Json;
 using Miautrix.Mail.AntiMalware;
 using Miautrix.Mail.AntiSpam;
 using Miautrix.Mail.Domain;
@@ -16,6 +17,7 @@ using Miautrix.Mail.Infrastructure.Mail;
 using Miautrix.Mail.Worker;
 using Miautrix.Mail.Protocols.Smtp;
 using Miautrix.Mail.Application.Transport;
+using Miautrix.Mail.MailFlow;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -309,6 +311,120 @@ public sealed class InboundQueueDispatcherTests
         }
     }
 
+    [Fact]
+    public async Task Delivery_actions_are_applied_and_traced_before_sieve()
+    {
+        var tenantId = await SeedTenantAsync();
+        try
+        {
+            var mailboxId = await SeedDomainAndMailboxAsync(tenantId, $"user@{TestDomain}");
+            Guid redirectedMailboxId;
+            await using (var setup = CreateContext())
+            {
+                var domainId = await setup.Domains.Where(domain => domain.TenantId == tenantId).Select(domain => domain.Id).SingleAsync();
+                redirectedMailboxId = Guid.NewGuid();
+                setup.Mailboxes.Add(new Mailbox { Id = redirectedMailboxId, TenantId = tenantId, DomainId = domainId,
+                    Address = $"redirected@{TestDomain}", Name = "Redirected", CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
+                setup.Folders.Add(new Folder { Id = Guid.NewGuid(), TenantId = tenantId, MailboxId = redirectedMailboxId,
+                    Name = "Inbox", Role = "inbox", CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
+                await setup.SaveChangesAsync();
+            }
+
+            var actions = new Dictionary<string, object[]>
+            {
+                ["policy quarantine"] = [new { type = "quarantine" }],
+                ["policy folder"] = [new { type = "deliver_to_folder", folder_name = "PolicyReview" }],
+                ["policy spam"] = [new { type = "mark_as_spam" }],
+                ["policy score"] = [new { type = "set_spam_score", score = 8.5 }],
+                ["policy add header"] = [new { type = "add_header", name = "X-Policy", value = "yes" }],
+                ["policy remove header"] = [new { type = "remove_header", name = "X-Remove" }],
+                ["policy subject"] = [new { type = "prepend_subject", text = "[POLICY] " }],
+                ["policy redirect"] = [new { type = "redirect", address = $"redirected@{TestDomain}" }],
+                ["policy bcc"] = [new { type = "bcc", address = "archive@example.net" }]
+            };
+            var queue = new Dictionary<string, Guid>();
+            foreach (var (subject, action) in actions)
+            {
+                await SeedRuleAsync(tenantId, subject, action);
+                var removeHeader = subject == "policy remove header" ? "X-Remove: delete\r\n" : string.Empty;
+                queue[subject] = await SeedQueueItemAsync(tenantId, $"user@{TestDomain}",
+                    $"From: sender@example.com\r\nSubject: {subject}\r\n{removeHeader}\r\nRule body");
+            }
+
+            await RunOnePassAsync();
+
+            await using var verify = CreateContext();
+            Assert.Equal("Quarantined", (await verify.SmtpQueue.AsNoTracking().SingleAsync(item => item.Id == queue["policy quarantine"])).Status);
+            var statuses = await verify.SmtpQueue.AsNoTracking().Where(item => queue.Values.Contains(item.Id)).ToDictionaryAsync(item => item.Id, item => item.Status);
+            foreach (var subject in actions.Keys.Where(subject => subject != "policy quarantine")) Assert.Equal("Delivered", statuses[queue[subject]]);
+            var folders = await verify.Folders.AsNoTracking().Where(folder => folder.MailboxId == mailboxId).ToListAsync();
+            Assert.Contains(folders, folder => folder.Name == "PolicyReview");
+            Assert.Contains(folders, folder => folder.Name.Equals("Junk", StringComparison.OrdinalIgnoreCase) || string.Equals(folder.Role, "junk", StringComparison.OrdinalIgnoreCase));
+            var addedHeader = await verify.Messages.AsNoTracking().SingleAsync(message => message.MailboxId == mailboxId && message.Subject == "policy add header");
+            Assert.Contains("X-Policy: yes", addedHeader.RawHeaders, StringComparison.OrdinalIgnoreCase);
+            var removedHeader = await verify.Messages.AsNoTracking().SingleAsync(message => message.MailboxId == mailboxId && message.Subject == "policy remove header");
+            Assert.DoesNotContain("X-Remove", removedHeader.RawHeaders, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains(await verify.Messages.AsNoTracking().Where(message => message.MailboxId == mailboxId).Select(message => message.Subject).ToListAsync(), subject => subject == "[POLICY] policy subject");
+            Assert.Contains(await verify.Messages.AsNoTracking().Where(message => message.MailboxId == redirectedMailboxId).Select(message => message.Subject).ToListAsync(), subject => subject == "policy redirect");
+            Assert.Contains(await verify.SmtpQueue.AsNoTracking().Where(item => item.TenantId == tenantId && item.Direction == QueueDirection.Outbound).Select(item => item.Recipient).ToListAsync(), address => address == "archive@example.net");
+            Assert.Equal(actions.Count, await verify.MailFlowRuleTraces.AsNoTracking().CountAsync(trace => trace.TenantId == tenantId));
+            Assert.All(await verify.MailFlowRules.AsNoTracking().Where(rule => rule.TenantId == tenantId).Select(rule => rule.FireCount).ToListAsync(), count => Assert.Equal(1, count));
+        }
+        finally { await CleanupAsync(tenantId); }
+    }
+
+    [Fact]
+    public async Task Mail_flow_engine_exception_fails_open_and_increments_counter()
+    {
+        var tenantId = await SeedTenantAsync();
+        try
+        {
+            await SeedDomainAndMailboxAsync(tenantId, $"user@{TestDomain}");
+            var queueId = await SeedQueueItemAsync(tenantId, $"user@{TestDomain}", "From: sender@example.com\r\nSubject: engine throws\r\n\r\nBody");
+            var before = MailFlowEngine.FailureCount;
+            await RunOnePassAsync(mailFlowEngineThrows: true);
+            await using var verify = CreateContext();
+            Assert.Equal("Delivered", (await verify.SmtpQueue.AsNoTracking().SingleAsync(item => item.Id == queueId)).Status);
+            Assert.True(MailFlowEngine.FailureCount > before);
+        }
+        finally { await CleanupAsync(tenantId); }
+    }
+
+    [Fact]
+    public async Task Smtp_data_rule_reject_returns_configured_550_without_queueing()
+    {
+        var tenantId = await SeedTenantAsync();
+        try
+        {
+            await SeedDomainAndMailboxAsync(tenantId, $"user@{TestDomain}");
+            await using var db = CreateContext();
+            var now = DateTimeOffset.UtcNow;
+            db.MailFlowRules.Add(new MailFlowRule
+            {
+                Id = Guid.NewGuid(), TenantId = tenantId, Name = "Block sender", Priority = 1, IsEnabled = true,
+                Direction = "inbound", MatchMode = "all", SchemaVersion = 1,
+                ConditionsJson = "[{\"field\":\"sender_domain\",\"operator\":\"equals\",\"value\":\"example.com\",\"negate\":false}]",
+                ActionsJson = "[{\"type\":\"reject\",\"smtp_code\":554,\"enhanced_code\":\"5.7.1\",\"message\":\"Blocked by policy\"}]",
+                CreatedAt = now, UpdatedAt = now
+            });
+            await db.SaveChangesAsync();
+            var queue = new NoWriteQueueManager();
+            var handler = new SmtpInboundHandler(new LocalDomainValidator($"user@{TestDomain}", tenantId), queue,
+                mailFlowEngine: new MailFlowEngine(db), mimeParser: new MimeKitMimeMessageParser());
+
+            var (response, queueItem) = await handler.HandleDataAsync(tenantId, "bad@example.com", $"user@{TestDomain}",
+                "From: bad@example.com\r\nSubject: reject me\r\n\r\nBody", clientIp: IPAddress.Parse("192.0.2.30"));
+
+            Assert.Equal(554, response.Code);
+            Assert.Equal("5.7.1", response.EnhancedCode);
+            Assert.Equal("Blocked by policy", response.Message);
+            Assert.Null(queueItem);
+            Assert.False(queue.WasCalled);
+            Assert.Equal(0, await db.SmtpQueue.CountAsync(item => item.TenantId == tenantId));
+        }
+        finally { await CleanupAsync(tenantId); }
+    }
+
     private sealed class FaultInjectingSpamProvider : ISpamProvider
     {
         private readonly string _poisonSubjectMarker;
@@ -334,7 +450,7 @@ public sealed class InboundQueueDispatcherTests
     // Harness
     // ------------------------------------------------------------------
 
-    private static async Task RunOnePassAsync(string? poisonSubjectMarker = null, InboundAuthenticationOptions? inboundAuthenticationOptions = null)
+    private static async Task RunOnePassAsync(string? poisonSubjectMarker = null, InboundAuthenticationOptions? inboundAuthenticationOptions = null, bool mailFlowEngineThrows = false)
     {
         var services = new ServiceCollection();
 
@@ -365,6 +481,12 @@ public sealed class InboundQueueDispatcherTests
         services.AddScoped<SieveInterpreter>();
         services.AddSingleton(new SieveSenderAuthenticationGate("mail.miautrix.tech"));
         services.AddScoped<ISieveDeliveryService, SieveDeliveryService>();
+        if (mailFlowEngineThrows) services.AddScoped<IMailFlowEngine, ThrowingMailFlowEngine>();
+        else
+        {
+            services.AddScoped<MailFlowEngine>();
+            services.AddScoped<IMailFlowEngine>(sp => sp.GetRequiredService<MailFlowEngine>());
+        }
         if (inboundAuthenticationOptions is not null) services.AddSingleton(inboundAuthenticationOptions);
 
         await using var provider = services.BuildServiceProvider();
@@ -398,10 +520,21 @@ public sealed class InboundQueueDispatcherTests
         }
     }
 
+    private sealed class NoWriteQueueManager : ISmtpQueueManager
+    {
+        public bool WasCalled { get; private set; }
+        public Task<SmtpQueueItem> EnqueueAsync(Guid tenantId, string sender, string recipient, string rawMessage, QueueDirection direction, string? subject = null, CancellationToken cancellationToken = default, string? sourceIp = null)
+        {
+            WasCalled = true;
+            throw new InvalidOperationException("A rejected message must not be queued.");
+        }
+        public Task<SmtpDeliveryAttempt> RecordDeliveryAttemptAsync(Guid queueItemId, bool success, string? errorMessage = null, int? responseCode = null, CancellationToken cancellationToken = default, bool permanentFailure = false) => throw new NotSupportedException();
+    }
+
     private sealed class CapturingQueueManager : ISmtpQueueManager
     {
-        public Task<SmtpQueueItem> EnqueueAsync(Guid tenantId, string sender, string recipient, string rawMessage, QueueDirection direction, string? subject = null, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new SmtpQueueItem { Id = Guid.NewGuid(), TenantId = tenantId, Direction = direction, Sender = sender, Recipient = recipient, RawMessage = rawMessage, Status = "Pending" });
+        public Task<SmtpQueueItem> EnqueueAsync(Guid tenantId, string sender, string recipient, string rawMessage, QueueDirection direction, string? subject = null, CancellationToken cancellationToken = default, string? sourceIp = null) =>
+            Task.FromResult(new SmtpQueueItem { Id = Guid.NewGuid(), TenantId = tenantId, Direction = direction, Sender = sender, Recipient = recipient, RawMessage = rawMessage, Status = "Pending", SourceIp = sourceIp });
         public Task<SmtpDeliveryAttempt> RecordDeliveryAttemptAsync(Guid queueItemId, bool success, string? errorMessage = null, int? responseCode = null, CancellationToken cancellationToken = default, bool permanentFailure = false) => throw new NotSupportedException();
     }
 
@@ -495,6 +628,27 @@ public sealed class InboundQueueDispatcherTests
         await context.SaveChangesAsync();
 
         return id;
+    }
+
+    private static async Task SeedRuleAsync(Guid tenantId, string subject, object[] actions)
+    {
+        var now = DateTimeOffset.UtcNow;
+        await using var context = CreateContext();
+        context.MailFlowRules.Add(new MailFlowRule
+        {
+            Id = Guid.NewGuid(), TenantId = tenantId, Name = $"test:{subject}", Priority = 1, IsEnabled = true,
+            Direction = "inbound", MatchMode = "all", SchemaVersion = 1,
+            ConditionsJson = JsonSerializer.Serialize(new[] { new { field = "subject", @operator = "equals", value = subject, negate = false } }),
+            ActionsJson = JsonSerializer.Serialize(actions), CreatedAt = now, UpdatedAt = now
+        });
+        await context.SaveChangesAsync();
+    }
+
+    private sealed class ThrowingMailFlowEngine : IMailFlowEngine
+    {
+        public Task<RuleSimulationResultV1> EvaluateAsync(Guid tenantId, RuleSampleV1 sample, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("Simulated mail-flow engine error.");
+
     }
 
     private static async Task SeedFolderAsync(Guid tenantId, Guid mailboxId, string name, string role)

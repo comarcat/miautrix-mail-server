@@ -924,7 +924,8 @@ namespace Miautrix.Mail.Persistence.Migrations;
                         .HasColumnType("uuid")
                         .HasColumnName("updated_by");
 
-                    b.HasIndex("DomainId");
+                    b.HasIndex("DomainId")
+                        .HasDatabaseName("idx_mail_flow_rules_domain_id");
 
                     b.HasIndex("TenantId", "DomainId", "Priority")
                         .HasDatabaseName("idx_mail_flow_rules_tenant_domain_priority");
@@ -953,7 +954,8 @@ namespace Miautrix.Mail.Persistence.Migrations;
                         .HasColumnType("uuid")
                         .HasColumnName("rule_id");
 
-                    b.HasIndex("RuleId");
+                    b.HasIndex("RuleId")
+                        .HasDatabaseName("idx_mail_flow_rule_traces_rule_id");
 
                     b.HasIndex("TenantId", "QueueItemId")
                         .HasDatabaseName("idx_mail_flow_rule_traces_tenant_queue_item");
@@ -1544,6 +1546,10 @@ namespace Miautrix.Mail.Persistence.Migrations;
             modelBuilder.Entity("Miautrix.Mail.Domain.SmtpQueueItem", b =>
                 {
                     b.HasBaseType("Miautrix.Mail.Domain.TenantScopedEntityBase");
+
+                    b.Property<string>("SourceIp")
+                        .HasColumnType("text")
+                        .HasColumnName("source_ip");
 
                     b.Property<int>("Attempts")
                         .HasColumnType("integer")

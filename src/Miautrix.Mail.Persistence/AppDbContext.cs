@@ -475,6 +475,7 @@ public class AppDbContext : DbContext
             entity.Property(e => e.ConditionsJson).HasColumnName("conditions_json");
             entity.Property(e => e.ActionsJson).HasColumnName("actions_json");
             entity.HasOne<DomainEntity>().WithMany().HasForeignKey(e => e.DomainId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => e.DomainId).HasDatabaseName("idx_mail_flow_rules_domain_id");
             entity.HasIndex(e => new { e.TenantId, e.DomainId, e.Priority }).HasDatabaseName("idx_mail_flow_rules_tenant_domain_priority");
         });
 
@@ -486,6 +487,7 @@ public class AppDbContext : DbContext
             entity.Property(e => e.ActionsJson).HasColumnName("actions_json").IsRequired();
             entity.Property(e => e.FiredAt).HasColumnName("fired_at");
             entity.HasOne<MailFlowRule>().WithMany().HasForeignKey(e => e.RuleId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => e.RuleId).HasDatabaseName("idx_mail_flow_rule_traces_rule_id");
             entity.HasIndex(e => new { e.TenantId, e.QueueItemId }).HasDatabaseName("idx_mail_flow_rule_traces_tenant_queue_item");
             entity.HasIndex(e => new { e.TenantId, e.RuleId }).HasDatabaseName("idx_mail_flow_rule_traces_tenant_rule");
         });
@@ -493,6 +495,7 @@ public class AppDbContext : DbContext
         ConfigureTenantScoped<SmtpQueueItem>(modelBuilder, "smtp_queue");
         modelBuilder.Entity<SmtpQueueItem>(entity =>
         {
+            entity.Property(e => e.SourceIp).HasColumnName("source_ip");
             entity.Property(e => e.Direction)
                 .HasColumnName("direction")
                 .HasConversion<string>()

@@ -130,7 +130,6 @@ public class Program
         builder.Services.AddScoped<IAdminService, AdminService>();
         builder.Services.AddScoped<MailFlowEngine>();
         builder.Services.AddScoped<IMailFlowEngine>(sp => sp.GetRequiredService<MailFlowEngine>());
-        builder.Services.AddScoped<IMailFlowSimulator>(sp => sp.GetRequiredService<MailFlowEngine>());
 
         // Cloudflare verify probe. The web app never dispatches queued mail, so it registers only
         // the probe side of the transport, not IOutboundMailTransport.

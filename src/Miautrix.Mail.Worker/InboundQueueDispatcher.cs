@@ -18,6 +18,9 @@ using Miautrix.Mail.Storage;
 using Miautrix.Mail.Application.Mail.Mime;
 using Miautrix.Mail.Application.Mail;
 using Miautrix.Mail.Application.Transport;
+using Miautrix.Mail.MailFlow;
+using Miautrix.Mail.Queue;
+using System.Text.Json;
 
 namespace Miautrix.Mail.Worker;
 
@@ -93,13 +96,15 @@ public sealed class InboundQueueDispatcher : BackgroundService
             var mimeParser = itemScope.ServiceProvider.GetRequiredService<IMimeMessageParser>();
             var uidAllocator = itemScope.ServiceProvider.GetRequiredService<IMessageUidAllocator>();
             var sieveDeliveryService = itemScope.ServiceProvider.GetRequiredService<ISieveDeliveryService>();
+            var mailFlowEngine = itemScope.ServiceProvider.GetRequiredService<IMailFlowEngine>();
+            var smtpQueueManager = itemScope.ServiceProvider.GetRequiredService<ISmtpQueueManager>();
 
             var item = await db.SmtpQueue.FirstOrDefaultAsync(q => q.Id == itemId, ct);
             if (item == null) continue;
 
             try
             {
-                await ProcessItemAsync(db, quarantineService, antiMalwareScanner, storage, mimeParser, uidAllocator, sieveDeliveryService, item, ct);
+                await ProcessItemAsync(db, quarantineService, antiMalwareScanner, storage, mimeParser, uidAllocator, sieveDeliveryService, mailFlowEngine, smtpQueueManager, item, ct);
                 await db.SaveChangesAsync(ct);
             }
             catch (Exception ex)
@@ -131,7 +136,7 @@ public sealed class InboundQueueDispatcher : BackgroundService
         }
     }
 
-    private async Task ProcessItemAsync(AppDbContext db, IQuarantineService quarantineService, IAntiMalwareScanner antiMalwareScanner, IMailStorage storage, IMimeMessageParser mimeParser, IMessageUidAllocator uidAllocator, ISieveDeliveryService sieveDeliveryService, SmtpQueueItem item, CancellationToken ct)
+    private async Task ProcessItemAsync(AppDbContext db, IQuarantineService quarantineService, IAntiMalwareScanner antiMalwareScanner, IMailStorage storage, IMimeMessageParser mimeParser, IMessageUidAllocator uidAllocator, ISieveDeliveryService sieveDeliveryService, IMailFlowEngine mailFlowEngine, ISmtpQueueManager smtpQueueManager, SmtpQueueItem item, CancellationToken ct)
     {
         var parsed = mimeParser.Parse(item.RawMessage);
         var subject = item.Subject ?? parsed.Subject ?? "No Subject";
@@ -251,20 +256,102 @@ public sealed class InboundQueueDispatcher : BackgroundService
 
         var dmarcQuarantine = _inboundAuthenticationOptions?.Mode == AuthenticationMode.Enforce &&
             InboundAuthenticationHeaderParser.IsOwnDmarcQuarantine(item.RawMessage, _inboundAuthenticationOptions.AuthservId);
-        var deliveredRole = dmarcQuarantine ? "junk" : result.Score >= junkThreshold ? "junk" : "inbox";
-        var _ = result; // keep result in scope for the following role decision
+        var policyFolderName = (string?)null;
+        var policyRedirect = (string?)null;
+        var bccAddresses = new List<string>();
+        var effectiveScore = result.Score;
+        var markAsSpam = false;
+        RuleSimulationResultV1 policyResult;
+        try
+        {
+            var headerValues = ParseHeaders(parsed.RawHeaders);
+            var authResults = headerValues.GetValueOrDefault("Authentication-Results") ?? string.Empty;
+            var sample = new RuleSampleV1(item.Sender, item.Recipient, subject, headerValues,
+                parsed.BodyText is { Length: > 262144 } longBody ? longBody[..262144] : parsed.BodyText,
+                Encoding.UTF8.GetByteCount(item.RawMessage),
+                parsed.Attachments.Select(attachment => new RuleAttachmentSample(attachment.FileName ?? string.Empty, attachment.ContentType)).ToList(),
+                result.Score, ReadAuthResult(authResults, "spf"), ReadAuthResult(authResults, "dkim"), ReadAuthResult(authResults, "dmarc"), item.SourceIp ?? string.Empty);
+            policyResult = await mailFlowEngine.EvaluateAsync(item.TenantId, sample, ct);
 
-        // Continue with folder selection using deliveredRole
+            var fired = policyResult.Rules.Where(trace => trace.Matched && trace.RuleId.HasValue).ToList();
+            var firedIds = fired.Select(trace => trace.RuleId!.Value).ToArray();
+            var firedEntities = await db.MailFlowRules.Where(rule => rule.TenantId == item.TenantId && firedIds.Contains(rule.Id)).ToDictionaryAsync(rule => rule.Id, ct);
+            foreach (var trace in fired)
+            {
+                if (trace is null) continue;
+                if (!firedEntities.TryGetValue(trace.RuleId!.Value, out var rule)) continue;
+                rule.FireCount++;
+                rule.LastFiredAt = DateTimeOffset.UtcNow;
+                rule.UpdatedAt = DateTimeOffset.UtcNow;
+                var actionTypes = trace.Actions?.Select(action => action.Type).ToList() ?? [];
+                db.MailFlowRuleTraces.Add(new MailFlowRuleTrace
+                {
+                    Id = Guid.NewGuid(), TenantId = item.TenantId, QueueItemId = item.Id,
+                    RuleId = rule.Id, ActionsJson = JsonSerializer.Serialize(actionTypes),
+                    FiredAt = DateTimeOffset.UtcNow, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+                });
+            }
 
-        // NOTE: folder creation is handled below.
+            var actionOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, PropertyNameCaseInsensitive = true };
+            foreach (var trace in fired)
+            {
+                if (!firedEntities.TryGetValue(trace.RuleId!.Value, out var rule)) continue;
+                var actions = JsonSerializer.Deserialize<List<RuleActionV1>>(rule.ActionsJson, actionOptions) ?? [];
+                foreach (var action in actions)
+                {
+                    switch (action.Type)
+                    {
+                        case "quarantine":
+                            AddRuleQuarantine(db, item, subject, effectiveScore, quarantineThreshold);
+                            item.Status = "Quarantined"; item.UpdatedAt = DateTimeOffset.UtcNow;
+                            return;
+                        case "deliver_to_folder": policyFolderName = action.FolderName; break;
+                        case "mark_as_spam": markAsSpam = true; break;
+                        case "set_spam_score": effectiveScore = action.Score ?? effectiveScore; break;
+                        case "add_header": item.RawMessage = RewriteHeader(item.RawMessage, action.Name!, action.Value); parsed = mimeParser.Parse(item.RawMessage); subject = action.Name!.Equals("Subject", StringComparison.OrdinalIgnoreCase) ? action.Value ?? subject : subject; break;
+                        case "remove_header": item.RawMessage = RewriteHeader(item.RawMessage, action.Name!, null); parsed = mimeParser.Parse(item.RawMessage); break;
+                        case "prepend_subject": subject = action.Text + subject; item.RawMessage = RewriteHeader(item.RawMessage, "Subject", subject); parsed = mimeParser.Parse(item.RawMessage); break;
+                        case "redirect": policyRedirect = action.Address; break;
+                        case "bcc": if (!string.IsNullOrWhiteSpace(action.Address)) bccAddresses.Add(action.Address); break;
+                    }
+                }
+            }
 
-        // (result variable is kept above; this is a no-op to avoid accidental scoping edits)
+            if (policyRedirect is not null) item.Recipient = policyRedirect;
+            foreach (var bcc in bccAddresses)
+                await smtpQueueManager.EnqueueAsync(item.TenantId, item.Sender, bcc, item.RawMessage, QueueDirection.Outbound, subject, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            MailFlowEngine.RecordFailure();
+            _logger.LogError(ex, "Mail-flow delivery evaluation failed for queue item {QueueItemId}; delivering fail-open", item.Id);
+            policyResult = new RuleSimulationResultV1("deliver", null, [], []);
+            policyFolderName = null; policyRedirect = null; bccAddresses.Clear(); effectiveScore = result.Score; markAsSpam = false;
+        }
 
-        // ReSharper disable once UnusedVariable
+        foreach (var trace in policyResult.Rules.Where(trace => trace.Matched))
+        {
+            if (trace.Actions.Any(action => action.Type == "reject"))
+                _logger.LogWarning("Reject action reached delivery for queue item {QueueItemId}; SMTP stage was bypassed", item.Id);
+        }
+
+        var deliveredRole = markAsSpam || dmarcQuarantine || effectiveScore >= junkThreshold ? "junk" : "inbox";
 
 
 
         var recipient = item.Recipient.Trim().ToLowerInvariant();
+        if (policyRedirect is not null)
+        {
+            var redirectDomain = policyRedirect.Split('@').LastOrDefault()?.Trim().ToLowerInvariant();
+            var isHostedRedirect = redirectDomain is not null && await db.Domains.AnyAsync(domainRow => domainRow.TenantId == item.TenantId && domainRow.Name.ToLower() == redirectDomain, ct);
+            if (!isHostedRedirect)
+            {
+                await smtpQueueManager.EnqueueAsync(item.TenantId, item.Sender, policyRedirect, item.RawMessage, QueueDirection.Outbound, subject, ct);
+                item.Status = "Delivered"; item.UpdatedAt = DateTimeOffset.UtcNow;
+                return;
+            }
+        }
         var mailbox = await db.Mailboxes
             .FirstOrDefaultAsync(m => m.TenantId == item.TenantId && m.Address.ToLower() == recipient, ct);
 
@@ -282,7 +369,14 @@ public sealed class InboundQueueDispatcher : BackgroundService
 
         // Sieve executes once per accepted inbound recipient, after parsing and mailbox resolution,
         // before quota/folder selection; authenticated submissions use the outbound queue path.
-        var sieveDecision = await sieveDeliveryService.EvaluateAsync(mailbox, item, parsed, deliveredRole, ct);
+        var hasAdminRuleAction = policyResult.Rules.Any(trace => trace.Matched && trace.Actions.Count > 0);
+        var sieveDecision = policyFolderName is not null
+            ? new SieveDeliveryDecision(StoreLocally: true, FolderName: policyFolderName)
+            : markAsSpam
+                ? new SieveDeliveryDecision()
+                : await sieveDeliveryService.EvaluateAsync(mailbox, item, parsed, deliveredRole, ct);
+        if (hasAdminRuleAction && (policyFolderName is not null || markAsSpam))
+            sieveDecision = policyFolderName is not null ? new SieveDeliveryDecision(StoreLocally: true, FolderName: policyFolderName) : new SieveDeliveryDecision();
         if (!sieveDecision.StoreLocally)
         {
             db.SmtpQueue.Remove(item);
@@ -324,11 +418,13 @@ public sealed class InboundQueueDispatcher : BackgroundService
         var folder = sieveDecision.FolderId is Guid sieveFolderId
             ? db.Folders.Local.FirstOrDefault(f => f.Id == sieveFolderId)
                 ?? await db.Folders.FirstOrDefaultAsync(f => f.TenantId == item.TenantId && f.MailboxId == mailbox.Id && f.Id == sieveFolderId, ct)
-            : await db.Folders.FirstOrDefaultAsync(f => f.TenantId == item.TenantId && f.MailboxId == mailbox.Id && f.Role == desiredRole, ct);
+            : sieveDecision.FolderName is not null
+                ? await db.Folders.FirstOrDefaultAsync(f => f.TenantId == item.TenantId && f.MailboxId == mailbox.Id && f.Name.ToLower() == sieveDecision.FolderName.ToLower(), ct)
+                : await db.Folders.FirstOrDefaultAsync(f => f.TenantId == item.TenantId && f.MailboxId == mailbox.Id && f.Role == desiredRole, ct);
 
         if (folder == null)
         {
-            var folderName = sieveDecision.FolderName ?? (desiredRole.ToLowerInvariant() switch
+            var folderName = policyFolderName ?? sieveDecision.FolderName ?? (desiredRole.ToLowerInvariant() switch
             {
                 "inbox" => "Inbox",
                 "junk" => "Junk",
@@ -341,7 +437,7 @@ public sealed class InboundQueueDispatcher : BackgroundService
                 TenantId = item.TenantId,
                 MailboxId = mailbox.Id,
                 Name = folderName,
-                Role = desiredRole,
+                Role = sieveDecision.FolderName is not null ? "custom" : desiredRole,
                 CreatedAt = DateTimeOffset.UtcNow,
                 UpdatedAt = DateTimeOffset.UtcNow
             };
@@ -412,6 +508,51 @@ public sealed class InboundQueueDispatcher : BackgroundService
 
         item.Status = "Delivered";
         item.UpdatedAt = DateTimeOffset.UtcNow;
+    }
+
+    private static Dictionary<string, string> ParseHeaders(string rawHeaders)
+    {
+        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in rawHeaders.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var colon = line.IndexOf(':');
+            if (colon > 0) headers[line[..colon].Trim()] = line[(colon + 1)..].Trim();
+        }
+        return headers;
+    }
+
+    private static string ReadAuthResult(string results, string protocol)
+    {
+        var match = Regex.Match(results, $@"(?:^|;\s*){protocol}=([a-z]+)", RegexOptions.IgnoreCase);
+        return match.Success ? match.Groups[1].Value.ToLowerInvariant() : "none";
+    }
+
+    private static string RewriteHeader(string rawMessage, string name, string? value)
+    {
+        var boundary = rawMessage.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+        var separator = "\r\n\r\n";
+        if (boundary < 0) { boundary = rawMessage.IndexOf("\n\n", StringComparison.Ordinal); separator = "\n\n"; }
+        if (boundary < 0) { boundary = rawMessage.Length; separator = "\r\n\r\n"; }
+        var headerText = rawMessage[..boundary];
+        var body = boundary == rawMessage.Length ? string.Empty : rawMessage[(boundary + separator.Length)..];
+        var lines = headerText.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
+            .Where(line => !line.StartsWith(' ') && !line.StartsWith('\t')).ToList();
+        lines.RemoveAll(line => line.StartsWith(name + ":", StringComparison.OrdinalIgnoreCase));
+        if (value is not null) lines.Add($"{name}: {value}");
+        return string.Join("\r\n", lines) + "\r\n\r\n" + body;
+    }
+
+    private static void AddRuleQuarantine(AppDbContext db, SmtpQueueItem item, string subject, double score, double threshold)
+    {
+        var now = DateTimeOffset.UtcNow;
+        db.Quarantine.Add(new QuarantineItem
+        {
+            Id = Guid.NewGuid(), TenantId = item.TenantId, Sender = item.Sender, Recipient = item.Recipient,
+            Subject = subject, RawMessage = item.RawMessage, SpamScore = score, Threshold = threshold,
+            ReasonsJson = "[{\"RuleName\":\"mail_flow_rule\",\"Reason\":\"Quarantined by mail-flow policy\"}]",
+            Status = "Quarantined", QuarantinedAt = now, IsDelivered = false,
+            CreatedAt = now, UpdatedAt = now
+        });
     }
 
 }
