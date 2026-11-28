@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Miautrix.Mail.Application.Licensing;
+using Miautrix.Mail.Licensing;
 
 namespace Miautrix.Mail.Worker;
 
@@ -14,13 +16,15 @@ public sealed class SmtpSubmissionStartTlsListener : SmtpListenerService
         IServiceScopeFactory scopeFactory,
         ILogger<SmtpListenerService> logger,
         TlsCertificateProvider tlsCertificateProvider,
-        WorkerHostOptions options)
+        WorkerHostOptions options,
+        ILicenseSuspensionProbe? licenseSuspensionProbe = null)
         : base(scopeFactory, logger,
                port: 587,
                mode: SmtpListenerMode.SubmissionStartTls,
                tlsCert: tlsCertificateProvider.Certificate,
                hostname: options.Hostname,
-               options: options.Smtp)
+               options: options.Smtp,
+               licenseSuspensionProbe: licenseSuspensionProbe)
     {
     }
 }
@@ -34,13 +38,15 @@ public sealed class SmtpSubmissionImplicitTlsListener : SmtpListenerService
         IServiceScopeFactory scopeFactory,
         ILogger<SmtpListenerService> logger,
         TlsCertificateProvider tlsCertificateProvider,
-        WorkerHostOptions options)
+        WorkerHostOptions options,
+        ILicenseSuspensionProbe? licenseSuspensionProbe = null)
         : base(scopeFactory, logger,
                port: 465,
                mode: SmtpListenerMode.SubmissionImplicitTls,
                tlsCert: tlsCertificateProvider.Certificate,
                hostname: options.Hostname,
-               options: options.Smtp)
+               options: options.Smtp,
+               licenseSuspensionProbe: licenseSuspensionProbe)
     {
     }
 }
@@ -54,13 +60,15 @@ public sealed class SmtpInboundMxListener : SmtpListenerService
         IServiceScopeFactory scopeFactory,
         ILogger<SmtpListenerService> logger,
         TlsCertificateProvider tlsCertificateProvider,
-        WorkerHostOptions options)
+        WorkerHostOptions options,
+        ILicenseSuspensionProbe? licenseSuspensionProbe = null)
         : base(scopeFactory, logger,
                port: 25,
                mode: SmtpListenerMode.Inbound,
                tlsCert: tlsCertificateProvider.Certificate,
                hostname: options.Hostname,
-               options: options.Smtp)
+               options: options.Smtp,
+               licenseSuspensionProbe: licenseSuspensionProbe)
     {
     }
 }

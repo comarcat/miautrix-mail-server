@@ -95,4 +95,16 @@ describe('AdminApiClient', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect((fetchMock.mock.calls[0][1]?.headers as Record<string, string>).Authorization).toBe('Bearer archive-token');
   });
+
+  it('uses the installation licensing API and posts activation keys only in the request body', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      status: 200, ok: true, json: async () => ({ data: { edition: 'Community' } }),
+    } as Response);
+    const client = new AdminApiClient('http://test');
+    await client.getLicensing();
+    await client.activateLicense('secret-license-key');
+    expect(fetchMock.mock.calls[0][0]).toBe('http://test/admin/licensing');
+    expect(fetchMock.mock.calls[1][0]).toBe('http://test/admin/licensing/activate');
+    expect(fetchMock.mock.calls[1][1]?.body).toBe(JSON.stringify({ license_key: 'secret-license-key' }));
+  });
 });

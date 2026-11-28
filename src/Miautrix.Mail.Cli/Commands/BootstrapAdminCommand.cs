@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Miautrix.Mail.Domain;
 using Miautrix.Mail.Identity;
+using Miautrix.Mail.Application.Admin;
 using Miautrix.Mail.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Spectre.Console;
@@ -24,7 +25,7 @@ public sealed class BootstrapAdminSettings : CommandSettings
     }
 }
 
-public sealed class BootstrapAdminCommand(AppDbContext db, IPasswordHasher passwordHasher) : Command<BootstrapAdminSettings>
+public sealed class BootstrapAdminCommand(AppDbContext db, IPasswordHasher passwordHasher, ILicenseQuotaService quotaService) : Command<BootstrapAdminSettings>
 {
     protected override int Execute(CommandContext context, BootstrapAdminSettings settings, CancellationToken cancellationToken)
     {
@@ -93,6 +94,12 @@ public sealed class BootstrapAdminCommand(AppDbContext db, IPasswordHasher passw
         var mailbox = await db.Mailboxes.SingleOrDefaultAsync(m => m.TenantId == tenant.Id && m.Address.ToLower() == email);
         if (mailbox is null)
         {
+            try { await quotaService.EnsureCanCreateUserMailboxAsync(tenant.Id); }
+            catch (InvalidOperationException ex)
+            {
+                AnsiConsole.MarkupLine($"[red]{Spectre.Console.Markup.Escape(ex.Message)}[/]");
+                return 1;
+            }
             mailbox = new Mailbox { TenantId = tenant.Id, DomainId = domain.Id, Address = email, Name = user.Name, IsActive = true };
             db.Mailboxes.Add(mailbox);
             await db.SaveChangesAsync();

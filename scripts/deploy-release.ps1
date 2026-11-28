@@ -35,6 +35,9 @@ function Test-PublishLayout([string]$Path) {
         $runtime = Get-ChildItem (Join-Path $Path $component) -Filter '*.runtimeconfig.json' | Select-Object -First 1
         if (-not $runtime -or (Get-Content -Raw $runtime.FullName) -notmatch '"tfm"\s*:\s*"net10\.0"') { throw "$component runtimeconfig must target net10.0" }
     }
+    foreach ($component in @('app','worker')) {
+        if (-not (Test-Path (Join-Path (Join-Path $Path $component) 'MiautrixLicensingClient.dll'))) { throw "$component publish output is missing MiautrixLicensingClient.dll" }
+    }
 }
 if ($LocalTest) {
     $id = Get-ReleaseId
@@ -44,6 +47,7 @@ if ($LocalTest) {
         foreach ($d in @('app','worker','cli','admin','webmail')) { New-Item -ItemType Directory -Path (Join-Path $temp $d) -Force | Out-Null }
         foreach ($f in @('app/Miautrix.Mail.Web','worker/Miautrix.Mail.Worker','cli/Miautrix.Mail.Cli')) { New-Item -ItemType File -Path (Join-Path $temp $f) -Force | Out-Null }
         foreach ($d in @('app','worker','cli')) { Set-Content (Join-Path $temp "$d/test.runtimeconfig.json") '{"runtimeOptions":{"tfm":"net10.0"}}' }
+        foreach ($d in @('app','worker')) { Set-Content (Join-Path $temp "$d/MiautrixLicensingClient.dll") 'test dll' }
         Set-Content (Join-Path $temp 'admin/index.html') 'admin'; Set-Content (Join-Path $temp 'webmail/index.html') 'webmail'
         Test-PublishLayout $temp
         Write-Host "Local release plan test passed: $id; publish layout is complete. No network was used."

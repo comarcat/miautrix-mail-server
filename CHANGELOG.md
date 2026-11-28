@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Added
 - Mail aliases can be managed per hosted domain, deliver to a user or shared mailbox, and be selected as a permitted webmail From identity. Unknown recipients on hosted domains are rejected at SMTP RCPT with `550 5.1.1`.
+- Installation licensing with signed activation/check-in, Linux hardware fingerprinting, owner-only licensing API and admin controls, mailbox quota enforcement, and suspension handling.
 
 ## [2.3.0] - 2026-11-25
 

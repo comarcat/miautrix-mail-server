@@ -53,21 +53,6 @@ public sealed class SystemController : ControllerBase
             statusCode: StatusCodes.Status200OK);
     }
 
-    [HttpGet("licensing")]
-    [ProducesResponseType(typeof(ApiResponse<LicensingDto>), StatusCodes.Status200OK)]
-    public async Task<IResult> GetLicensing(CancellationToken cancellationToken)
-    {
-        var licensing = await _adminService.GetLicensingAsync(
-            _context.CurrentTenantId,
-            _context.CurrentUserId,
-            cancellationToken);
-
-        return Results.Json(
-            new ApiResponse<LicensingDto>(licensing),
-            ApiJson.Options,
-            statusCode: StatusCodes.Status200OK);
-    }
-
     [HttpGet("backup")]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<BackupJobDto>>), StatusCodes.Status200OK)]
     public async Task<IResult> GetBackups(CancellationToken cancellationToken)

@@ -70,11 +70,15 @@ public class AppDbContext : DbContext
     public DbSet<IdempotencyKey> IdempotencyKeys => Set<IdempotencyKey>();
     public DbSet<Deploy> Deploys => Set<Deploy>();
 
+    #pragma warning disable CS0618 // Legacy empty shell sets retained for backwards compatibility.
     public DbSet<License> Licenses => Set<License>();
     public DbSet<LicenseEntitlement> LicenseEntitlements => Set<LicenseEntitlement>();
     public DbSet<LicenseActivation> LicenseActivations => Set<LicenseActivation>();
     public DbSet<LicenseUsage> LicenseUsages => Set<LicenseUsage>();
     public DbSet<LicenseEvent> LicenseEvents => Set<LicenseEvent>();
+    #pragma warning restore CS0618
+    public DbSet<InstallationLicense> InstallationLicenses => Set<InstallationLicense>();
+    public DbSet<InstallationLicenseEvent> InstallationLicenseEvents => Set<InstallationLicenseEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -632,11 +636,52 @@ public class AppDbContext : DbContext
         ConfigureTenantScoped<IdempotencyKey>(modelBuilder, "idempotency_keys");
         ConfigureTenantScoped<Deploy>(modelBuilder, "deploys");
 
+        #pragma warning disable CS0618 // Legacy shells are intentionally still mapped to their existing tables.
         ConfigureTenantScoped<License>(modelBuilder, "licenses");
         ConfigureTenantScoped<LicenseEntitlement>(modelBuilder, "license_entitlements");
         ConfigureTenantScoped<LicenseActivation>(modelBuilder, "license_activations");
         ConfigureTenantScoped<LicenseUsage>(modelBuilder, "license_usage");
         ConfigureTenantScoped<LicenseEvent>(modelBuilder, "license_events");
+        #pragma warning restore CS0618
+
+        modelBuilder.Entity<InstallationLicense>(entity =>
+        {
+            entity.ToTable("installation_licenses", table => table.HasCheckConstraint("ck_installation_licenses_singleton_key", "singleton_key = 1"));
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasColumnName("id");
+            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
+            entity.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            entity.Property(x => x.SingletonKey).HasColumnName("singleton_key").HasDefaultValue(1).IsRequired();
+            entity.Property(x => x.LicenseKeyEncrypted).HasColumnName("license_key_encrypted");
+            entity.Property(x => x.LicenseKeyHash).HasColumnName("license_key_hash");
+            entity.Property(x => x.MaskedKey).HasColumnName("masked_key");
+            entity.Property(x => x.ActivationId).HasColumnName("activation_id");
+            entity.Property(x => x.InstallGuid).HasColumnName("install_guid");
+            entity.Property(x => x.Edition).HasColumnName("edition").HasDefaultValue("Community").IsRequired();
+            entity.Property(x => x.VersionId).HasColumnName("version_id");
+            entity.Property(x => x.ProductId).HasColumnName("product_id");
+            entity.Property(x => x.MaxUsers).HasColumnName("max_users");
+            entity.Property(x => x.Status).HasColumnName("status").HasDefaultValue("Community").IsRequired();
+            entity.Property(x => x.SubscriptionExpiryUtc).HasColumnName("subscription_expiry_utc");
+            entity.Property(x => x.LastCheckinAt).HasColumnName("last_checkin_at");
+            entity.Property(x => x.NextCheckinAt).HasColumnName("next_checkin_at");
+            entity.Property(x => x.LastResultCode).HasColumnName("last_result_code");
+            entity.Property(x => x.LicenseFile).HasColumnName("license_file");
+            entity.HasIndex(x => x.SingletonKey).IsUnique().HasDatabaseName("uq_installation_licenses_singleton_key");
+        });
+        modelBuilder.Entity<InstallationLicenseEvent>(entity =>
+        {
+            entity.ToTable("installation_license_events");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasColumnName("id");
+            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
+            entity.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            entity.Property(x => x.OccurredAt).HasColumnName("occurred_at");
+            entity.Property(x => x.Kind).HasColumnName("kind").IsRequired();
+            entity.Property(x => x.ResultCode).HasColumnName("result_code");
+            entity.Property(x => x.Message).HasColumnName("message").IsRequired();
+            entity.HasIndex(x => x.OccurredAt).HasDatabaseName("idx_installation_license_events_occurred_at");
+        });
     }
 
     private static void ConfigureTenantScoped<TEntity>(ModelBuilder modelBuilder, string table)

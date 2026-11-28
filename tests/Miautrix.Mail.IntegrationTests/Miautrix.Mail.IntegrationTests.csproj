@@ -3,8 +3,17 @@
   <PropertyGroup>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- The vendored client's Windows annotations include portable request/result DTOs and RSA verification APIs. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="MiautrixLicensingClient">
+      <HintPath>..\..\lib\MiautrixLicensingClient\2.1.0\MiautrixLicensingClient.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="6.0.4" />

@@ -478,9 +478,43 @@ public class JobDeadLetter : TenantScopedEntityBase { }
 public class IdempotencyKey : TenantScopedEntityBase { }
 public class Deploy : TenantScopedEntityBase { }
 
-// Licensing
+// Legacy tenant-scoped placeholders. Licensing moved to InstallationLicense and
+// InstallationLicenseEvent in the v2.4 licensing tables; retain these until a later contract release.
+[Obsolete("Legacy tenant-scoped shell. Use InstallationLicense.")]
 public class License : TenantScopedEntityBase { }
+[Obsolete("Legacy tenant-scoped shell. Use InstallationLicenseEvent.")]
 public class LicenseEntitlement : TenantScopedEntityBase { }
+[Obsolete("Legacy tenant-scoped shell. Use InstallationLicense.")]
 public class LicenseActivation : TenantScopedEntityBase { }
+[Obsolete("Legacy tenant-scoped shell. Use InstallationLicenseEvent.")]
 public class LicenseUsage : TenantScopedEntityBase { }
+[Obsolete("Legacy tenant-scoped shell. Use InstallationLicenseEvent.")]
 public class LicenseEvent : TenantScopedEntityBase { }
+
+public sealed class InstallationLicense : EntityBase
+{
+    public int SingletonKey { get; set; } = 1;
+    public string? LicenseKeyEncrypted { get; set; }
+    public string? LicenseKeyHash { get; set; }
+    public string? MaskedKey { get; set; }
+    public Guid? ActivationId { get; set; }
+    public Guid InstallGuid { get; set; }
+    public string Edition { get; set; } = "Community";
+    public Guid? VersionId { get; set; }
+    public Guid? ProductId { get; set; }
+    public int? MaxUsers { get; set; }
+    public string Status { get; set; } = "Community";
+    public DateTimeOffset? SubscriptionExpiryUtc { get; set; }
+    public DateTimeOffset? LastCheckinAt { get; set; }
+    public DateTimeOffset? NextCheckinAt { get; set; }
+    public string? LastResultCode { get; set; }
+    public string? LicenseFile { get; set; }
+}
+
+public sealed class InstallationLicenseEvent : EntityBase
+{
+    public DateTimeOffset OccurredAt { get; set; }
+    public string Kind { get; set; } = "info";
+    public string? ResultCode { get; set; }
+    public string Message { get; set; } = string.Empty;
+}

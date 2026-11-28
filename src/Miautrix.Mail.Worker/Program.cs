@@ -20,6 +20,10 @@ using Miautrix.Mail.Infrastructure.Mail;
 using Miautrix.Mail.Infrastructure.Storage;
 using Miautrix.Mail.Worker;
 using Miautrix.Mail.MailFlow;
+using Miautrix.Mail.Licensing;
+using Miautrix.Mail.Application.Admin;
+using Miautrix.Mail.Application.Licensing;
+using Microsoft.AspNetCore.DataProtection;
 
 // ── Environment ────────────────────────────────────────────────────────────────
 
@@ -28,6 +32,9 @@ var environment = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT")
                   ?? "Production";
 
 var isDevelopment = environment.Equals("Development", StringComparison.OrdinalIgnoreCase);
+LicensingOptions licensingOptions;
+try { licensingOptions = LicensingOptions.FromEnvironment(); }
+catch (InvalidOperationException ex) { Console.Error.WriteLine($"[Worker] FATAL: {ex.Message}"); return 1; }
 var antiMalwareOptions = AntiMalwareOptions.FromEnvironment(isDevelopment);
 InboundAuthenticationOptions inboundAuthOptions;
 try { inboundAuthOptions = InboundAuthenticationOptions.FromEnvironment(); }
@@ -54,6 +61,8 @@ if (string.IsNullOrWhiteSpace(connectionString))
 
 var storageDirectory = StorageDirectoryResolver.Resolve(
     Environment.GetEnvironmentVariable("MIAUTRIX_STORAGE_DIR"), isDevelopment, AppContext.BaseDirectory);
+var keyRingPath = Path.Combine(storageDirectory, "data-protection-keyring");
+Directory.CreateDirectory(keyRingPath);
 
 var hostname = Environment.GetEnvironmentVariable("MIAUTRIX_HOSTNAME");
 if (string.IsNullOrWhiteSpace(hostname))
@@ -123,6 +132,8 @@ var host = Host.CreateDefaultBuilder(args)
         // Database
         services.AddDbContext<AppDbContext>(options =>
             options.UseNpgsql(connectionString), ServiceLifetime.Scoped);
+        services.AddDataProtection().SetApplicationName("Miautrix.Mail").PersistKeysToFileSystem(new DirectoryInfo(keyRingPath));
+        services.AddSingleton(licensingOptions);
         services.AddSingleton<ISecurityEventSink, InMemorySecurityEventSink>();
 
         // Storage
@@ -176,6 +187,13 @@ var host = Host.CreateDefaultBuilder(args)
         services.AddScoped<IPermissionRepository, EfPermissionRepository>();
         services.AddScoped<ITenantAuthorizationHelper, TenantAuthorizationHelper>();
         services.AddScoped<IMailboxService, MailboxService>();
+        services.AddScoped<ILicenseQuotaService, LicenseQuotaEnforcer>();
+        services.AddSingleton<IHardwareFingerprintProvider, LinuxHardwareFingerprintProvider>();
+        services.AddSingleton<ILicensePublicKeyProvider, EmbeddedLicensePublicKeyProvider>();
+        services.AddScoped<ILicensingApiClient, LicensingApiClient>();
+        services.AddScoped<ILicenseService, LicenseService>();
+        services.AddSingleton<ILicenseSuspensionProbe, LicenseSuspensionProbe>();
+        services.AddHostedService<LicenseCheckinHostedService>();
         services.AddScoped<IMessageService, MessageService>();
         services.AddScoped<ISenderAuthorizationService, SenderAuthorizationService>();
         services.AddScoped<IMessageUidAllocator, MessageUidAllocator>();

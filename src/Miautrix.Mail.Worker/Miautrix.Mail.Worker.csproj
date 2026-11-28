@@ -35,6 +35,7 @@
     <ProjectReference Include="..\Miautrix.Mail.AntiSpam\Miautrix.Mail.AntiSpam.csproj" />
     <ProjectReference Include="..\Miautrix.Mail.AntiMalware\Miautrix.Mail.AntiMalware.csproj" />
     <ProjectReference Include="..\Miautrix.Mail.Storage\Miautrix.Mail.Storage.csproj" />
+    <ProjectReference Include="..\Miautrix.Mail.Licensing\Miautrix.Mail.Licensing.csproj" />
   </ItemGroup>
 
 </Project>

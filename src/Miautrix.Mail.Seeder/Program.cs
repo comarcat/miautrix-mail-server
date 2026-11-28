@@ -31,6 +31,7 @@ public static class Program
         "audit.read",
         "audit.view",
         "licence.manage",
+        "license.manage",
         "rule.manage",
         "rule.view",
         "alias.view",
