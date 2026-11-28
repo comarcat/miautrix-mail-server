@@ -56,17 +56,17 @@ public sealed class EfPermissionRepository : IPermissionRepository
 
     public string GetMailboxEffectiveAccess(Guid tenantId, Guid userId, Mailbox mailbox)
     {
-        if (IsMailboxOwner(tenantId, userId, mailbox.Id) || HasPermission(tenantId, userId, "mailbox.update"))
+        if (IsMailboxOwner(tenantId, userId, mailbox.Id))
         {
             return "write";
         }
 
         if (mailbox.Kind.Equals("shared", StringComparison.OrdinalIgnoreCase))
         {
-            return GetMailboxDelegateAccess(tenantId, userId, mailbox.Id) ?? "read";
+            return GetMailboxDelegateAccess(tenantId, userId, mailbox.Id) ?? "none";
         }
 
-        return "write";
+        return "none";
     }
 
     public int GetTenantOwnerCount(Guid tenantId)

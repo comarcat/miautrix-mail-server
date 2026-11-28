@@ -120,6 +120,35 @@ public class IsolationTests
         var readOnlyAuth = new TenantAuthorizationHelper(new DelegatePermissionRepo("read"), new InMemorySecurityEventSink());
         readOnlyAuth.AssertMailboxAccess(tenantId, userId, mailbox, requireWrite: false);
         Assert.Throws<ResourceNotFoundException>(() => readOnlyAuth.AssertMailboxAccess(tenantId, userId, mailbox, requireWrite: true));
+
+        var writeAuth = new TenantAuthorizationHelper(new DelegatePermissionRepo("write"), new InMemorySecurityEventSink());
+        writeAuth.AssertMailboxAccess(tenantId, userId, mailbox, requireWrite: false);
+        writeAuth.AssertMailboxAccess(tenantId, userId, mailbox, requireWrite: true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Tenant_mailbox_permissions_do_not_grant_mail_content_access(bool requireWrite)
+    {
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var mailbox = new Mailbox { Id = Guid.NewGuid(), TenantId = tenantId, Kind = "user" };
+        var eventSink = new InMemorySecurityEventSink();
+        var auth = new TenantAuthorizationHelper(new RoleOnlyPermissionRepo(), eventSink);
+
+        Assert.Throws<ResourceNotFoundException>(() => auth.AssertMailboxAccess(tenantId, userId, mailbox, requireWrite));
+        Assert.Single(eventSink.GetEvents());
+    }
+
+    private sealed class RoleOnlyPermissionRepo : IPermissionRepository
+    {
+        public bool HasPermission(Guid tenantId, Guid userId, string permissionCode) => true;
+        public int GetTenantOwnerCount(Guid tenantId) => 1;
+        public bool IsUserTenantOwner(Guid tenantId, Guid userId) => true;
+        public bool IsMailboxOwner(Guid tenantId, Guid userId, Guid mailboxId) => false;
+        public string? GetMailboxDelegateAccess(Guid tenantId, Guid userId, Guid mailboxId) => null;
+        public string GetMailboxEffectiveAccess(Guid tenantId, Guid userId, Mailbox mailbox) => "none";
     }
 
     private sealed class DelegatePermissionRepo(string? access) : IPermissionRepository

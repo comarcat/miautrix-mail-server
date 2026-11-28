@@ -76,6 +76,16 @@ internal static class CalendarTestHelpers
         });
 
         var roleId = Guid.NewGuid();
+        var domainId = Guid.NewGuid();
+        context.Domains.Add(new Miautrix.Mail.Domain.Domain
+        {
+            Id = domainId,
+            TenantId = tenantId,
+            Name = $"{tenantId:N}.test.local",
+            IsVerified = true,
+            CreatedAt = now,
+            UpdatedAt = now
+        });
         context.Roles.Add(new Role
         {
             Id = roleId,
@@ -133,6 +143,19 @@ internal static class CalendarTestHelpers
                 CreatedAt = now,
                 UpdatedAt = now
             });
+
+            context.Mailboxes.Add(new Mailbox
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                DomainId = domainId,
+                Address = user.Email,
+                Name = user.Name,
+                Kind = "user",
+                IsActive = true,
+                CreatedAt = now,
+                UpdatedAt = now
+            });
         }
 
         await context.SaveChangesAsync();
@@ -149,18 +172,26 @@ internal static class CalendarTestHelpers
         var now = DateTimeOffset.UtcNow;
         var mailboxId = Guid.NewGuid();
 
-        context.Mailboxes.Add(new Mailbox
+        var existing = await context.Mailboxes.FirstOrDefaultAsync(m => m.TenantId == tenantId && m.Address == address);
+        if (existing is not null)
         {
-            Id = mailboxId,
-            TenantId = tenantId,
-            DomainId = Guid.NewGuid(),
-            Address = address,
-            Name = address,
-            Kind = kind,
-            IsActive = true,
-            CreatedAt = now,
-            UpdatedAt = now
-        });
+            mailboxId = existing.Id;
+        }
+        else
+        {
+            context.Mailboxes.Add(new Mailbox
+            {
+                Id = mailboxId,
+                TenantId = tenantId,
+                DomainId = Guid.NewGuid(),
+                Address = address,
+                Name = address,
+                Kind = kind,
+                IsActive = true,
+                CreatedAt = now,
+                UpdatedAt = now
+            });
+        }
 
         context.Folders.AddRange(
             new Folder { Id = Guid.NewGuid(), TenantId = tenantId, MailboxId = mailboxId, Name = "INBOX", Role = "inbox", UidNext = 1, CreatedAt = now, UpdatedAt = now },

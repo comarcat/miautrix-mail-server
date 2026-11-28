@@ -1073,3 +1073,9 @@ The root `deploy.ps1` previously included a hardcoded production database passwo
 - **Owner decision:** ship v2.3 without advertising IMAP4rev2; close the rows in v2.4, then flip `CapabilityLine`.
 - **Impact:** none for current clients. Thunderbird, Outlook and iOS use IMAP4rev1 plus extensions.
 
+### 13.22 RESOLVED in v2.4 — tenant-wide mailbox permissions bypassed mailbox isolation (2026-11-28, Critical — security)
+
+- **Cause:** `AssertMailboxAccess` returned early for anyone holding `mailbox.read` or `mailbox.update`, before checking mailbox ownership or explicit shared-mailbox delegation. The seeder granted those permissions to every role. Calendar reads also relied on `mailbox.read`, and owners/admins received cross-user calendar visibility by role.
+- **Impact:** a throwaway-database API regression reproduction temporarily restoring the original permission short circuit returned two mailboxes when a member with `mailbox.read` should have received only their own. The same gate protects mailbox messages, folders, send/drafts, and IMAP commands, so the same bypass permitted those access paths in code; these were not each independently exercised. Calendar role grants also let members use calendar endpoints; owners/admins could see all tenant events.
+- **Fix:** mail-content access now depends on mailbox ownership or explicit shared-mailbox delegation; read delegates remain read-only. Member/operator role grants for tenant-wide mailbox read/update were removed by idempotent forward-only migration `V24_Access_RoleGrants`; admin/owner role permissions remain for administrative endpoints. Calendar operations now require the caller's own mailbox and owner/admin status no longer grants all-calendar visibility.
+

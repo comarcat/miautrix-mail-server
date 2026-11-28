@@ -20,7 +20,6 @@ public sealed class CalendarService : ICalendarService
 
     private readonly AppDbContext _db;
     private readonly ITenantAuthorizationHelper _auth;
-    private readonly IPermissionRepository _permissions;
     private readonly IMessageService _messages;
     private readonly ISessionManager _sessions;
     private readonly CalendarInvitationOptions _invitationOptions;
@@ -29,7 +28,6 @@ public sealed class CalendarService : ICalendarService
     public CalendarService(
         AppDbContext db,
         ITenantAuthorizationHelper auth,
-        IPermissionRepository permissions,
         IMessageService messages,
         ISessionManager sessions,
         CalendarInvitationOptions invitationOptions,
@@ -37,7 +35,6 @@ public sealed class CalendarService : ICalendarService
     {
         _db = db;
         _auth = auth;
-        _permissions = permissions;
         _messages = messages;
         _sessions = sessions;
         _invitationOptions = invitationOptions;
@@ -46,7 +43,7 @@ public sealed class CalendarService : ICalendarService
 
     public async Task<IReadOnlyList<CalendarEventDto>> ListEventsAsync(Guid tenantId, Guid userId, DateTimeOffset? from, DateTimeOffset? to, CancellationToken cancellationToken = default)
     {
-        _auth.AssertPermission(tenantId, userId, "mailbox.read");
+        AssertOwnMailboxAccess(tenantId, userId);
         var fromUtc = from ?? DateTimeOffset.UtcNow.AddMonths(-1);
         var toUtc = to ?? DateTimeOffset.UtcNow.AddMonths(3);
         var canSeeAll = await IsOwnerOrAdminAsync(tenantId, userId, cancellationToken);
@@ -89,7 +86,7 @@ public sealed class CalendarService : ICalendarService
 
     public async Task<IReadOnlyList<CalendarAvailabilityDto>> ListAvailabilityAsync(Guid tenantId, Guid userId, DateTimeOffset from, DateTimeOffset to, IReadOnlyList<Guid>? userIds, CancellationToken cancellationToken = default)
     {
-        _auth.AssertPermission(tenantId, userId, "mailbox.read");
+        AssertOwnMailboxAccess(tenantId, userId);
         if (to <= from)
         {
             throw new ArgumentException("Availability end must be after start.");
@@ -120,7 +117,7 @@ public sealed class CalendarService : ICalendarService
 
     public async Task<AvailabilityCompareDto> CompareAvailabilityAsync(Guid tenantId, Guid userId, AvailabilityCompareRequest request, CancellationToken cancellationToken = default)
     {
-        _auth.AssertPermission(tenantId, userId, "mailbox.read");
+        AssertOwnMailboxAccess(tenantId, userId);
         var start = request.StartTime.ToUniversalTime();
         var end = request.EndTime.ToUniversalTime();
         if (end <= start)
@@ -166,7 +163,7 @@ public sealed class CalendarService : ICalendarService
 
     public async Task<CalendarEventDto> CreateEventAsync(Guid tenantId, Guid userId, CalendarEventRequest request, CancellationToken cancellationToken = default)
     {
-        _auth.AssertPermission(tenantId, userId, "mailbox.read");
+        AssertOwnMailboxAccess(tenantId, userId);
         Validate(request);
         var now = DateTimeOffset.UtcNow;
         var calendarEvent = new CalendarEvent
@@ -194,7 +191,7 @@ public sealed class CalendarService : ICalendarService
 
     public async Task<CalendarEventDto?> UpdateEventAsync(Guid tenantId, Guid userId, Guid eventId, CalendarEventRequest request, CancellationToken cancellationToken = default)
     {
-        _auth.AssertPermission(tenantId, userId, "mailbox.read");
+        AssertOwnMailboxAccess(tenantId, userId);
         Validate(request);
         var calendarEvent = await _db.CalendarEvents.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.UserId == userId && e.Id == eventId, cancellationToken);
         if (calendarEvent is null)
@@ -223,7 +220,7 @@ public sealed class CalendarService : ICalendarService
 
     public async Task<bool> DeleteEventAsync(Guid tenantId, Guid userId, Guid eventId, CancellationToken cancellationToken = default)
     {
-        _auth.AssertPermission(tenantId, userId, "mailbox.read");
+        AssertOwnMailboxAccess(tenantId, userId);
         var calendarEvent = await _db.CalendarEvents.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.UserId == userId && e.Id == eventId, cancellationToken);
         if (calendarEvent is null)
         {
@@ -253,7 +250,7 @@ public sealed class CalendarService : ICalendarService
 
     public async Task<IReadOnlyList<CalendarAttendeeDto>?> ListAttendeesAsync(Guid tenantId, Guid userId, Guid eventId, CancellationToken cancellationToken = default)
     {
-        _auth.AssertPermission(tenantId, userId, "mailbox.read");
+        AssertOwnMailboxAccess(tenantId, userId);
         var calendarEvent = await _db.CalendarEvents.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.Id == eventId, cancellationToken);
         if (calendarEvent is null)
         {
@@ -279,7 +276,7 @@ public sealed class CalendarService : ICalendarService
 
     public async Task<IReadOnlyList<DirectoryParticipantDto>> ListDirectoryParticipantsAsync(Guid tenantId, Guid userId, CancellationToken cancellationToken = default)
     {
-        _auth.AssertPermission(tenantId, userId, "mailbox.read");
+        AssertOwnMailboxAccess(tenantId, userId);
         var ownEmail = await _db.Users
             .Where(u => u.TenantId == tenantId && u.Id == userId)
             .Select(u => u.Email)
@@ -306,7 +303,7 @@ public sealed class CalendarService : ICalendarService
 
     public async Task<IReadOnlyList<SubscriptionDto>> ListSubscriptionsAsync(Guid tenantId, Guid userId, CancellationToken cancellationToken = default)
     {
-        _auth.AssertPermission(tenantId, userId, "mailbox.read");
+        AssertOwnMailboxAccess(tenantId, userId);
 
         // EF Core translation limitation: computing DisplayName with string.IsNullOrWhiteSpace
         // inside the projection/order-by cannot be translated reliably for this provider.
@@ -336,7 +333,7 @@ public sealed class CalendarService : ICalendarService
 
     public async Task<bool> AddSubscriptionAsync(Guid tenantId, Guid userId, SubscriptionRequest request, CancellationToken cancellationToken = default)
     {
-        _auth.AssertPermission(tenantId, userId, "mailbox.read");
+        AssertOwnMailboxAccess(tenantId, userId);
         if (request.UserId == userId)
         {
             throw new ArgumentException("A calendar cannot be subscribed to itself.");
@@ -374,7 +371,7 @@ public sealed class CalendarService : ICalendarService
 
     public async Task<bool> DeleteSubscriptionAsync(Guid tenantId, Guid userId, Guid targetUserId, CancellationToken cancellationToken = default)
     {
-        _auth.AssertPermission(tenantId, userId, "mailbox.read");
+        AssertOwnMailboxAccess(tenantId, userId);
         var subscription = await _db.CalendarSubscriptions.FirstOrDefaultAsync(
             s => s.TenantId == tenantId && s.UserId == userId && s.TargetUserId == targetUserId,
             cancellationToken);
@@ -390,7 +387,7 @@ public sealed class CalendarService : ICalendarService
 
     public async Task<bool> ResendInvitationsAsync(Guid tenantId, Guid userId, Guid eventId, CancellationToken cancellationToken = default)
     {
-        _auth.AssertPermission(tenantId, userId, "mailbox.read");
+        AssertOwnMailboxAccess(tenantId, userId);
         var calendarEvent = await _db.CalendarEvents.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.UserId == userId && e.Id == eventId, cancellationToken);
         if (calendarEvent is null)
         {
@@ -416,7 +413,7 @@ public sealed class CalendarService : ICalendarService
 
     public async Task<CalendarEventDto?> AcceptRescheduleProposalAsync(Guid tenantId, Guid userId, Guid eventId, Guid attendeeId, CancellationToken cancellationToken = default)
     {
-        _auth.AssertPermission(tenantId, userId, "mailbox.read");
+        AssertOwnMailboxAccess(tenantId, userId);
         var calendarEvent = await _db.CalendarEvents.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.UserId == userId && e.Id == eventId, cancellationToken);
         if (calendarEvent is null)
         {
@@ -459,7 +456,7 @@ public sealed class CalendarService : ICalendarService
 
     public async Task<CalendarEventDto?> DeclineRescheduleProposalAsync(Guid tenantId, Guid userId, Guid eventId, Guid attendeeId, CancellationToken cancellationToken = default)
     {
-        _auth.AssertPermission(tenantId, userId, "mailbox.read");
+        AssertOwnMailboxAccess(tenantId, userId);
         var calendarEvent = await _db.CalendarEvents.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.UserId == userId && e.Id == eventId, cancellationToken);
         if (calendarEvent is null)
         {
@@ -1249,15 +1246,19 @@ public sealed class CalendarService : ICalendarService
         calendarEvent.UpdatedAt = now;
     }
 
-    private async Task<bool> IsOwnerOrAdminAsync(Guid tenantId, Guid userId, CancellationToken cancellationToken) =>
-        await _db.Memberships
-            .Where(m => m.TenantId == tenantId && m.UserId == userId && m.RoleId.HasValue)
-            .Join(
-                _db.Roles.Where(r => r.TenantId == tenantId && (r.Code == "owner" || r.Code == "admin")),
-                m => m.RoleId!.Value,
-                r => r.Id,
-                (_, _) => true)
-            .AnyAsync(cancellationToken);
+    private void AssertOwnMailboxAccess(Guid tenantId, Guid userId)
+    {
+        var userEmail = _db.Users
+            .Where(u => u.TenantId == tenantId && u.Id == userId)
+            .Select(u => u.Email)
+            .FirstOrDefault();
+        var mailbox = userEmail is null ? null : _db.Mailboxes
+            .FirstOrDefault(m => m.TenantId == tenantId && m.Kind == "user" && m.Address.ToLower() == userEmail.ToLower());
+        _auth.AssertMailboxAccess(tenantId, userId, mailbox, requireWrite: false);
+    }
+
+    private Task<bool> IsOwnerOrAdminAsync(Guid tenantId, Guid userId, CancellationToken cancellationToken) =>
+        Task.FromResult(false);
 
     private static string GetDomainPart(string address)
     {
