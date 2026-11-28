@@ -1,5 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { SharedMailbox, AdminUserItem, MailboxDelegateRequest, ApiResponse } from '../types';
+import {
+  SharedMailbox,
+  AdminUserItem,
+  MailboxDelegateRequest,
+  ApiResponse,
+} from '../types';
 import { AdminApiClient, apiClient as defaultClient } from '../api/client';
 import { matchesDomain, ALL_DOMAINS } from '../utils/domainFilter';
 import { MailboxDelegatePicker } from './MailboxDelegatePicker';
@@ -11,9 +16,9 @@ interface SharedMailboxesScreenProps {
 
 const formatBytes = (bytes: number): string => {
   if (bytes === 0) return '0 B';
-  const gb = bytes / (1024 ** 3);
+  const gb = bytes / 1024 ** 3;
   if (gb >= 1) return `${gb.toFixed(1)} GB`;
-  const mb = bytes / (1024 ** 2);
+  const mb = bytes / 1024 ** 2;
   return `${mb.toFixed(0)} MB`;
 };
 
@@ -29,8 +34,12 @@ export const SharedMailboxesScreen: React.FC<SharedMailboxesScreenProps> = ({
   const [search, setSearch] = useState<string>('');
 
   // Edit-delegates modal
-  const [editingMailbox, setEditingMailbox] = useState<SharedMailbox | null>(null);
-  const [editDelegates, setEditDelegates] = useState<MailboxDelegateRequest[]>([]);
+  const [editingMailbox, setEditingMailbox] = useState<SharedMailbox | null>(
+    null,
+  );
+  const [editDelegates, setEditDelegates] = useState<MailboxDelegateRequest[]>(
+    [],
+  );
   const [editBusy, setEditBusy] = useState<boolean>(false);
   const [editError, setEditError] = useState<string | null>(null);
 
@@ -45,7 +54,9 @@ export const SharedMailboxesScreen: React.FC<SharedMailboxesScreenProps> = ({
       setMailboxes(mailboxRes.data || []);
       setUsers(userRes.data || []);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load shared mailboxes');
+      setError(
+        err instanceof Error ? err.message : 'Failed to load shared mailboxes',
+      );
     } finally {
       setLoading(false);
     }
@@ -58,7 +69,10 @@ export const SharedMailboxesScreen: React.FC<SharedMailboxesScreenProps> = ({
   const openEdit = (mailbox: SharedMailbox) => {
     setEditingMailbox(mailbox);
     setEditDelegates(
-      mailbox.delegates.map((d) => ({ user_id: d.user_id, access_level: d.access_level }))
+      mailbox.delegates.map((d) => ({
+        user_id: d.user_id,
+        access_level: d.access_level,
+      })),
     );
     setEditError(null);
   };
@@ -74,24 +88,33 @@ export const SharedMailboxesScreen: React.FC<SharedMailboxesScreenProps> = ({
     setEditError(null);
     setEditBusy(true);
     try {
-      const res = await client.replaceSharedMailboxDelegates(editingMailbox.id, editDelegates);
+      const res = await client.replaceSharedMailboxDelegates(
+        editingMailbox.id,
+        editDelegates,
+      );
       const updated = (res as ApiResponse<SharedMailbox>).data;
-      setMailboxes((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+      setMailboxes((prev) =>
+        prev.map((m) => (m.id === updated.id ? updated : m)),
+      );
       setActionMessage(`Delegates updated for ${updated.email}.`);
       closeEdit();
     } catch (err: unknown) {
-      setEditError(err instanceof Error ? err.message : 'Failed to update delegates');
+      setEditError(
+        err instanceof Error ? err.message : 'Failed to update delegates',
+      );
     } finally {
       setEditBusy(false);
     }
   };
 
   const editDomain = editingMailbox
-    ? editingMailbox.email.slice(editingMailbox.email.lastIndexOf('@') + 1).toLowerCase()
+    ? editingMailbox.email
+        .slice(editingMailbox.email.lastIndexOf('@') + 1)
+        .toLowerCase()
     : '';
 
   const filtered = mailboxes.filter((m) => {
-    const inDomain = !domainFilter || domainFilter === ALL_DOMAINS || matchesDomain(m.email, domainFilter);
+    const inDomain = matchesDomain(domainFilter, m.email);
     const inSearch =
       !search ||
       m.email.toLowerCase().includes(search.toLowerCase()) ||
@@ -117,16 +140,31 @@ export const SharedMailboxesScreen: React.FC<SharedMailboxesScreenProps> = ({
       </div>
 
       {actionMessage && (
-        <div className="alert alert-success" role="status" style={{ marginBottom: '12px' }}>
+        <div
+          className="alert alert-success"
+          role="status"
+          style={{ marginBottom: '12px' }}
+        >
           <span>{actionMessage}</span>
-          <button className="btn-close-inline" onClick={() => setActionMessage(null)}>✕</button>
+          <button
+            className="btn-close-inline"
+            onClick={() => setActionMessage(null)}
+          >
+            ✕
+          </button>
         </div>
       )}
 
       {error && (
-        <div className="alert alert-error" role="alert" style={{ marginBottom: '12px' }}>
+        <div
+          className="alert alert-error"
+          role="alert"
+          style={{ marginBottom: '12px' }}
+        >
           <span>{error}</span>
-          <button className="btn-close-inline" onClick={() => setError(null)}>✕</button>
+          <button className="btn-close-inline" onClick={() => setError(null)}>
+            ✕
+          </button>
         </div>
       )}
 
@@ -140,9 +178,14 @@ export const SharedMailboxesScreen: React.FC<SharedMailboxesScreenProps> = ({
           style={{ width: '280px' }}
           data-testid="shared-mailboxes-search"
         />
-        <span className="cell-dim" style={{ marginLeft: 'auto', alignSelf: 'center' }}>
+        <span
+          className="cell-dim"
+          style={{ marginLeft: 'auto', alignSelf: 'center' }}
+        >
           {filtered.length} mailbox{filtered.length !== 1 ? 'es' : ''}
-          {domainFilter && domainFilter !== ALL_DOMAINS ? ` in ${domainFilter}` : ''}
+          {domainFilter && domainFilter !== ALL_DOMAINS
+            ? ` in ${domainFilter}`
+            : ''}
         </span>
       </div>
 
@@ -162,10 +205,14 @@ export const SharedMailboxesScreen: React.FC<SharedMailboxesScreenProps> = ({
             <div className="card-header" style={{ marginBottom: '10px' }}>
               <h2 className="section-title">{domain}</h2>
               <span className="badge badge-info">
-                {grouped[domain].length} mailbox{grouped[domain].length !== 1 ? 'es' : ''}
+                {grouped[domain].length} mailbox
+                {grouped[domain].length !== 1 ? 'es' : ''}
               </span>
             </div>
-            <table className="data-table" data-testid={`shared-mailboxes-table-${domain}`}>
+            <table
+              className="data-table"
+              data-testid={`shared-mailboxes-table-${domain}`}
+            >
               <thead>
                 <tr>
                   <th>Address</th>
@@ -178,14 +225,25 @@ export const SharedMailboxesScreen: React.FC<SharedMailboxesScreenProps> = ({
               </thead>
               <tbody>
                 {grouped[domain].map((mailbox) => (
-                  <tr key={mailbox.id} data-testid={`shared-mailbox-row-${mailbox.id}`}>
+                  <tr
+                    key={mailbox.id}
+                    data-testid={`shared-mailbox-row-${mailbox.id}`}
+                  >
                     <td className="cell-mono">{mailbox.email}</td>
                     <td>{mailbox.name}</td>
                     <td>
                       {mailbox.delegates.length === 0 ? (
-                        <span className="badge badge-warning">No delegates</span>
+                        <span className="badge badge-warning">
+                          No delegates
+                        </span>
                       ) : (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                        <div
+                          style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            gap: '4px',
+                          }}
+                        >
                           {mailbox.delegates.map((d) => (
                             <span
                               key={d.user_id}
@@ -193,7 +251,13 @@ export const SharedMailboxesScreen: React.FC<SharedMailboxesScreenProps> = ({
                               title={`${d.access_level === 'write' ? 'Read / Write' : 'Read only'}`}
                             >
                               {d.name || d.email}
-                              <span className="cell-dim" style={{ marginLeft: '4px', fontSize: '0.75em' }}>
+                              <span
+                                className="cell-dim"
+                                style={{
+                                  marginLeft: '4px',
+                                  fontSize: '0.75em',
+                                }}
+                              >
                                 {d.access_level === 'write' ? 'rw' : 'r'}
                               </span>
                             </span>
@@ -202,10 +266,13 @@ export const SharedMailboxesScreen: React.FC<SharedMailboxesScreenProps> = ({
                       )}
                     </td>
                     <td className="cell-dim">
-                      {formatBytes(mailbox.mailbox_used_bytes)} / {formatBytes(mailbox.mailbox_quota_bytes)}
+                      {formatBytes(mailbox.mailbox_used_bytes)} /{' '}
+                      {formatBytes(mailbox.mailbox_quota_bytes)}
                     </td>
                     <td>
-                      <span className={`badge ${mailbox.is_active ? 'badge-success' : 'badge-secondary'}`}>
+                      <span
+                        className={`badge ${mailbox.is_active ? 'badge-success' : 'badge-secondary'}`}
+                      >
                         {mailbox.is_active ? 'Active' : 'Inactive'}
                       </span>
                     </td>
@@ -231,8 +298,16 @@ export const SharedMailboxesScreen: React.FC<SharedMailboxesScreenProps> = ({
         <div className="modal-backdrop" data-testid="edit-delegates-modal">
           <div className="modal-card">
             <div className="modal-header">
-              <h2 className="modal-title">Edit Delegates — {editingMailbox.email}</h2>
-              <button className="btn-close" onClick={closeEdit} data-testid="edit-delegates-close">✕</button>
+              <h2 className="modal-title">
+                Edit Delegates — {editingMailbox.email}
+              </h2>
+              <button
+                className="btn-close"
+                onClick={closeEdit}
+                data-testid="edit-delegates-close"
+              >
+                ✕
+              </button>
             </div>
             <div className="modal-body">
               {editError && (
@@ -251,7 +326,10 @@ export const SharedMailboxesScreen: React.FC<SharedMailboxesScreenProps> = ({
                 testIdPrefix="edit-delegate"
               />
 
-              <div className="modal-footer" style={{ padding: 0, marginTop: '16px' }}>
+              <div
+                className="modal-footer"
+                style={{ padding: 0, marginTop: '16px' }}
+              >
                 <button
                   type="button"
                   className="btn btn-secondary"

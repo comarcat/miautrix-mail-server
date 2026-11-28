@@ -21,15 +21,19 @@ import { LoginScreen } from './components/LoginScreen';
 import { ChangePasswordView } from './components/ChangePasswordView';
 import { apiClient } from './api/client';
 import { ALL_DOMAINS } from './utils/domainFilter';
+import { MailFlowRuleItem } from './types';
 
 export const App: React.FC = () => {
   const [activeScreen, setActiveScreen] = useState<ScreenId>('dashboard');
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [isInitializing, setIsInitializing] = useState<boolean>(true);
-  const [currentUserEmail, setCurrentUserEmail] = useState<string>('admin@internal.domain');
+  const [currentUserEmail, setCurrentUserEmail] = useState<string>(
+    'admin@internal.domain',
+  );
   const [mustChangePassword, setMustChangePassword] = useState<boolean>(false);
   const [domains, setDomains] = useState<string[]>([]);
   const [selectedDomain, setSelectedDomain] = useState<string>(ALL_DOMAINS);
+  const [editingRule, setEditingRule] = useState<MailFlowRuleItem | null>(null);
 
   const loadDomains = React.useCallback(async () => {
     try {
@@ -41,7 +45,8 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    const readMustChangePassword = (data: any) => !!(data?.must_change_password ?? data?.mustChangePassword);
+    const readMustChangePassword = (data: any) =>
+      !!(data?.must_change_password ?? data?.mustChangePassword);
 
     const initAuth = async () => {
       const token = apiClient.getToken();
@@ -95,9 +100,23 @@ export const App: React.FC = () => {
       case 'queue':
         return <QueueScreen domainFilter={selectedDomain} />;
       case 'rule-designer':
-        return <RuleDesignerScreen />;
+        return (
+          <RuleDesignerScreen
+            rule={editingRule}
+            domainFilter={selectedDomain}
+            onBack={() => setActiveScreen('mail-flow')}
+          />
+        );
       case 'mail-flow':
-        return <MailFlowScreen onOpenDesigner={() => setActiveScreen('rule-designer')} />;
+        return (
+          <MailFlowScreen
+            domainFilter={selectedDomain}
+            onOpenDesigner={(rule) => {
+              setEditingRule(rule ?? null);
+              setActiveScreen('rule-designer');
+            }}
+          />
+        );
       case 'users':
         return <UsersScreen domainFilter={selectedDomain} />;
       case 'shared-mailboxes':
@@ -131,7 +150,16 @@ export const App: React.FC = () => {
 
   if (isInitializing) {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', background: 'var(--page)', color: 'var(--text)' }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          height: '100vh',
+          background: 'var(--page)',
+          color: 'var(--text)',
+        }}
+      >
         Loading...
       </div>
     );
@@ -144,7 +172,12 @@ export const App: React.FC = () => {
           if (email) setCurrentUserEmail(email);
           try {
             const res = await apiClient.me();
-            setMustChangePassword(!!((res.data as any)?.must_change_password ?? (res.data as any)?.mustChangePassword));
+            setMustChangePassword(
+              !!(
+                (res.data as any)?.must_change_password ??
+                (res.data as any)?.mustChangePassword
+              ),
+            );
             setIsAuthenticated(true);
             loadDomains();
           } catch {
@@ -162,7 +195,12 @@ export const App: React.FC = () => {
         onChanged={async () => {
           try {
             const res = await apiClient.me();
-            setMustChangePassword(!!((res.data as any)?.must_change_password ?? (res.data as any)?.mustChangePassword));
+            setMustChangePassword(
+              !!(
+                (res.data as any)?.must_change_password ??
+                (res.data as any)?.mustChangePassword
+              ),
+            );
           } catch {
             setMustChangePassword(false);
           }

@@ -1,159 +1,218 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { MailFlowRuleItem, ApiResponse } from '../types';
+import React, { useCallback, useEffect, useState } from 'react';
 import { AdminApiClient, apiClient as defaultClient } from '../api/client';
+import { MailFlowRuleItem, RuleWrite } from '../types';
+import { ALL_DOMAINS } from '../utils/domainFilter';
+import { confirmBroadReject } from './rules/BroadRejectWarning';
+import { isBroadReject } from './rules/ruleSchema';
+import { RulesListRow } from './rules/RulesListRow';
 
 interface MailFlowScreenProps {
   client?: AdminApiClient;
-  onOpenDesigner?: () => void;
+  onOpenDesigner?: (rule?: MailFlowRuleItem) => void;
+  domainFilter?: string;
 }
 
 export const MailFlowScreen: React.FC<MailFlowScreenProps> = ({
   client = defaultClient,
   onOpenDesigner,
+  domainFilter,
 }) => {
   const [rules, setRules] = useState<MailFlowRuleItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [domains, setDomains] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
 
-  const fetchRules = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const loadRules = useCallback(async () => {
     try {
-      const res: ApiResponse<MailFlowRuleItem[]> = await client.getRules();
-      setRules(res.data || []);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch mail flow rules');
-    } finally {
-      setLoading(false);
+      const response = await client.getRules();
+      setRules(response.data ?? []);
+      const domainResponse = await client.getDomains().catch(() => null);
+      if (domainResponse)
+        setDomains(
+          Object.fromEntries(
+            domainResponse.data.map((domain) => [domain.id, domain.name]),
+          ),
+        );
+    } catch (loadError) {
+      setError(
+        loadError instanceof Error ? loadError.message : 'Failed to load rules',
+      );
     }
   }, [client]);
 
   useEffect(() => {
-    fetchRules();
-  }, [fetchRules]);
+    void loadRules();
+  }, [loadRules]);
+
+  const visibleRules = rules.filter(
+    (rule) =>
+      domainFilter === undefined ||
+      domainFilter === ALL_DOMAINS ||
+      rule.scope.type === 'tenant' ||
+      domains[rule.scope.domain_id]?.toLowerCase() ===
+        domainFilter.toLowerCase(),
+  );
+
+  const toWrite = (rule: MailFlowRuleItem): RuleWrite => ({
+    name: rule.name,
+    description: rule.description,
+    schema_version: 1,
+    direction: 'inbound',
+    scope: rule.scope,
+    match_mode: rule.match_mode,
+    priority: rule.priority,
+    is_enabled: false,
+    stop_after_match: rule.stop_after_match,
+    conditions: rule.conditions,
+    actions: rule.actions,
+  });
+
+  const runUpdate = async (action: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      await loadRules();
+    } catch (updateError) {
+      setError(
+        updateError instanceof Error
+          ? updateError.message
+          : 'Rule update failed',
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggle = async (rule: MailFlowRuleItem) => {
+    if (rule.is_enabled) {
+      await runUpdate(() => client.setRuleEnabled(rule.id, false));
+      return;
+    }
+    if (isBroadReject(toWrite(rule)) && !confirmBroadReject()) return;
+    await runUpdate(async () => {
+      const dryRun = await client.dryRunRule(toWrite(rule));
+      const prompt = [
+        `This rule would have matched ${dryRun.data.matched} of the last`,
+        `${dryRun.data.evaluated} messages. Enable it?`,
+      ].join(' ');
+      if (window.confirm(prompt)) await client.setRuleEnabled(rule.id, true);
+    });
+  };
+
+  const handleReorder = async (orderedVisibleRules: MailFlowRuleItem[]) => {
+    const visibleIds = new Set(visibleRules.map((rule) => rule.id));
+    let nextVisibleIndex = 0;
+    const fullOrder = rules.map((rule) =>
+      visibleIds.has(rule.id) ? orderedVisibleRules[nextVisibleIndex++] : rule,
+    );
+    await runUpdate(async () => {
+      const response = await client.reorderRules(
+        fullOrder.map((rule) => rule.id),
+      );
+      setRules(response.data);
+    });
+  };
+
+  const handleMove = (index: number, delta: number) => {
+    const ordered = [...visibleRules];
+    const target = index + delta;
+    if (target < 0 || target >= ordered.length) return;
+    [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
+    void handleReorder(ordered);
+  };
+
+  const handleDragStart = (ruleId: string) => setDraggedId(ruleId);
+  const handleDrop = (targetIndex: number) => {
+    if (!draggedId) return;
+    const sourceIndex = visibleRules.findIndex((rule) => rule.id === draggedId);
+    if (sourceIndex < 0 || sourceIndex === targetIndex) return;
+    const ordered = [...visibleRules];
+    const [draggedRule] = ordered.splice(sourceIndex, 1);
+    ordered.splice(targetIndex, 0, draggedRule);
+    setDraggedId(null);
+    void handleReorder(ordered);
+  };
+
+  const handleEdit = (rule: MailFlowRuleItem) => onOpenDesigner?.(rule);
+  const handleCreate = () => onOpenDesigner?.();
+  const handleDuplicate = (rule: MailFlowRuleItem) => {
+    void runUpdate(() =>
+      client.createRule({
+        ...toWrite(rule),
+        name: `${rule.name} copy`,
+        priority: rule.priority + 1,
+      }),
+    );
+  };
+  const handleDelete = (rule: MailFlowRuleItem) => {
+    if (window.confirm(`Delete “${rule.name}”?`))
+      void runUpdate(() => client.deleteRule(rule.id));
+  };
 
   return (
-    <div className="screen-container mailflow-screen" data-testid="mailflow-screen">
+    <div
+      className="screen-container mailflow-screen"
+      data-testid="mailflow-screen"
+    >
       <div className="screen-header">
         <div className="header-titles">
-          <h1 className="screen-title">Mail Flow Routing & Connectors</h1>
+          <h1 className="screen-title">Mail Flow Rules</h1>
           <p className="screen-desc">
-            Visualize message traversal across inbound listeners, milter scanners, policy filters, and outbound delivery relays.
+            Inbound rules run in ascending priority.
           </p>
         </div>
-        <div className="header-actions">
-          {onOpenDesigner && (
-            <button className="btn btn-primary" onClick={onOpenDesigner}>
-              Open Rule Designer
-            </button>
-          )}
-        </div>
+        <button className="btn btn-primary" onClick={handleCreate}>
+          Create rule
+        </button>
       </div>
-
       {error && (
         <div className="alert alert-error" role="alert">
-          <span>{error}</span>
-          <button className="alert-close" onClick={() => setError(null)}>✕</button>
+          {error}
         </div>
       )}
-
-      {/* Visual Pipeline Topology */}
-      <div className="card">
-        <h2 className="card-title">Message Processing Pipeline Topology</h2>
-        <p className="card-subtitle">End-to-end stage traversal for inbound and outbound messages</p>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px', marginTop: '16px' }}>
-          <div className="card" style={{ background: 'var(--page)', border: '1px solid var(--border-soft)', padding: '16px' }}>
-            <span className="badge badge-info" style={{ marginBottom: '8px' }}>Stage 1</span>
-            <div className="cell-emphasis" style={{ fontSize: '13px', marginBottom: '4px' }}>Inbound SMTP</div>
-            <p className="cell-dim" style={{ fontSize: '11px' }}>Port 25/587, TLS negotiation, DNSBL IP checks.</p>
-          </div>
-
-          <div className="card" style={{ background: 'var(--page)', border: '1px solid var(--border-soft)', padding: '16px' }}>
-            <span className="badge badge-warning" style={{ marginBottom: '8px' }}>Stage 2</span>
-            <div className="cell-emphasis" style={{ fontSize: '13px', marginBottom: '4px' }}>Milter Engine</div>
-            <p className="cell-dim" style={{ fontSize: '11px' }}>Rspamd spam score, ClamAV antivirus, SPF/DMARC verify.</p>
-          </div>
-
-          <div className="card" style={{ background: 'var(--page)', border: '1px solid var(--border-soft)', padding: '16px' }}>
-            <span className="badge badge-info" style={{ marginBottom: '8px' }}>Stage 3</span>
-            <div className="cell-emphasis" style={{ fontSize: '13px', marginBottom: '4px' }}>Mail Flow Rules</div>
-            <p className="cell-dim" style={{ fontSize: '11px' }}>Custom tenant routing, disclaimer appending, rerouting.</p>
-          </div>
-
-          <div className="card" style={{ background: 'var(--page)', border: '1px solid var(--border-soft)', padding: '16px' }}>
-            <span className="badge badge-success" style={{ marginBottom: '8px' }}>Stage 4</span>
-            <div className="cell-emphasis" style={{ fontSize: '13px', marginBottom: '4px' }}>Delivery Store</div>
-            <p className="cell-dim" style={{ fontSize: '11px' }}>Local mailbox deposit / Outbound queue dispatch.</p>
-          </div>
-
-          <div className="card" style={{ background: 'var(--page)', border: '1px solid var(--border-soft)', padding: '16px' }}>
-            <span className="badge badge-info" style={{ marginBottom: '8px' }}>Stage 5</span>
-            <div className="cell-emphasis" style={{ fontSize: '13px', marginBottom: '4px' }}>Outbound DKIM & MX</div>
-            <p className="cell-dim" style={{ fontSize: '11px' }}>Cryptographic signing, MX lookup, DANE TLS delivery.</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Mail Flow Rules Table */}
       <div className="card table-card">
-        <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-soft)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div>
-            <h2 className="card-title" style={{ margin: 0 }}>Active Mail Flow Rules</h2>
-            <p className="card-subtitle" style={{ margin: 0 }}>Evaluated in order of priority from lowest to highest</p>
-          </div>
-        </div>
-
-        {loading ? (
-          <div className="loading-state">
-            <div className="spinner" />
-            <p>Loading rules...</p>
-          </div>
-        ) : rules.length === 0 ? (
-          <div className="empty-state">
-            <p>No custom mail flow rules configured. Default delivery rules active.</p>
-          </div>
-        ) : (
-          <div className="table-responsive">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Priority</th>
-                  <th>Rule Name</th>
-                  <th>Status</th>
-                  <th>Conditions</th>
-                  <th>Actions</th>
-                  <th>Created</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rules.map((rule) => (
-                  <tr key={rule.id}>
-                    <td>
-                      <span className="attempt-counter">{rule.priority}</span>
-                    </td>
-                    <td className="cell-emphasis">{rule.name}</td>
-                    <td>
-                      <span className={`badge ${rule.is_enabled ? 'badge-success' : 'badge-neutral'}`}>
-                        {rule.is_enabled ? 'Enabled' : 'Disabled'}
-                      </span>
-                    </td>
-                    <td>
-                      <span className="cell-mono cell-dim" style={{ fontSize: '11px' }}>
-                        {rule.conditions_json ? rule.conditions_json.slice(0, 40) + '...' : 'All messages'}
-                      </span>
-                    </td>
-                    <td>
-                      <span className="cell-mono cell-dim" style={{ fontSize: '11px' }}>
-                        {rule.actions_json ? rule.actions_json.slice(0, 40) + '...' : 'Deliver'}
-                      </span>
-                    </td>
-                    <td className="cell-dim">{new Date(rule.created_at).toLocaleDateString()}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Priority</th>
+              <th>Name</th>
+              <th>Scope</th>
+              <th>Status</th>
+              <th>Conditions</th>
+              <th>Actions</th>
+              <th>Last fired</th>
+              <th>Fires</th>
+              <th>Manage</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visibleRules.map((rule, index) => (
+              <RulesListRow
+                key={rule.id}
+                rule={rule}
+                index={index}
+                count={visibleRules.length}
+                domainName={
+                  rule.scope.type === 'domain'
+                    ? domains[rule.scope.domain_id]
+                    : undefined
+                }
+                busy={busy}
+                onMove={handleMove}
+                onDragStart={handleDragStart}
+                onDrop={handleDrop}
+                onEdit={handleEdit}
+                onToggle={handleToggle}
+                onDuplicate={handleDuplicate}
+                onDelete={handleDelete}
+              />
+            ))}
+          </tbody>
+        </table>
+        {visibleRules.length === 0 && (
+          <p className="empty-state">No mail flow rules for this domain.</p>
         )}
       </div>
     </div>
