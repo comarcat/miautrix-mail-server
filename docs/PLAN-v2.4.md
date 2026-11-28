@@ -189,13 +189,13 @@ Licensed metric: **active mailboxes**. Domains, aliases, groups, mail-flow rules
 
 **T5 sweep result (2026-11-28):**
 
-| Screen | Problem | Fix in T8 |
+| Screen | Problem | Proposed fix (v2.5, after owner review) |
 |---|---|---|
 | **Reports** | 100% fake. No API call. Hardcoded totals (12,450 / 98.9% / 1,840 / 42 per timeframe), a fake weekly bar chart, and "Export" only shows a "Generated and downloaded" message without exporting anything. | Real report endpoint (messages in/out, delivery rate, spam/quarantine, rejected, by day) for 24h/7d/30d/90d, and real CSV/JSON export; or "Not available yet". |
 | **Identity** | 100% fake. No API call. "SSO Federation active", "Tenant: miautrix.onmicrosoft.com", "SCIM Synchronized, 42 active federated accounts"; "Save providers" does nothing real. | No SSO/SCIM exists (external identity providers are a Professional feature). Show the real state: local auth + MFA policy, and "External identity providers: not configured / not available in this version". |
 | **System** | `ActiveWorkers` is `Environment.ProcessorCount` (CPU count shown as workers); `Version` is the assembly version, not the release (`v2.x-sha-date`); UI fallbacks `'1.0.0-rtm'` and `'Linux x86_64 / Debian 12'` are shown when data is missing. | Release version from the deployed release marker; drop or rename "Active workers" to "CPU cores"; show "Unknown" instead of invented fallbacks. |
 | **Dashboard** | Delivery success rate shows **100%** when there were no attempts; "Delivered 24h" counts all stored messages (sent copies included). | Show "—" with no attempts; label or filter the counts correctly. |
-| **Licensing** | Hardcoded "Enterprise Edition", 1000 mailboxes, valid "now + 1 year". | Covered by WP4 (A6), not T8. |
+| **Licensing** | Hardcoded "Enterprise Edition", 1000 mailboxes, valid "now + 1 year". | Covered by WP4 (A6) in v2.4. |
 | Mail Flow / Rule Designer | Wrong path + fake simulation. | Covered by WP1/WP3 (A3). |
 | Security, Anti-spam, Anti-malware, Domains, Users, Shared Mailboxes, Queue, Quarantine, Logs, Backups | Wired to real APIs (no invented data found). | — |
 
@@ -264,7 +264,7 @@ Licensed metric: **active mailboxes**. Domains, aliases, groups, mail-flow rules
 | T5 | Admin honesty sweep, read-only audit producing the gap list | 5 | — | Coordinator, wave 1 | S |
 | T6 | Aliases end to end: admin CRUD API + screen; inbound alias → mailbox resolution; RCPT-time unknown-recipient `550 5.1.1`; webmail From picker with aliases; reply from the alias it was sent to | 7 | T1, T2, T3, T4 merged | **A5** wave 2 | M–L |
 | T7 | Licensing: DLL integration, Linux fingerprint, `License*` migration, activation/check-in service, edition entitlements, quota on mailbox creation, revoked → stop services, owner-only Licensing screen | 4 | T1 (owner-only permission model), T2 (AdminService churn) | **A6** wave 2 | L |
-| T8 | Honesty fixes from the T5 list (every other admin screen wired or "Not available yet") | 5 | T3, T5 | **A7** wave 2 | S–M |
+| T8 | ~~Honesty fixes~~ **moved to v2.5** (owner, 2026-11-28): the owner reviews the T5 list in full before coding | — | — | — | — |
 | T9 | ~~IMAP4rev2~~ moved to v3 (owner, 2026-11-28) | — | — | — | — |
 | T10 | Integration: fresh-DB full suite, migrations in order, smoke test, docs/CHANGELOG/ERRORS/handoff, deploy notes, owner review list for disabled block rules and shared-mailbox personal folders | all | all | Coordinator, wave 3 | M |
 
@@ -280,7 +280,6 @@ wave 1  A1 T1 access isolation ──────┐            │  T5 sweep (c
                                      ▼            ▼        ▼
 wave 2  A5 T6 aliases (needs T1,T2,T3,T4) ───┐
         A6 T7 licensing (needs T1,T2) ───────┤
-        A7 T8 honesty fixes (needs T3,T5) ───┤
                                              ▼
 wave 3  T10 integration, docs, release (coordinator)
 ```
@@ -290,13 +289,13 @@ wave 3  T10 integration, docs, release (coordinator)
 ### Parallelism
 
 - **Wave 1: 4 agents** (A1–A4) plus the coordinator (T0, T5, merges).
-- **Wave 2: 3 agents** (A5–A7).
-- **Total: 7 agents**; at most 4 running at once. (IMAP4rev2 moved to v3.)
+- **Wave 2: 2 agents** (A5 aliases, A6 licensing).
+- **Total: 6 agents**; at most 4 running at once. (T8 honesty fixes moved to v2.5; IMAP4rev2 moved to v3.)
 
 ### Conflict rules for parallel work
 
 - **Migrations:** A1 (role grants, if a migration is needed), A2 (rule columns), A5 (alias columns), A6 (`License*`). Each agent adds its own migration; the coordinator merges in order T1 → T2 → T6 → T7 and regenerates `AppDbContextModelSnapshot` on each merge. Forward-only and idempotent as always.
-- **Shared files:** `MailboxService` (A1 access, A4 folders: different methods), `InboundQueueDispatcher` (A2 now, A5 later: sequential by design), `admin/src/api/client.ts` (A3 now, A5/A6/A7 later), `AdminService` (A2 simulate now, A6/A7 later), `ImapEngine` (A4 small check only).
+- **Shared files:** `MailboxService` (A1 access, A4 folders: different methods), `InboundQueueDispatcher` (A2 now, A5 later: sequential by design), `admin/src/api/client.ts` (A3 now, A5/A6 later), `AdminService` (A2 simulate now, A6 later), `ImapEngine` (A4 small check only).
 - Every agent: its own worktree and branch, test env only (dev DB or `miautrix_test_*` throwaway DBs), no `-pro`, no SSH/app server, no deploys, no push.
 
 ### Owner decisions (2026-11-28)
@@ -315,7 +314,12 @@ wave 3  T10 integration, docs, release (coordinator)
    - validate at every service start, then on the signed policy interval, **capped at 30 days** (never less often than once a month);
    - Miautrix Mail supplies its own stable Linux machine identity;
    - **DLL location (coordinator decision):** vendor it at `lib/MiautrixLicensingClient/2.1.0/` (DLL + `SHA256SUMS` + a README with source and version), referenced with a `HintPath` from the licensing infrastructure project and marked binary in `.gitattributes`. Do **not** vendor `System.Management`/`System.CodeDom`; never call `HardwareFingerprint.Read()` (Windows WMI). If the compiler needs `System.Management`, use a `PackageReference` on the .NET 10 major. Reason: there is no NuGet feed for it; a versioned folder with a checksum is reproducible and easy to swap for a package later. The `licensing/` zip itself stays uncommitted.
-7. **IMAP4rev2:** **moved out of v2.4 to v3** (not a priority). T9 / agent A8 are dropped. v2.4 therefore uses **7 agents, at most 4 at once**.
+7. **IMAP4rev2:** **moved out of v2.4 to v3** (not a priority). T9 / agent A8 are dropped. v2.4 therefore uses **6 agents, at most 4 at once** (T8 also moved to v2.5, decision 8).
+
+8. **Admin honesty fixes (T8):** moved to **v2.5**, so the owner can review the full T5 list before it is coded.
+9. **Contracts C5 (aliases) and C6 (licensing):** approved, including two assumptions:
+   - no licence = Community with **5 user mailboxes**; higher editions unlimited until the owner sets numbers;
+   - an expired subscription past its grace period is treated like a revoked one (mail services stop, data untouched).
 
 ## Owner questions
 
