@@ -109,6 +109,84 @@ public sealed class MailApiTests : IClassFixture<WebApplicationFactory<Miautrix.
     }
 
     [Fact]
+    public async Task Personal_folders_are_nested_listed_and_refused_on_shared_mailboxes()
+    {
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var mailboxId = Guid.NewGuid();
+        var sharedMailboxId = Guid.NewGuid();
+        var domainId = Guid.NewGuid();
+        await SeedTenantAndMailboxAsync(tenantId, userId, mailboxId, domainId, "folders-test@testdomain.com");
+        var legacySharedFolderId = Guid.NewGuid();
+        await using (var context = CreateContext())
+        {
+            var roleId = await context.Memberships.Where(membership => membership.TenantId == tenantId && membership.UserId == userId).Select(membership => membership.RoleId).SingleAsync();
+            var updatePermission = new Permission { Id = Guid.NewGuid(), TenantId = tenantId, Code = "mailbox.update", Name = "Update mailbox", CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow };
+            context.Permissions.Add(updatePermission);
+            context.RolePermissions.Add(new RolePermission { Id = Guid.NewGuid(), TenantId = tenantId, RoleId = roleId, PermissionId = updatePermission.Id, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
+            context.Mailboxes.Add(new Mailbox { Id = sharedMailboxId, TenantId = tenantId, DomainId = domainId, Address = "shared-folders@testdomain.com", Name = "Shared", Kind = "shared", CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
+            context.MailboxDelegates.Add(new MailboxDelegate { Id = Guid.NewGuid(), TenantId = tenantId, MailboxId = sharedMailboxId, UserId = userId, AccessLevel = "write", CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
+            context.Folders.Add(new Folder { Id = legacySharedFolderId, TenantId = tenantId, MailboxId = sharedMailboxId, Name = "Legacy", Role = "custom", CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
+            await context.SaveChangesAsync();
+        }
+
+        try
+        {
+            using var client = _factory.CreateClient();
+            async Task<HttpResponseMessage> Create(Guid targetMailboxId, string name, Guid? parent = null)
+            {
+                var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/mailboxes/{targetMailboxId}/folders")
+                {
+                    Content = new StringContent(JsonSerializer.Serialize(new { name, parent_id = parent }), Encoding.UTF8, "application/json")
+                };
+                request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+                global::Miautrix.Mail.IntegrationTests.TestSessionHelper.Attach(request, tenantId, userId);
+                return await client.SendAsync(request);
+            }
+
+            using var rootResponse = await Create(mailboxId, "Projects");
+            var rootBody = await rootResponse.Content.ReadAsStringAsync();
+            Assert.True(rootResponse.StatusCode == HttpStatusCode.OK, rootBody);
+            using var rootJson = JsonDocument.Parse(rootBody);
+            var rootId = rootJson.RootElement.GetProperty("data").GetProperty("id").GetGuid();
+
+            using var nestedResponse = await Create(mailboxId, "Nested", rootId);
+            Assert.Equal(HttpStatusCode.OK, nestedResponse.StatusCode);
+            using var nestedJson = JsonDocument.Parse(await nestedResponse.Content.ReadAsStringAsync());
+            var nestedId = nestedJson.RootElement.GetProperty("data").GetProperty("id").GetGuid();
+            Assert.Equal(rootId, nestedJson.RootElement.GetProperty("data").GetProperty("parent_id").GetGuid());
+
+            using var duplicateResponse = await Create(mailboxId, "Projects");
+            Assert.Equal(HttpStatusCode.BadRequest, duplicateResponse.StatusCode);
+
+            using var sharedResponse = await Create(sharedMailboxId, "Blocked");
+            Assert.Equal(HttpStatusCode.BadRequest, sharedResponse.StatusCode);
+            Assert.Contains("Personal folders can only be created in your own mailbox", await sharedResponse.Content.ReadAsStringAsync());
+
+            using var parentRequest = new HttpRequestMessage(HttpMethod.Patch, $"/api/v1/mailboxes/{sharedMailboxId}/folders/{legacySharedFolderId}/parent")
+            {
+                Content = new StringContent(JsonSerializer.Serialize(new { parent_id = (Guid?)null }), Encoding.UTF8, "application/json")
+            };
+            parentRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+            global::Miautrix.Mail.IntegrationTests.TestSessionHelper.Attach(parentRequest, tenantId, userId);
+            using var parentResponse = await client.SendAsync(parentRequest);
+            Assert.Equal(HttpStatusCode.BadRequest, parentResponse.StatusCode);
+
+            using var listRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/mailboxes/{mailboxId}/folders");
+            global::Miautrix.Mail.IntegrationTests.TestSessionHelper.Attach(listRequest, tenantId, userId);
+            using var listResponse = await client.SendAsync(listRequest);
+            Assert.Equal(HttpStatusCode.OK, listResponse.StatusCode);
+            using var listJson = JsonDocument.Parse(await listResponse.Content.ReadAsStringAsync());
+            Assert.Contains(listJson.RootElement.GetProperty("data").EnumerateArray(), item => item.GetProperty("id").GetGuid() == rootId);
+            Assert.Contains(listJson.RootElement.GetProperty("data").EnumerateArray(), item => item.GetProperty("id").GetGuid() == nestedId);
+        }
+        finally
+        {
+            await CleanupTenantAsync(tenantId);
+        }
+    }
+
+    [Fact]
     public async Task When_sending_message_stores_message_and_enqueues_outbound()
     {
         var tenantId = Guid.NewGuid();

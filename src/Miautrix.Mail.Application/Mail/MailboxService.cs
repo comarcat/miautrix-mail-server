@@ -36,6 +36,9 @@ public sealed class MailboxService : IMailboxService
 
         _auth.AssertMailboxAccess(tenantId, userId, mailbox, requireWrite: true);
 
+        if (mailbox?.Kind == "shared")
+            throw new InvalidOperationException("Personal folders can only be created in your own mailbox");
+
         var folder = await _db.Folders
             .FirstOrDefaultAsync(f => f.TenantId == tenantId && f.MailboxId == mailboxId && f.Id == folderId, cancellationToken);
 
@@ -308,6 +311,9 @@ public sealed class MailboxService : IMailboxService
 
         _auth.AssertMailboxAccess(tenantId, userId, mailbox, requireWrite: true);
 
+        if (mailbox?.Kind == "shared")
+            throw new InvalidOperationException("Personal folders can only be created in your own mailbox");
+
         if (string.IsNullOrWhiteSpace(request.Name))
         {
             throw new ArgumentException("Folder name is required.");
@@ -360,6 +366,9 @@ public sealed class MailboxService : IMailboxService
     {
         var mailbox = await _db.Mailboxes.FirstOrDefaultAsync(m => m.TenantId == tenantId && m.Id == mailboxId, cancellationToken);
         _auth.AssertMailboxAccess(tenantId, userId, mailbox, requireWrite: true);
+
+        if (mailbox?.Kind == "shared")
+            throw new InvalidOperationException("Personal folders can only be created in your own mailbox");
         var folder = await _db.Folders.FirstOrDefaultAsync(
             f => f.TenantId == tenantId && f.MailboxId == mailboxId && f.Id == folderId, cancellationToken)
             ?? throw new ResourceNotFoundException("Folder not found.");
@@ -443,7 +452,7 @@ public sealed class MailboxService : IMailboxService
         m.Kind,
         _permissionRepo.GetMailboxEffectiveAccess(tenantId, userId, m));
 
-    private async Task<uint> AllocateUidValidityAsync(CancellationToken cancellationToken)
+    public async Task<uint> AllocateUidValidityAsync(CancellationToken cancellationToken = default)
     {
         if (!_db.Database.IsRelational())
             return (uint)System.Security.Cryptography.RandomNumberGenerator.GetInt32(1, int.MaxValue);

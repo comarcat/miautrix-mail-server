@@ -155,7 +155,14 @@ export class WebmailApiClient {
 
     if (!res.ok) {
       const errorText = await res.text().catch(() => '');
-      throw new Error(`API error (${res.status}): ${errorText || res.statusText}`);
+      let serverMessage = '';
+      try {
+        const errorBody = JSON.parse(errorText);
+        serverMessage = errorBody?.error?.message ?? errorBody?.message ?? '';
+      } catch {
+        serverMessage = errorText;
+      }
+      throw new Error(serverMessage || `API error (${res.status}): ${res.statusText}`);
     }
 
     if (res.status === 204) {

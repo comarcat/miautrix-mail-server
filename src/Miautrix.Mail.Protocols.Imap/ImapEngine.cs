@@ -834,6 +834,8 @@ public sealed partial class ImapSession
         if (segments.Length > 1 && parent is null) return new ImapCommandResult(tag, "NO", "[TRYCREATE] Parent folder does not exist", Array.Empty<string>());
         var createMailboxId = parent?.MailboxId ?? namespaceMailboxId ?? ActiveMailboxId;
         if (createMailboxId is null || !await AuthorizeMailboxAsync(createMailboxId.Value, write: true, ct)) return new ImapCommandResult(tag, "NO", "Mailbox does not exist", Array.Empty<string>());
+        if (await _dbContext.Mailboxes.AsNoTracking().AnyAsync(mailbox => mailbox.TenantId == TenantId && mailbox.Id == createMailboxId.Value && mailbox.Kind == "shared", ct))
+            return new ImapCommandResult(tag, "NO", "Personal folders can only be created in your own mailbox", Array.Empty<string>());
         try
         {
             await _mailboxService.CreateFolderAsync(TenantId.Value, _userId.Value, createMailboxId.Value, new CreateFolderRequest(segments[^1], parent?.Id), ct);
@@ -895,6 +897,8 @@ public sealed partial class ImapSession
             return new ImapCommandResult(tag, "NO", canSeeNamespace ? "[NONEXISTENT] Mailbox does not exist" : "Mailbox does not exist", Array.Empty<string>());
         }
         if (!await AuthorizeMailboxAsync(folder.MailboxId, write: true, ct)) return new ImapCommandResult(tag, "NO", "Mailbox does not exist", Array.Empty<string>());
+        if (await _dbContext.Mailboxes.AsNoTracking().AnyAsync(mailbox => mailbox.TenantId == TenantId && mailbox.Id == folder.MailboxId && mailbox.Kind == "shared", ct))
+            return new ImapCommandResult(tag, "NO", "Personal folders can only be created in your own mailbox", Array.Empty<string>());
         if (SelectedFolder?.Id == folder.Id) return new ImapCommandResult(tag, "NO", "[INUSE] Mailbox is selected", Array.Empty<string>());
         try
         {

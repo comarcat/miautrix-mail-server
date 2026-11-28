@@ -388,6 +388,34 @@ h3 { font-size: 26px; line-height: 1.12; letter-spacing: -0.26px; }
   margin-bottom: 16px;
 }
 
+.wm-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: #061b31;
+}
+
+.wm-folder-dialog {
+  width: min(420px, 100%);
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+  color: var(--deep-navy);
+  background: var(--surface-canvas);
+  border: 1px solid var(--neutral-border);
+  border-radius: 8px;
+  box-shadow: rgba(50,50,93,0.25) 0px 30px 45px -30px, rgba(0,0,0,0.1) 0px 18px 36px -18px;
+}
+
+.wm-folder-dialog h2 { margin: 0; font: 300 24px/1.15 Manrope, sans-serif; }
+.wm-folder-dialog label { display: grid; gap: 6px; color: var(--neutral-label); }
+.wm-folder-dialog input, .wm-folder-dialog select { width: 100%; padding: 10px; border: 1px solid var(--neutral-border); border-radius: 5px; font: inherit; }
+.wm-folder-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.wm-folder-error { margin: 8px 16px; color: var(--neutral-body); font-size: 13px; }
+
 .wm-nav-head {
   display: flex;
   align-items: center;

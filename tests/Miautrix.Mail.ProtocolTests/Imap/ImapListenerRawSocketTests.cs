@@ -344,9 +344,13 @@ public sealed class ImapListenerRawSocketTests
             // Message 1 is \Seen after A3f and is the only one with Cc/Bcc recipients.
             var expectedOverrides = new Dictionary<string, string>
             {
-                ["UNSEEN"] = "* SEARCH 2", ["NOT SEEN"] = "* SEARCH 2", ["(UNSEEN SUBJECT Café)"] = "* SEARCH 2",
-                ["OLD"] = "* SEARCH", ["NEW"] = "* SEARCH 2",
-                ["CC copy@test.invalid"] = "* SEARCH 1", ["BCC blind@test.invalid"] = "* SEARCH 1",
+                ["UNSEEN"] = "* SEARCH 2",
+                ["NOT SEEN"] = "* SEARCH 2",
+                ["(UNSEEN SUBJECT Café)"] = "* SEARCH 2",
+                ["OLD"] = "* SEARCH",
+                ["NEW"] = "* SEARCH 2",
+                ["CC copy@test.invalid"] = "* SEARCH 1",
+                ["BCC blind@test.invalid"] = "* SEARCH 1",
             };
             var searchMismatches = new List<string>();
             for (var index = 0; index < searchCriteria.Length; index++)
@@ -787,27 +791,22 @@ public sealed class ImapListenerRawSocketTests
             }
             Assert.Contains("* BYE Mailbox access revoked", await ReadIdleUntilAsync(secondReader, line => line.StartsWith("* BYE", StringComparison.Ordinal), stopping.Token));
 
-            Assert.Contains("OK", Encoding.UTF8.GetString(await SendAndReadAsync(tls, reader, $"A9j CREATE Shared/{salesAddress}/NewFolder", "A9j", stopping.Token)));
-            await using (var verify = new AppDbContext(dbOptions))
+            Assert.Contains("NO Personal folders can only be created in your own mailbox", Encoding.UTF8.GetString(await SendAndReadAsync(tls, reader, $"A9j CREATE Shared/{salesAddress}/NewFolder", "A9j", stopping.Token)));
+            var legacyFolderId = Guid.NewGuid();
+            await using (var seedLegacy = new AppDbContext(dbOptions))
             {
-                var createdFolder = await verify.Folders.SingleAsync(folder => folder.TenantId == tenantId && folder.MailboxId == salesMailboxId && folder.Name == "NewFolder");
-                Assert.Equal(salesMailboxId, createdFolder.MailboxId);
+                seedLegacy.Folders.Add(new Folder { Id = legacyFolderId, TenantId = tenantId, MailboxId = salesMailboxId, Name = "LegacyCustom", Role = "custom", UidValidity = 502, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
+                await seedLegacy.SaveChangesAsync();
             }
-            uint createdFolderUidValidity;
-            await using (var verify = new AppDbContext(dbOptions))
-                createdFolderUidValidity = await verify.Folders.Where(folder => folder.TenantId == tenantId && folder.MailboxId == salesMailboxId && folder.Name == "NewFolder").Select(folder => folder.UidValidity).SingleAsync();
             var protectedSharedRename = Encoding.UTF8.GetString(await SendAndReadAsync(tls, reader, $"A9j1 RENAME Shared/{salesAddress}/Sent RenamedSent", "A9j1", stopping.Token));
             Assert.Contains("NO", protectedSharedRename);
-            Assert.Contains("OK", Encoding.UTF8.GetString(await SendAndReadAsync(tls, reader, $"A9k RENAME Shared/{salesAddress}/NewFolder Renamed", "A9k", stopping.Token)));
+            Assert.Contains("NO Personal folders can only be created in your own mailbox", Encoding.UTF8.GetString(await SendAndReadAsync(tls, reader, $"A9k RENAME Shared/{salesAddress}/LegacyCustom Renamed", "A9k", stopping.Token)));
             await using (var verify = new AppDbContext(dbOptions))
             {
-                var renamedFolder = await verify.Folders.SingleAsync(folder => folder.TenantId == tenantId && folder.MailboxId == salesMailboxId && folder.Name == "Renamed");
-                Assert.Equal(salesMailboxId, renamedFolder.MailboxId);
-                Assert.Equal(createdFolderUidValidity, renamedFolder.UidValidity);
+                var legacyFolder = await verify.Folders.SingleAsync(folder => folder.Id == legacyFolderId);
+                Assert.Equal("LegacyCustom", legacyFolder.Name);
+                Assert.Equal(salesMailboxId, legacyFolder.MailboxId);
             }
-            Assert.Contains("OK", Encoding.UTF8.GetString(await SendAndReadAsync(tls, reader, $"A9l DELETE Shared/{salesAddress}/Renamed", "A9l", stopping.Token)));
-            await using (var verify = new AppDbContext(dbOptions))
-                Assert.False(await verify.Folders.AnyAsync(folder => folder.TenantId == tenantId && folder.MailboxId == salesMailboxId && folder.Name == "Renamed"));
 
             await using (var revoke = new AppDbContext(dbOptions))
             {

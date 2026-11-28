@@ -67,6 +67,7 @@ export const App: React.FC = () => {
   const [isLoadingData, setIsLoadingData] = useState<boolean>(false);
   const [selectedMailboxAccount, setSelectedMailboxAccount] = useState<string>('');
   const [activeFolderId, setActiveFolderId] = useState<string>('');
+  const [folderError, setFolderError] = useState<string | null>(null);
   const [composeInitialState, setComposeInitialState] = useState<ComposeInitialState>({ mode: 'new' });
   const refreshTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const canEditCompanyDirectory = currentUserRoles.includes('owner') || currentUserRoles.includes('admin');
@@ -422,7 +423,7 @@ export const App: React.FC = () => {
 
   const refreshFoldersForMailbox = async (mailboxId: string) => {
     const account = mailboxAccounts.find((a) => a.id === mailboxId);
-    if (!account) return;
+    if (!account) return [] as Mailbox[];
 
     const folderRes = await webmailClient.getFolders(mailboxId).catch(() => ({ data: [] }));
     const mapped: Mailbox[] = mapFolders(folderRes.data ?? [], account);
@@ -434,6 +435,7 @@ export const App: React.FC = () => {
     } else {
       setMailboxes(mapped);
     }
+    return mapped;
   };
 
   const handleRefreshMessages = async () => {
@@ -477,66 +479,46 @@ export const App: React.FC = () => {
     };
   }, [activeFolderId, selectedMailboxAccount]);
 
+  const getPrimaryMailboxId = () =>
+    mailboxAccounts.find((account) => account.address.toLowerCase() === currentUserEmail.toLowerCase())?.id
+    ?? mailboxAccounts.find((account) => account.kind === 'user')?.id
+    ?? '';
   const handleCreateFolder = async (name: string, parentId: string | null = null) => {
-    if (!selectedMailboxAccount || !canWriteMailbox(selectedMailboxAccount)) return;
-
-    await webmailClient.createFolder(selectedMailboxAccount, name, parentId);
-    // Reload folders so the new one appears in the sidebar
-    const folderRes = await webmailClient.getFolders(selectedMailboxAccount);
-    const folders: Mailbox[] = folderRes.data.map((f: any) => ({
-      id: f.id,
-      name: f.name,
-      role: f.role || 'custom',
-      unreadEmails: f.unread_count ?? f.unreadEmails ?? 0,
-      totalEmails: f.total_count ?? f.totalEmails ?? 0,
-      icon: folderIconMap[f.role] || 'inbox.png',
-      parentId: f.parentId ?? f.parent_id ?? null,
-    }));
-    setMailboxes(folders);
+    const mailboxId = getPrimaryMailboxId();
+    if (!mailboxId) return;
+    setFolderError(null);
+    try {
+      await webmailClient.createFolder(mailboxId, name, parentId);
+      await refreshFoldersForMailbox(mailboxId);
+    } catch (err: any) {
+      setFolderError(err?.message ?? 'Folder creation failed.');
+      throw err;
+    }
   };
 
   const handleMoveFolder = async (folderId: string, parentId: string | null) => {
-    if (!selectedMailboxAccount || !canWriteMailbox(selectedMailboxAccount)) return;
+    const mailboxId = getPrimaryMailboxId();
+    if (!mailboxId) return;
 
     try {
-      await webmailClient.updateFolderParent(selectedMailboxAccount, folderId, parentId);
-
-      const folderRes = await webmailClient.getFolders(selectedMailboxAccount);
-      const folders: Mailbox[] = folderRes.data.map((f: any) => ({
-        id: f.id,
-        name: f.name,
-        role: f.role || 'custom',
-        unreadEmails: f.unread_count ?? f.unreadEmails ?? 0,
-        totalEmails: f.total_count ?? f.totalEmails ?? 0,
-        icon: folderIconMap[f.role] || 'inbox.png',
-        parentId: f.parentId ?? f.parent_id ?? null,
-      }));
-
-      setMailboxes(folders);
+      setFolderError(null);
+      await webmailClient.updateFolderParent(mailboxId, folderId, parentId);
+      await refreshFoldersForMailbox(mailboxId);
     } catch (err: any) {
       console.error('Folder move failed', { folderId, parentId, err });
-      alert(`Folder move failed: ${err?.message ?? String(err)}`);
+      setFolderError(err?.message ?? 'Folder move failed.');
+      throw err;
     }
   };
 
   const handleDeleteFolder = async (folderId: string) => {
-    if (!selectedMailboxAccount || !canWriteMailbox(selectedMailboxAccount)) return;
+    const mailboxId = getPrimaryMailboxId();
+    if (!mailboxId) return;
 
     try {
-      await webmailClient.deleteFolder(selectedMailboxAccount, folderId);
-
-      const folderRes = await webmailClient.getFolders(selectedMailboxAccount);
-      const folders: Mailbox[] = folderRes.data.map((f: any) => ({
-        id: f.id,
-        name: f.name,
-        role: f.role || 'custom',
-        unreadEmails: f.unread_count ?? f.unreadEmails ?? 0,
-        totalEmails: f.total_count ?? f.totalEmails ?? 0,
-        icon: folderIconMap[f.role] || 'inbox.png',
-        parentId: f.parentId ?? f.parent_id ?? null,
-      }));
-
-      setMailboxes(folders);
+      setFolderError(null);
+      await webmailClient.deleteFolder(mailboxId, folderId);
+      const folders = await refreshFoldersForMailbox(mailboxId);
 
       // If we just deleted the active folder, jump to Inbox.
       if (activeFolderId === folderId) {
@@ -544,12 +526,12 @@ export const App: React.FC = () => {
         if (inbox) {
           setActiveFolderId(inbox.id);
           // Load messages for the new folder.
-          void refreshMessagesForFolder(inbox.id, { mailboxId: selectedMailboxAccount });
+          void refreshMessagesForFolder(inbox.id, { mailboxId });
         }
       }
     } catch (err: any) {
       console.error('Folder delete failed', { folderId, err });
-      alert(`Folder delete failed: ${err?.message ?? String(err)}`);
+      setFolderError(err?.message ?? 'Folder delete failed.');
     }
   };
 
@@ -732,6 +714,8 @@ export const App: React.FC = () => {
             onCreateFolder={handleCreateFolder}
             onMoveFolder={handleMoveFolder}
             onDeleteFolder={handleDeleteFolder}
+            folderError={folderError}
+            canManagePersonalFolders={Boolean(mailboxAccounts.find((account) => account.kind === 'user'))}
             canWriteCurrentMailbox={canWriteMailbox(selectedMailboxAccount)}
             quotaUsedBytes={mailboxes[0]?.usedBytes ?? 0}
             quotaBytes={mailboxes[0]?.quotaBytes ?? 0}

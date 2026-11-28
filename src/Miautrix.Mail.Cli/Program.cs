@@ -45,6 +45,7 @@ public class Program
         services.AddSingleton<ISecurityEventSink, InMemorySecurityEventSink>();
         services.AddScoped<IPermissionRepository, EfPermissionRepository>();
         services.AddScoped<ITenantAuthorizationHelper, TenantAuthorizationHelper>();
+        services.AddScoped<MailboxService>();
         services.AddScoped<IBackupService, BackupService>();
         services.AddScoped<MessageReparseService>();
         services.AddSingleton<IMimeMessageParser, MimeKitMimeMessageParser>();
@@ -85,6 +86,18 @@ public class Program
                 messages.SetDescription("Manage stored mail messages");
                 messages.AddCommand<MessageReparseCommand>("reparse")
                     .WithDescription("Reparse stored raw mail content (without --user, trusts the local shell operator)");
+            });
+
+            config.AddBranch("folders", folders =>
+            {
+                folders.SetDescription("Manage folders");
+                folders.AddBranch("shared-custom", sharedCustom =>
+                {
+                    sharedCustom.SetDescription("Inspect or repair custom folders on shared mailboxes");
+                    sharedCustom.AddCommand<SharedCustomFolderListCommand>("list");
+                    sharedCustom.AddCommand<SharedCustomFolderMoveCommand>("move");
+                    sharedCustom.AddCommand<SharedCustomFolderDeleteCommand>("delete");
+                });
             });
 
             config.AddBranch("domain", domain =>
