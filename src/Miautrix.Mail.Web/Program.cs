@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Miautrix.Mail.Application.Admin;
+using Miautrix.Mail.MailFlow;
 using Miautrix.Mail.Application.Auth;
 using Miautrix.Mail.Application.Mail;
 using Miautrix.Mail.Application.Queue;
@@ -127,6 +128,9 @@ public class Program
         builder.Services.AddScoped<SieveScriptService>();
         builder.Services.AddScoped<IAuthService, AuthService>();
         builder.Services.AddScoped<IAdminService, AdminService>();
+        builder.Services.AddScoped<MailFlowEngine>();
+        builder.Services.AddScoped<IMailFlowEngine>(sp => sp.GetRequiredService<MailFlowEngine>());
+        builder.Services.AddScoped<IMailFlowSimulator>(sp => sp.GetRequiredService<MailFlowEngine>());
 
         // Cloudflare verify probe. The web app never dispatches queued mail, so it registers only
         // the probe side of the transport, not IOutboundMailTransport.

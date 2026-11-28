@@ -855,20 +855,111 @@ namespace Miautrix.Mail.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("conditions_json");
 
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("inbound")
+                        .HasColumnName("direction");
+
+                    b.Property<Guid?>("DomainId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("domain_id");
+
+                    b.Property<long>("FireCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("fire_count");
+
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("boolean")
                         .HasColumnName("is_enabled");
+
+                    b.Property<DateTimeOffset?>("LastFiredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_fired_at");
+
+                    b.Property<string>("MatchMode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("all")
+                        .HasColumnName("match_mode");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("name");
 
+                    b.Property<bool>("PendingReview")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("pending_review");
+
                     b.Property<int>("Priority")
                         .HasColumnType("integer")
                         .HasColumnName("priority");
 
+                    b.Property<int>("SchemaVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("schema_version");
+
+                    b.Property<bool>("StopAfterMatch")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("stop_after_match");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasIndex("DomainId");
+
+                    b.HasIndex("TenantId", "DomainId", "Priority")
+                        .HasDatabaseName("idx_mail_flow_rules_tenant_domain_priority");
+
                     b.ToTable("mail_flow_rules", (string)null);
+                });
+
+            modelBuilder.Entity("Miautrix.Mail.Domain.MailFlowRuleTrace", b =>
+                {
+                    b.HasBaseType("Miautrix.Mail.Domain.TenantScopedEntityBase");
+
+                    b.Property<string>("ActionsJson")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("actions_json");
+
+                    b.Property<DateTimeOffset>("FiredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fired_at");
+
+                    b.Property<Guid>("QueueItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("queue_item_id");
+
+                    b.Property<Guid>("RuleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rule_id");
+
+                    b.HasIndex("RuleId");
+
+                    b.HasIndex("TenantId", "QueueItemId")
+                        .HasDatabaseName("idx_mail_flow_rule_traces_tenant_queue_item");
+
+                    b.HasIndex("TenantId", "RuleId")
+                        .HasDatabaseName("idx_mail_flow_rule_traces_tenant_rule");
+
+                    b.ToTable("mail_flow_rule_traces", (string)null);
                 });
 
             modelBuilder.Entity("Miautrix.Mail.Domain.MailSignature", b =>
@@ -1489,10 +1580,6 @@ namespace Miautrix.Mail.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("sender");
 
-                    b.Property<string>("TransportSenderOverride")
-                        .HasColumnType("text")
-                        .HasColumnName("transport_sender_override");
-
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text")
@@ -1501,6 +1588,10 @@ namespace Miautrix.Mail.Persistence.Migrations
                     b.Property<string>("Subject")
                         .HasColumnType("text")
                         .HasColumnName("subject");
+
+                    b.Property<string>("TransportSenderOverride")
+                        .HasColumnType("text")
+                        .HasColumnName("transport_sender_override");
 
                     b.HasIndex("TenantId", "Direction", "Status", "NextAttemptAt")
                         .HasDatabaseName("idx_smtp_queue_tenant_id_direction_status_next_attempt_at");
@@ -1643,6 +1734,23 @@ namespace Miautrix.Mail.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ParentId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Miautrix.Mail.Domain.MailFlowRule", b =>
+                {
+                    b.HasOne("Miautrix.Mail.Domain.Domain", null)
+                        .WithMany()
+                        .HasForeignKey("DomainId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Miautrix.Mail.Domain.MailFlowRuleTrace", b =>
+                {
+                    b.HasOne("Miautrix.Mail.Domain.MailFlowRule", null)
+                        .WithMany()
+                        .HasForeignKey("RuleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

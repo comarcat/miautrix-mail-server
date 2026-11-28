@@ -1,7 +1,9 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Miautrix.Mail.Domain;
 using Miautrix.Mail.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Miautrix.Mail.MailFlow;
 
@@ -65,10 +67,12 @@ public interface IMailFlowEngine
 public sealed class MailFlowEngine : IMailFlowSimulator, IMailFlowEngine
 {
     private readonly AppDbContext _dbContext;
+    private readonly ILogger<MailFlowEngine>? _logger;
 
-    public MailFlowEngine(AppDbContext dbContext)
+    public MailFlowEngine(AppDbContext dbContext, ILogger<MailFlowEngine>? logger = null)
     {
         _dbContext = dbContext;
+        _logger = logger;
     }
 
     public async Task<MailFlowSimulationResult> SimulateAsync(
@@ -87,8 +91,13 @@ public sealed class MailFlowEngine : IMailFlowSimulator, IMailFlowEngine
 
         foreach (var rule in rules)
         {
-            var conditions = ParseConditions(rule.ConditionsJson);
-            var actions = ParseActions(rule.ActionsJson);
+            if (!TryParseConditions(rule.ConditionsJson, out var conditions) ||
+                !TryParseActions(rule.ActionsJson, out var actions) || conditions.Count == 0)
+            {
+                _logger?.LogWarning("Skipping invalid mail-flow rule {RuleId} for tenant {TenantId}", rule.Id, tenantId);
+                matchReports.Add(new RuleMatchReport(rule.Id, rule.Name, rule.Priority, false, []));
+                continue;
+            }
 
             bool isMatch = EvaluateConditions(conditions, message);
             var proposed = new List<SimulatedAction>();
@@ -105,7 +114,8 @@ public sealed class MailFlowEngine : IMailFlowSimulator, IMailFlowEngine
 
             matchReports.Add(new RuleMatchReport(rule.Id, rule.Name, rule.Priority, isMatch, proposed));
 
-            if (isMatch && proposed.Any(p => p.ActionType.Equals("StopProcessing", StringComparison.OrdinalIgnoreCase)))
+            if (isMatch && (rule.StopAfterMatch || proposed.Any(p => p.ActionType.Equals("StopProcessing", StringComparison.OrdinalIgnoreCase) ||
+                p.ActionType.Equals("reject", StringComparison.OrdinalIgnoreCase) || p.ActionType.Equals("quarantine", StringComparison.OrdinalIgnoreCase))))
             {
                 break;
             }
@@ -127,37 +137,59 @@ public sealed class MailFlowEngine : IMailFlowSimulator, IMailFlowEngine
         return simulation.FiredActions;
     }
 
-    private static List<RuleCondition> ParseConditions(string json)
+    private static bool TryParseConditions(string json, out List<RuleCondition> conditions)
     {
-        if (string.IsNullOrWhiteSpace(json) || json == "[]") return new List<RuleCondition>();
+        conditions = [];
+        if (string.IsNullOrWhiteSpace(json)) return false;
         try
         {
-            return JsonSerializer.Deserialize<List<RuleCondition>>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
-                   ?? new List<RuleCondition>();
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Array) return false;
+            conditions = document.RootElement.EnumerateArray().Select(item => new RuleCondition(
+                ReadString(item, "field") ?? ReadString(item, "Field") ?? string.Empty,
+                ReadString(item, "operator") ?? ReadString(item, "Operator") ?? string.Empty,
+                ReadString(item, "value") ?? ReadString(item, "Value") ?? string.Empty)).ToList();
+            return conditions.Count > 0 && conditions.All(c => !string.IsNullOrWhiteSpace(c.Field) && !string.IsNullOrWhiteSpace(c.Operator));
         }
         catch
         {
-            return new List<RuleCondition>();
+            return false;
         }
     }
 
-    private static List<RuleAction> ParseActions(string json)
+    private static bool TryParseActions(string json, out List<RuleAction> actions)
     {
-        if (string.IsNullOrWhiteSpace(json) || json == "[]") return new List<RuleAction>();
+        actions = [];
+        if (string.IsNullOrWhiteSpace(json)) return false;
         try
         {
-            return JsonSerializer.Deserialize<List<RuleAction>>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
-                   ?? new List<RuleAction>();
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Array) return false;
+            actions = document.RootElement.EnumerateArray().Select(item => new RuleAction(
+                ReadString(item, "type") ?? ReadString(item, "actionType") ?? ReadString(item, "ActionType") ?? string.Empty,
+                ReadString(item, "message") ?? ReadString(item, "value") ?? ReadString(item, "parameter") ?? ReadString(item, "Parameter"))).ToList();
+            return actions.Count > 0 && actions.All(a => !string.IsNullOrWhiteSpace(a.ActionType));
         }
         catch
         {
-            return new List<RuleAction>();
+            return false;
         }
+    }
+
+    private static string? ReadString(JsonElement element, string property)
+    {
+        if (!element.TryGetProperty(property, out var value)) return null;
+        return value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString(),
+            JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False => value.ToString(),
+            _ => value.GetRawText()
+        };
     }
 
     private static bool EvaluateConditions(List<RuleCondition> conditions, MailFlowMessageContext message)
     {
-        if (conditions.Count == 0) return true; // Rule without conditions matches everything
+        if (conditions.Count == 0) return false;
 
         foreach (var cond in conditions)
         {
@@ -166,8 +198,12 @@ public sealed class MailFlowEngine : IMailFlowSimulator, IMailFlowEngine
                 "subject" => message.Subject,
                 "sender" => message.Sender,
                 "recipient" => message.Recipient,
-                "hasattachment" => message.HasAttachment.ToString(),
-                "spamscore" => message.SpamScore.ToString(),
+                "hasattachment" or "has_attachment" => message.HasAttachment.ToString(),
+                "spamscore" or "spam_score" => message.SpamScore.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                "sender_domain" => message.Sender.Split('@').LastOrDefault() ?? string.Empty,
+                "recipient_domain" => message.Recipient.Split('@').LastOrDefault() ?? string.Empty,
+                "sender_address" => message.Sender,
+                "recipient_address" => message.Recipient,
                 _ => message.Headers.TryGetValue(cond.Field, out var headerVal) ? headerVal : string.Empty
             };
 
@@ -180,6 +216,12 @@ public sealed class MailFlowEngine : IMailFlowSimulator, IMailFlowEngine
                 "greaterthan" => double.TryParse(actualValue, out var actNum) &&
                                  double.TryParse(cond.Value, out var tgtNum) &&
                                  actNum > tgtNum,
+                "greater_than" => double.TryParse(actualValue, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var actNum2) &&
+                                  double.TryParse(cond.Value, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var tgtNum2) && actNum2 > tgtNum2,
+                "less_than" => double.TryParse(actualValue, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var actNum3) &&
+                               double.TryParse(cond.Value, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var tgtNum3) && actNum3 < tgtNum3,
+                "matches_regex" => IsRegexMatch(actualValue, cond.Value),
+                "in_list" => cond.Value.Split('|').Any(value => string.Equals(actualValue, value, StringComparison.OrdinalIgnoreCase)),
                 _ => false
             };
 
@@ -187,5 +229,21 @@ public sealed class MailFlowEngine : IMailFlowSimulator, IMailFlowEngine
         }
 
         return true;
+    }
+
+    private static bool IsRegexMatch(string actual, string pattern)
+    {
+        try
+        {
+            return Regex.IsMatch(actual, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return false;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
     }
 }

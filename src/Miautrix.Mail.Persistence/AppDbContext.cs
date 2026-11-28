@@ -50,6 +50,7 @@ public class AppDbContext : DbContext
     public DbSet<SieveVacationResponse> SieveVacationResponses => Set<SieveVacationResponse>();
 
     public DbSet<MailFlowRule> MailFlowRules => Set<MailFlowRule>();
+    public DbSet<MailFlowRuleTrace> MailFlowRuleTraces => Set<MailFlowRuleTrace>();
     public DbSet<SmtpQueueItem> SmtpQueue => Set<SmtpQueueItem>();
     public DbSet<SmtpDeliveryAttempt> SmtpDeliveryAttempts => Set<SmtpDeliveryAttempt>();
     public DbSet<SpamVerdict> SpamVerdicts => Set<SpamVerdict>();
@@ -459,10 +460,34 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<MailFlowRule>(entity =>
         {
             entity.Property(e => e.Name).HasColumnName("name").IsRequired();
+            entity.Property(e => e.Description).HasColumnName("description");
+            entity.Property(e => e.DomainId).HasColumnName("domain_id");
+            entity.Property(e => e.Direction).HasColumnName("direction").HasDefaultValue("inbound");
+            entity.Property(e => e.MatchMode).HasColumnName("match_mode").HasDefaultValue("all");
+            entity.Property(e => e.SchemaVersion).HasColumnName("schema_version").HasDefaultValue(1);
+            entity.Property(e => e.StopAfterMatch).HasColumnName("stop_after_match").HasDefaultValue(false);
+            entity.Property(e => e.PendingReview).HasColumnName("pending_review").HasDefaultValue(false);
+            entity.Property(e => e.UpdatedBy).HasColumnName("updated_by");
+            entity.Property(e => e.LastFiredAt).HasColumnName("last_fired_at");
+            entity.Property(e => e.FireCount).HasColumnName("fire_count").HasDefaultValue(0L);
             entity.Property(e => e.Priority).HasColumnName("priority");
             entity.Property(e => e.IsEnabled).HasColumnName("is_enabled");
             entity.Property(e => e.ConditionsJson).HasColumnName("conditions_json");
             entity.Property(e => e.ActionsJson).HasColumnName("actions_json");
+            entity.HasOne<DomainEntity>().WithMany().HasForeignKey(e => e.DomainId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => new { e.TenantId, e.DomainId, e.Priority }).HasDatabaseName("idx_mail_flow_rules_tenant_domain_priority");
+        });
+
+        ConfigureTenantScoped<MailFlowRuleTrace>(modelBuilder, "mail_flow_rule_traces");
+        modelBuilder.Entity<MailFlowRuleTrace>(entity =>
+        {
+            entity.Property(e => e.QueueItemId).HasColumnName("queue_item_id");
+            entity.Property(e => e.RuleId).HasColumnName("rule_id");
+            entity.Property(e => e.ActionsJson).HasColumnName("actions_json").IsRequired();
+            entity.Property(e => e.FiredAt).HasColumnName("fired_at");
+            entity.HasOne<MailFlowRule>().WithMany().HasForeignKey(e => e.RuleId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => new { e.TenantId, e.QueueItemId }).HasDatabaseName("idx_mail_flow_rule_traces_tenant_queue_item");
+            entity.HasIndex(e => new { e.TenantId, e.RuleId }).HasDatabaseName("idx_mail_flow_rule_traces_tenant_rule");
         });
 
         ConfigureTenantScoped<SmtpQueueItem>(modelBuilder, "smtp_queue");

@@ -18,6 +18,7 @@ using Miautrix.Mail.Identity;
 using Miautrix.Mail.Persistence;
 using Miautrix.Mail.Security;
 using Miautrix.Mail.Queue;
+using Miautrix.Mail.MailFlow;
 using Microsoft.EntityFrameworkCore;
 
 using DnsClient;
@@ -36,6 +37,7 @@ public sealed class AdminService : IAdminService
 
     private readonly AppDbContext _db;
     private readonly ISmtpQueueManager _smtpQueueManager;
+    private readonly IMailFlowSimulator? _mailFlowSimulator;
 
     private readonly ITenantAuthorizationHelper _auth;
     private readonly IBackupService _backupService;
@@ -57,7 +59,8 @@ public sealed class AdminService : IAdminService
         ICloudflareTransport cloudflareTransport,
         ISessionManager sessionManager,
         LockoutOptions lockoutOptions,
-        ISmtpQueueManager smtpQueueManager)
+        ISmtpQueueManager smtpQueueManager,
+        IMailFlowSimulator? mailFlowSimulator = null)
     {
         _db = db;
         _auth = auth;
@@ -69,6 +72,7 @@ public sealed class AdminService : IAdminService
         _sessionManager = sessionManager;
         _lockoutOptions = lockoutOptions;
         _smtpQueueManager = smtpQueueManager;
+        _mailFlowSimulator = mailFlowSimulator;
     }
 
     // -------------------------------------------------------------
@@ -1156,12 +1160,11 @@ public sealed class AdminService : IAdminService
 
         var conditions = JsonSerializer.Serialize(new[]
         {
-            new { Field = "Sender", Operator = "EndsWith", Value = $"@{senderDomain}" }
+            new { field = "sender_domain", @operator = "equals", value = senderDomain, negate = false }
         });
         var actions = JsonSerializer.Serialize(new object[]
         {
-            new { ActionType = "Reject", Parameter = $"Sender domain {senderDomain} blocked from quarantine." },
-            new { ActionType = "StopProcessing", Parameter = (string?)null }
+            new { type = "reject", smtp_code = 550, enhanced_code = "5.7.1", message = $"Sender domain {senderDomain} blocked by policy." }
         });
 
         var rule = new MailFlowRule
@@ -1171,6 +1174,10 @@ public sealed class AdminService : IAdminService
             Name = ruleName,
             Priority = 10,
             IsEnabled = true,
+            Direction = "inbound",
+            MatchMode = "all",
+            SchemaVersion = 1,
+            UpdatedBy = userId,
             ConditionsJson = conditions,
             ActionsJson = actions,
             CreatedAt = DateTimeOffset.UtcNow,
@@ -1368,35 +1375,19 @@ public sealed class AdminService : IAdminService
         return true;
     }
 
-    public Task<RuleSimulationResult> SimulateRuleAsync(Guid tenantId, Guid userId, RuleSimulationRequest request, CancellationToken ct = default)
+    public async Task<RuleSimulationResult> SimulateRuleAsync(Guid tenantId, Guid userId, RuleSimulationRequest request, CancellationToken ct = default)
     {
         _auth.AssertPermission(tenantId, userId, "rule.view");
-
-        var actions = new List<string>();
-        var logs = new List<string>
-        {
-            $"Evaluating message from '{request.SampleMessage.Sender}' to '{request.SampleMessage.Recipient}'",
-            $"Subject: {request.SampleMessage.Subject}"
-        };
-
-        bool matched = true;
-        if (request.SampleMessage.Subject.Contains("[SPAM]", StringComparison.OrdinalIgnoreCase) ||
-            (request.SampleMessage.SpamScore.HasValue && request.SampleMessage.SpamScore > 5.0))
-        {
-            actions.Add("Quarantine Message");
-            logs.Add("Triggered high spam score condition -> Action: Quarantine");
-        }
-        else
-        {
-            actions.Add("Deliver to Inbox");
-            logs.Add("Standard rule path matched -> Action: Deliver");
-        }
-
-        return Task.FromResult(new RuleSimulationResult(
-            Matched: matched,
-            ActionsTaken: actions,
-            Score: request.SampleMessage.SpamScore ?? 1.2,
-            Log: logs));
+        if (_mailFlowSimulator is null) throw new InvalidOperationException("Mail-flow engine is not configured.");
+        var sample = request.SampleMessage;
+        var result = await _mailFlowSimulator.SimulateAsync(tenantId,
+            new MailFlowMessageContext(sample.Sender, sample.Recipient, sample.Subject, null,
+                sample.Headers ?? new Dictionary<string, string>(), sample.HasAttachment, sample.SpamScore ?? 0), ct);
+        return new RuleSimulationResult(
+            result.HasMatches,
+            result.FiredActions.Select(action => $"{action.ActionType}: {action.Parameter}").ToList(),
+            sample.SpamScore ?? 0,
+            result.Matches.Select(match => $"Rule {match.RuleName} (priority {match.Priority}): {(match.IsMatch ? "matched" : "not matched")}").ToList());
     }
 
     public async Task<IReadOnlyList<TenantDto>> ListTenantsAsync(Guid tenantId, Guid userId, CancellationToken ct = default)

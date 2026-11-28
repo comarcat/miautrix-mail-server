@@ -341,10 +341,28 @@ public class SieveVacationResponse : TenantScopedEntityBase
 public class MailFlowRule : TenantScopedEntityBase
 {
     public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public Guid? DomainId { get; set; }
+    public string Direction { get; set; } = "inbound";
+    public string MatchMode { get; set; } = "all";
+    public int SchemaVersion { get; set; } = 1;
+    public bool StopAfterMatch { get; set; }
+    public bool PendingReview { get; set; }
+    public Guid? UpdatedBy { get; set; }
+    public DateTimeOffset? LastFiredAt { get; set; }
+    public long FireCount { get; set; }
     public int Priority { get; set; }
     public bool IsEnabled { get; set; } = true;
     public string ConditionsJson { get; set; } = "[]";
     public string ActionsJson { get; set; } = "[]";
+}
+
+public class MailFlowRuleTrace : TenantScopedEntityBase
+{
+    public Guid QueueItemId { get; set; }
+    public Guid RuleId { get; set; }
+    public string ActionsJson { get; set; } = "[]";
+    public DateTimeOffset FiredAt { get; set; }
 }
 
 public enum QueueDirection

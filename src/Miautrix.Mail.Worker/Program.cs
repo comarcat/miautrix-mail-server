@@ -19,6 +19,7 @@ using Miautrix.Mail.Application.Mail.Mime;
 using Miautrix.Mail.Infrastructure.Mail;
 using Miautrix.Mail.Infrastructure.Storage;
 using Miautrix.Mail.Worker;
+using Miautrix.Mail.MailFlow;
 
 // ── Environment ────────────────────────────────────────────────────────────────
 
@@ -133,6 +134,9 @@ var host = Host.CreateDefaultBuilder(args)
         services.AddSingleton<IRetryPolicy, ExponentialBackoffWithJitterRetryPolicy>();
         services.AddSingleton(QueueRetryOptions.FromEnvironment());
         services.AddScoped<ISmtpQueueManager, SmtpQueueManager>();
+        services.AddScoped<MailFlowEngine>();
+        services.AddScoped<IMailFlowEngine>(sp => sp.GetRequiredService<MailFlowEngine>());
+        services.AddScoped<IMailFlowSimulator>(sp => sp.GetRequiredService<MailFlowEngine>());
 
         // Inbound filtering
         services.AddSingleton(antiMalwareOptions);
