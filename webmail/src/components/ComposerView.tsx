@@ -43,7 +43,11 @@ const insertSignatureBeforeQuote = (html: string, signature?: MailSignature | nu
 };
 
 export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAccountId, initialState, contacts = [], onDiscardClick, onSendClick, onSent }) => {
-  const [fromMailboxId, setFromMailboxId] = useState(initialState?.fromAddress ? accounts.find((account) => account.address.toLowerCase() === initialState.fromAddress?.toLowerCase())?.id ?? defaultAccountId : initialState?.mailboxId ?? defaultAccountId);
+  const initialFromId = initialState?.fromAddress
+    ? accounts.find((account) => account.address.toLowerCase() === initialState.fromAddress?.toLowerCase())?.id
+      ?? defaultAccountId
+    : initialState?.mailboxId ?? defaultAccountId;
+  const [fromMailboxId, setFromMailboxId] = useState(initialFromId);
   const [to, setTo] = useState(initialState?.to ?? '');
   const [cc, setCc] = useState(initialState?.cc ?? '');
   const [bcc, setBcc] = useState(initialState?.bcc ?? '');
@@ -463,14 +467,77 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
 
   return <div className="webmail-layout" style={{ background: '#f8fafc' }}>
     <div className="wm-header" style={{ padding: '10px 18px', borderBottom: '1px solid var(--neutral-border)' }}><div className="wm-compose-actions" style={{ marginBottom: 0 }}>
-      <button type="button" className="btn-send-main" onClick={handleSend}>Send</button><button type="button" className="btn btn-secondary" style={{ padding: '8px 14px' }} onClick={handleDiscard}>Discard</button><button type="button" className="btn btn-secondary" style={{ padding: '8px 14px' }} onClick={() => void handleSaveDraftAndClose().catch((e) => setStatus(`Draft save failed: ${e.message}`))}>Save Draft</button>
+      <button type="button" className="btn-send-main" onClick={handleSend}>Send</button>
+      <button type="button" className="btn btn-secondary" style={{ padding: '8px 14px' }} onClick={handleDiscard}>Discard</button>
+      <button type="button" className="btn btn-secondary" style={{ padding: '8px 14px' }} onClick={() => void handleSaveDraftAndClose().catch((e) => setStatus(`Draft save failed: ${e.message}`))}>Save Draft</button>
     </div></div>
-    <div style={{ flex: 1, padding: '14px', display: 'flex', justifyContent: 'center', overflowY: 'auto' }}><div className="card" style={{ width: '100%', display: 'flex', flexDirection: 'column', height: '100%', padding: 0, overflow: 'hidden' }}>
-      <div style={{ padding: '14px 18px 0' }}><div className="compose-header"><div className="from-selector"><span style={{ color: 'var(--neutral-body)' }}>From:</span><select className="input-base" value={fromMailboxId} onChange={(e) => { dirtyRef.current = true; setFromMailboxId(e.target.value); }}>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name && a.name !== a.address ? `${a.name} <${a.address}>` : a.address}</option>)}</select><span style={{ color: 'var(--neutral-body)' }}>Signature:</span><select className="input-base" value={signatureId} onChange={(e) => { dirtyRef.current = true; setSignatureId(e.target.value); }}><option value="">None</option>{signatures.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
-      <div className="compose-row"><div className="pill-label">To</div><input className="compose-input" placeholder="Enter recipients..." value={to} onChange={(e) => { dirtyRef.current = true; setTo(e.target.value); }} /><button type="button" className="btn btn-outline" style={{ fontSize: 12, padding: '4px 8px' }} onClick={() => setContactPickerTarget('to')}>Contacts</button><button type="button" className="btn btn-ghost" style={{ fontSize: 12, padding: '4px 8px' }} onClick={() => setShowCc((v) => !v)}>Cc</button><button type="button" className="btn btn-ghost" style={{ fontSize: 12, padding: '4px 8px' }} onClick={() => setShowBcc((v) => !v)}>Bcc</button></div>
-      {showCc && <div className="compose-row"><div className="pill-label">Cc</div><input className="compose-input" placeholder="Cc recipients..." value={cc} onChange={(e) => { dirtyRef.current = true; setCc(e.target.value); }} /><button type="button" className="btn btn-outline" style={{ fontSize: 12, padding: '4px 8px' }} onClick={() => setContactPickerTarget('cc')}>Contacts</button></div>}
-      {showBcc && <div className="compose-row"><div className="pill-label">Bcc</div><input className="compose-input" placeholder="Bcc recipients..." value={bcc} onChange={(e) => { dirtyRef.current = true; setBcc(e.target.value); }} /><button type="button" className="btn btn-outline" style={{ fontSize: 12, padding: '4px 8px' }} onClick={() => setContactPickerTarget('bcc')}>Contacts</button></div>}
-      <div className="compose-row" style={{ paddingBottom: 10 }}><input className="subject-input" placeholder="Add a subject" value={subject} onChange={(e) => { dirtyRef.current = true; setSubject(e.target.value); }} style={{ fontSize: '1.15rem', padding: '6px 8px' }} /></div></div></div>
+    <div style={{ flex: 1, padding: '14px', display: 'flex', justifyContent: 'center', overflowY: 'auto' }}>
+      <div className="card" style={{ width: '100%', display: 'flex', flexDirection: 'column', height: '100%', padding: 0, overflow: 'hidden' }}>
+      <div style={{ padding: '14px 18px 0' }}>
+        <div className="compose-header">
+          <div className="from-selector">
+            <span style={{ color: 'var(--neutral-body)' }}>From:</span>
+            <select className="input-base" value={fromMailboxId} onChange={(e) => {
+              dirtyRef.current = true;
+              setFromMailboxId(e.target.value);
+            }}>
+              {accounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name && account.name !== account.address
+                    ? `${account.name} <${account.address}>`
+                    : account.address}
+                </option>
+              ))}
+            </select>
+            <span style={{ color: 'var(--neutral-body)' }}>Signature:</span>
+            <select className="input-base" value={signatureId} onChange={(e) => {
+              dirtyRef.current = true;
+              setSignatureId(e.target.value);
+            }}>
+              <option value="">None</option>
+              {signatures.map((signature) => (
+                <option key={signature.id} value={signature.id}>{signature.name}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+      <div className="compose-row">
+        <div className="pill-label">To</div>
+        <input className="compose-input" placeholder="Enter recipients..." value={to} onChange={(event) => {
+          dirtyRef.current = true;
+          setTo(event.target.value);
+        }} />
+        <button type="button" className="btn btn-outline" style={{ fontSize: 12, padding: '4px 8px' }} onClick={() => setContactPickerTarget('to')}>Contacts</button>
+        <button type="button" className="btn btn-ghost" style={{ fontSize: 12, padding: '4px 8px' }} onClick={() => setShowCc((value) => !value)}>Cc</button>
+        <button type="button" className="btn btn-ghost" style={{ fontSize: 12, padding: '4px 8px' }} onClick={() => setShowBcc((value) => !value)}>Bcc</button>
+      </div>
+      {showCc && (
+        <div className="compose-row">
+          <div className="pill-label">Cc</div>
+          <input className="compose-input" placeholder="Cc recipients..." value={cc} onChange={(event) => {
+            dirtyRef.current = true;
+            setCc(event.target.value);
+          }} />
+          <button type="button" className="btn btn-outline" style={{ fontSize: 12, padding: '4px 8px' }} onClick={() => setContactPickerTarget('cc')}>Contacts</button>
+        </div>
+      )}
+      {showBcc && (
+        <div className="compose-row">
+          <div className="pill-label">Bcc</div>
+          <input className="compose-input" placeholder="Bcc recipients..." value={bcc} onChange={(event) => {
+            dirtyRef.current = true;
+            setBcc(event.target.value);
+          }} />
+          <button type="button" className="btn btn-outline" style={{ fontSize: 12, padding: '4px 8px' }} onClick={() => setContactPickerTarget('bcc')}>Contacts</button>
+        </div>
+      )}
+      <div className="compose-row" style={{ paddingBottom: 10 }}>
+        <input className="subject-input" placeholder="Add a subject" value={subject} onChange={(event) => {
+          dirtyRef.current = true;
+          setSubject(event.target.value);
+        }} style={{ fontSize: '1.15rem', padding: '6px 8px' }} />
+      </div>
+    </div>
 
     {contactPickerTarget && (
       <ContactPickerDialog
@@ -14274,7 +14341,42 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
 
 
 
-      <div style={{ background: '#f8fafc', borderTop: '1px solid var(--neutral-border)', borderBottom: '1px solid var(--neutral-border)', padding: '7px 14px', display: 'flex', gap: 8, alignItems: 'center', overflowX: 'auto' }}><button type="button" className="wm-tool-btn" title="Bold" onMouseDown={toolbarMouseDown('bold')}><img src="/images/icons/webmail/bold.png" alt="Bold" /></button><button type="button" className="wm-tool-btn" title="Italic" onMouseDown={toggleItalic}><img src="/images/icons/webmail/italic.png" alt="Italic" /></button><button type="button" className="wm-tool-btn" title="Underline" onMouseDown={toolbarMouseDown('underline')}><img src="/images/icons/webmail/underline.png" alt="Underline" /></button><button type="button" className="wm-tool-btn" title="Bulleted list" onMouseDown={toolbarMouseDown('insertUnorderedList')}><img src="/images/icons/webmail/unordered-list.png" alt="Bulleted list" /></button><button type="button" className="wm-tool-btn" title="Numbered list" onMouseDown={toolbarMouseDown('insertOrderedList')}><img src="/images/icons/webmail/ordered-list.png" alt="Numbered list" /></button><button type="button" className="wm-tool-btn" title="Link" onMouseDown={(e) => { e.preventDefault(); const url = window.prompt('Link URL:'); if (url) command('createLink', url); }}><img src="/images/icons/webmail/link.png" alt="Link" /></button><button type="button" className="wm-tool-btn" title="Attach file" onMouseDown={(e) => { e.preventDefault(); fileInputRef.current?.click(); }}><img src="/images/icons/webmail/attach-file.png" alt="Attach file" /></button><button type="button" className="wm-tool-btn" title="Insert image" onMouseDown={(e) => { e.preventDefault(); imageInputRef.current?.click(); }}><img src="/images/icons/webmail/insert-image.png" alt="Insert image" /></button></div>
+      <div style={{ background: '#f8fafc', borderTop: '1px solid var(--neutral-border)', borderBottom: '1px solid var(--neutral-border)', padding: '7px 14px', display: 'flex', gap: 8, alignItems: 'center', overflowX: 'auto' }}>
+        <button type="button" className="wm-tool-btn" title="Bold" onMouseDown={toolbarMouseDown('bold')}>
+          <img src="/images/icons/webmail/bold.png" alt="Bold" />
+        </button>
+        <button type="button" className="wm-tool-btn" title="Italic" onMouseDown={toggleItalic}>
+          <img src="/images/icons/webmail/italic.png" alt="Italic" />
+        </button>
+        <button type="button" className="wm-tool-btn" title="Underline" onMouseDown={toolbarMouseDown('underline')}>
+          <img src="/images/icons/webmail/underline.png" alt="Underline" />
+        </button>
+        <button type="button" className="wm-tool-btn" title="Bulleted list" onMouseDown={toolbarMouseDown('insertUnorderedList')}>
+          <img src="/images/icons/webmail/unordered-list.png" alt="Bulleted list" />
+        </button>
+        <button type="button" className="wm-tool-btn" title="Numbered list" onMouseDown={toolbarMouseDown('insertOrderedList')}>
+          <img src="/images/icons/webmail/ordered-list.png" alt="Numbered list" />
+        </button>
+        <button type="button" className="wm-tool-btn" title="Link" onMouseDown={(event) => {
+          event.preventDefault();
+          const url = window.prompt('Link URL:');
+          if (url) command('createLink', url);
+        }}>
+          <img src="/images/icons/webmail/link.png" alt="Link" />
+        </button>
+        <button type="button" className="wm-tool-btn" title="Attach file" onMouseDown={(event) => {
+          event.preventDefault();
+          fileInputRef.current?.click();
+        }}>
+          <img src="/images/icons/webmail/attach-file.png" alt="Attach file" />
+        </button>
+        <button type="button" className="wm-tool-btn" title="Insert image" onMouseDown={(event) => {
+          event.preventDefault();
+          imageInputRef.current?.click();
+        }}>
+          <img src="/images/icons/webmail/insert-image.png" alt="Insert image" />
+        </button>
+      </div>
       <input
         ref={fileInputRef}
         type="file"
@@ -14288,7 +14390,13 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
           setUploadError(null);
         }}
       />
-      <input ref={imageInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => command('insertImage', String(reader.result)); reader.readAsDataURL(file); }} />
+      <input ref={imageInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={(event) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => command('insertImage', String(reader.result));
+        reader.readAsDataURL(file);
+      }} />
       <div
         ref={editorWrapRef}
         style={{ position: 'relative', padding: 0, border: 'none', outline: 'none', overflowY: 'auto', flex: 1, background: 'transparent' }}

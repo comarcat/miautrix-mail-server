@@ -53,6 +53,12 @@ public sealed class CalendarServiceAccountTests : IClassFixture<WebApplicationFa
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             var body = await response.Content.ReadAsStringAsync();
             Assert.DoesNotContain("public-", body, StringComparison.OrdinalIgnoreCase);
+
+            using var directoryResponse = await client.SendAsync(CalendarTestHelpers.Request(
+                HttpMethod.Get, "/api/v1/calendar/directory", tenantId, user.Id));
+            Assert.Equal(HttpStatusCode.OK, directoryResponse.StatusCode);
+            var directory = await directoryResponse.Content.ReadAsStringAsync();
+            Assert.DoesNotContain("public-", directory, StringComparison.OrdinalIgnoreCase);
         }
         finally { await CalendarTestHelpers.CleanupTenantAsync(tenantId); }
     }

@@ -271,7 +271,10 @@ export const App: React.FC = () => {
     `\n\nOn ${message.receivedAt}, ${message.from.email} wrote:\n${(message.bodyText || message.snippet || '').split('\n').map((line) => `> ${line}`).join('\n')}`;
   const quoteMessageHtml = (message: EmailMessage) => {
     const bodyHtml = message.bodyHtml?.trim() || escapeComposeHtml(message.bodyText || message.snippet || '');
-    return `<div data-miautrix-quote-separator="true"><br></div><blockquote style="border-left:3px solid #cbd5e1;margin:0;padding-left:12px;color:#64748b"><div>On ${escapeComposeHtml(message.receivedAt)}, ${escapeComposeHtml(message.from.email)} wrote:</div>${bodyHtml}</blockquote>`;
+    return `<div data-miautrix-quote-separator="true"><br></div><blockquote `
+      + `style="border-left:3px solid #cbd5e1;margin:0;padding-left:12px;color:#64748b">`
+      + `<div>On ${escapeComposeHtml(message.receivedAt)}, `
+      + `${escapeComposeHtml(message.from.email)} wrote:</div>${bodyHtml}</blockquote>`;
   };
 
   const handleNewMessage = () => {
@@ -302,7 +305,14 @@ export const App: React.FC = () => {
       to: '',
       subject: /^fwd?:/i.test(message.subject) ? message.subject : `Fwd: ${message.subject}`,
       body: `\n\n---------- Forwarded message ----------\nFrom: ${message.from.email}\nTo: ${message.to.map((t) => t.email).join(', ')}\nDate: ${message.receivedAt}\nSubject: ${message.subject}${quoteMessage(message)}`,
-      bodyHtml: `<div><br></div><div data-miautrix-quote-separator="true"><br></div><blockquote style="border-left:3px solid #cbd5e1;margin:0;padding-left:12px;color:#64748b"><div>---------- Forwarded message ----------</div><div>From: ${escapeComposeHtml(message.from.email)}</div><div>To: ${escapeComposeHtml(message.to.map((t) => t.email).join(', '))}</div><div>Date: ${escapeComposeHtml(message.receivedAt)}</div><div>Subject: ${escapeComposeHtml(message.subject)}</div><br/>${message.bodyHtml?.trim() || escapeComposeHtml(message.bodyText || message.snippet || '')}</blockquote>`,
+      bodyHtml: `<div><br></div><div data-miautrix-quote-separator="true"><br></div>`
+        + `<blockquote style="border-left:3px solid #cbd5e1;margin:0;padding-left:12px;color:#64748b">`
+        + `<div>---------- Forwarded message ----------</div>`
+        + `<div>From: ${escapeComposeHtml(message.from.email)}</div>`
+        + `<div>To: ${escapeComposeHtml(message.to.map((to) => to.email).join(', '))}</div>`
+        + `<div>Date: ${escapeComposeHtml(message.receivedAt)}</div>`
+        + `<div>Subject: ${escapeComposeHtml(message.subject)}</div><br/>`
+        + `${message.bodyHtml?.trim() || escapeComposeHtml(message.bodyText || message.snippet || '')}</blockquote>`,
     });
     setActiveTab('compose');
   };

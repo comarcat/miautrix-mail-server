@@ -1,8 +1,10 @@
 using System;
 using System.Net;
+using System.Net.Sockets;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Text;
 using System.Text.Json;
 using Miautrix.Mail.AntiMalware;
 using Miautrix.Mail.AntiSpam;
@@ -38,6 +40,144 @@ namespace Miautrix.Mail.IntegrationTests.MailFlow;
 public sealed class InboundQueueDispatcherTests
 {
     private const string TestDomain = "inbound-dispatch.test";
+
+    [Fact]
+    public async Task Live_port_25_delivers_user_and_shared_aliases_with_original_recipient_headers_and_rejects_unknowns()
+    {
+        var tenantId = await SeedTenantAsync();
+        var userAddress = $"user@{TestDomain}";
+        var sharedAddress = $"shared@{TestDomain}";
+        var userMailboxId = await SeedDomainAndMailboxAsync(tenantId, userAddress);
+        var sharedMailboxId = await SeedDomainAndMailboxAsync(tenantId, sharedAddress, "shared");
+        var userAlias = $"user-alias@{TestDomain}";
+        var sharedAlias = $"shared-alias@{TestDomain}";
+
+        try
+        {
+            await using (var db = CreateContext())
+            {
+                var domain = await db.Domains.SingleAsync(d => d.TenantId == tenantId);
+                db.Aliases.AddRange(
+                    new Alias { Id = Guid.NewGuid(), TenantId = tenantId, DomainId = domain.Id, MailboxId = userMailboxId, Address = userAlias, TargetAddress = userAddress },
+                    new Alias { Id = Guid.NewGuid(), TenantId = tenantId, DomainId = domain.Id, MailboxId = sharedMailboxId, Address = sharedAlias, TargetAddress = sharedAddress });
+                await db.SaveChangesAsync();
+            }
+
+            var services = new ServiceCollection();
+            services.AddLogging();
+            services.AddDbContext<AppDbContext>(options => options.UseNpgsql(GetConnectionString()));
+            services.AddScoped<ISmtpDomainValidator, SmtpDomainValidator>();
+            services.AddScoped<IRecipientResolver, RecipientResolver>();
+            services.AddScoped<IRetryPolicy, ExponentialBackoffWithJitterRetryPolicy>();
+            services.AddScoped<ISmtpQueueManager, SmtpQueueManager>();
+            services.AddScoped<ISmtpInboundHandler, SmtpInboundHandler>();
+            services.AddScoped<ISmtpSubmissionHandler, UnusedSubmissionHandler>();
+            await using var provider = services.BuildServiceProvider();
+
+            var portProbe = new TcpListener(IPAddress.Loopback, 0);
+            portProbe.Start();
+            var port = ((IPEndPoint)portProbe.LocalEndpoint).Port;
+            portProbe.Stop();
+            var listener = new SmtpListenerService(
+                provider.GetRequiredService<IServiceScopeFactory>(),
+                provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SmtpListenerService>>(),
+                port,
+                SmtpListenerMode.Inbound,
+                null,
+                "localhost");
+            await listener.StartAsync(CancellationToken.None);
+            try
+            {
+                using var client = new TcpClient();
+                for (var attempt = 0; ; attempt++)
+                {
+                    try { await client.ConnectAsync(IPAddress.Loopback, port); break; }
+                    catch when (attempt < 30) { await Task.Delay(50); }
+                }
+
+                using var reader = new StreamReader(client.GetStream(), Encoding.ASCII, leaveOpen: true);
+                using var writer = new StreamWriter(client.GetStream(), Encoding.ASCII, leaveOpen: true)
+                {
+                    AutoFlush = true,
+                    NewLine = "\r\n"
+                };
+
+                async Task<string> Reply()
+                {
+                    var line = await reader.ReadLineAsync() ?? "";
+                    while (line.Length > 3 && line[3] == '-') line = await reader.ReadLineAsync() ?? "";
+                    return line;
+                }
+
+                _ = await Reply();
+                await writer.WriteLineAsync("EHLO alias-test");
+                _ = await Reply();
+                await writer.WriteLineAsync("MAIL FROM:<sender@remote.invalid>");
+                Assert.StartsWith("250", await Reply());
+                await writer.WriteLineAsync($"RCPT TO:<{userAlias}>");
+                Assert.StartsWith("250", await Reply());
+                await writer.WriteLineAsync($"RCPT TO:<unknown@{TestDomain}>");
+                Assert.StartsWith("550 5.1.1", await Reply());
+                await writer.WriteLineAsync("DATA");
+                Assert.StartsWith("354", await Reply());
+                await writer.WriteLineAsync($"To: {userAlias}");
+                await writer.WriteLineAsync("Subject: Alias delivery");
+                await writer.WriteLineAsync("");
+                await writer.WriteLineAsync("Alias body");
+                await writer.WriteLineAsync(".");
+                Assert.StartsWith("250", await Reply());
+
+                await writer.WriteLineAsync("MAIL FROM:<sender@remote.invalid>");
+                Assert.StartsWith("250", await Reply());
+                await writer.WriteLineAsync($"RCPT TO:<missing@{TestDomain}>");
+                Assert.StartsWith("550 5.1.1", await Reply());
+                await using (var queueCheck = CreateContext())
+                {
+                    Assert.Equal(1, await queueCheck.SmtpQueue.CountAsync(item => item.TenantId == tenantId));
+                }
+                await writer.WriteLineAsync("RSET");
+                Assert.StartsWith("250", await Reply());
+                await writer.WriteLineAsync("MAIL FROM:<sender@remote.invalid>");
+                Assert.StartsWith("250", await Reply());
+                await writer.WriteLineAsync("RCPT TO:<relay@not-hosted.invalid>");
+                Assert.StartsWith("550 5.7.1", await Reply());
+
+                await writer.WriteLineAsync("RSET");
+                Assert.StartsWith("250", await Reply());
+                await writer.WriteLineAsync("MAIL FROM:<sender@remote.invalid>");
+                Assert.StartsWith("250", await Reply());
+                await writer.WriteLineAsync($"RCPT TO:<{sharedAlias}>");
+                Assert.StartsWith("250", await Reply());
+                await writer.WriteLineAsync("DATA");
+                Assert.StartsWith("354", await Reply());
+                await writer.WriteLineAsync($"To: {sharedAlias}");
+                await writer.WriteLineAsync("Subject: Shared alias delivery");
+                await writer.WriteLineAsync("");
+                await writer.WriteLineAsync("Shared alias body");
+                await writer.WriteLineAsync(".");
+                Assert.StartsWith("250", await Reply());
+            }
+            finally
+            {
+                await listener.StopAsync(CancellationToken.None);
+            }
+
+            await RunOnePassAsync();
+
+            await using var verify = CreateContext();
+            var userMessage = await verify.Messages.AsNoTracking().SingleAsync(m => m.TenantId == tenantId && m.MailboxId == userMailboxId);
+            var sharedMessage = await verify.Messages.AsNoTracking().SingleAsync(m => m.TenantId == tenantId && m.MailboxId == sharedMailboxId);
+            Assert.Equal("inbox", (await verify.Folders.AsNoTracking().SingleAsync(f => f.Id == userMessage.FolderId)).Role);
+            Assert.Equal("inbox", (await verify.Folders.AsNoTracking().SingleAsync(f => f.Id == sharedMessage.FolderId)).Role);
+            Assert.Contains($"X-Original-To: {userAlias}", userMessage.RawHeaders, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains($"Delivered-To: {userAlias}", userMessage.RawHeaders, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains($"X-Original-To: {sharedAlias}", sharedMessage.RawHeaders, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            await CleanupAsync(tenantId);
+        }
+    }
 
     [Fact]
     public async Task A_non_utc_date_header_is_normalized_and_does_not_throw()
@@ -324,7 +464,8 @@ public sealed class InboundQueueDispatcherTests
                 var domainId = await setup.Domains.Where(domain => domain.TenantId == tenantId).Select(domain => domain.Id).SingleAsync();
                 redirectedMailboxId = Guid.NewGuid();
                 setup.Mailboxes.Add(new Mailbox { Id = redirectedMailboxId, TenantId = tenantId, DomainId = domainId,
-                    Address = $"redirected@{TestDomain}", Name = "Redirected", CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
+                    Address = $"redirected@{TestDomain}", Name = "Redirected", IsActive = true,
+                    CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
                 setup.Folders.Add(new Folder { Id = Guid.NewGuid(), TenantId = tenantId, MailboxId = redirectedMailboxId,
                     Name = "Inbox", Role = "inbox", CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
                 await setup.SaveChangesAsync();
@@ -498,6 +639,7 @@ public sealed class InboundQueueDispatcherTests
         services.AddSingleton<IMimeMessageParser, MimeKitMimeMessageParser>();
         services.AddScoped<ISmtpQueueManager, SmtpQueueManager>();
         services.AddScoped<IRetryPolicy, ExponentialBackoffWithJitterRetryPolicy>();
+        services.AddScoped<IRecipientResolver, RecipientResolver>();
         services.AddScoped<SieveCompiler>();
         services.AddScoped<SieveInterpreter>();
         services.AddSingleton(new SieveSenderAuthenticationGate("mail.miautrix.tech"));
@@ -539,6 +681,23 @@ public sealed class InboundQueueDispatcherTests
             resolvedTenantId = tenantId;
             return address.Equals(recipient, StringComparison.OrdinalIgnoreCase);
         }
+    }
+
+    private sealed class UnusedSubmissionHandler : ISmtpSubmissionHandler
+    {
+        public SmtpResponse HandleAuth(string username, string password, bool isTlsEncrypted, out Guid? tenantId, out Guid? userId)
+        {
+            tenantId = null;
+            userId = null;
+            return SmtpResponse.AuthenticationRequired;
+        }
+
+        public Task<bool> IsEnvelopeSenderAllowedAsync(Guid tenantId, Guid userId, string sender, CancellationToken ct = default) => Task.FromResult(false);
+
+        public Task<(SmtpResponse Response, SmtpQueueItem? QueueItem)> HandleSubmissionAsync(
+            bool isAuthenticated, bool isTlsEncrypted, Guid? tenantId, Guid? userId, string sender, string recipient,
+            string rawMessage, string? subject = null, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     private sealed class NoWriteQueueManager : ISmtpQueueManager
@@ -587,30 +746,36 @@ public sealed class InboundQueueDispatcherTests
         return tenantId;
     }
 
-    private static async Task<Guid> SeedDomainAndMailboxAsync(Guid tenantId, string address)
+    private static async Task<Guid> SeedDomainAndMailboxAsync(Guid tenantId, string address, string kind = "user")
     {
         var now = DateTimeOffset.UtcNow;
-
         await using var context = CreateContext();
-        context.Domains.Add(new DomainEntity
+        var existingDomain = await context.Domains.FirstOrDefaultAsync(d => d.TenantId == tenantId && d.Name == TestDomain);
+        var domainId = existingDomain?.Id ?? Guid.NewGuid();
+
+        if (existingDomain is null)
         {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            Name = TestDomain,
-            IsVerified = true,
-            MalwareScanningEnabled = false,
-            CreatedAt = now,
-            UpdatedAt = now
-        });
+            context.Domains.Add(new DomainEntity
+            {
+                Id = domainId,
+                TenantId = tenantId,
+                Name = TestDomain,
+                IsVerified = true,
+                MalwareScanningEnabled = false,
+                CreatedAt = now,
+                UpdatedAt = now
+            });
+        }
 
         var mailboxId = Guid.NewGuid();
         context.Mailboxes.Add(new Mailbox
         {
             Id = mailboxId,
             TenantId = tenantId,
-            DomainId = Guid.NewGuid(),
+            DomainId = domainId,
             Address = address,
             Name = "Test User",
+            Kind = kind,
             QuotaBytes = 10L * 1024 * 1024 * 1024,
             CreatedAt = now,
             UpdatedAt = now
@@ -689,6 +854,7 @@ public sealed class InboundQueueDispatcherTests
         await context.Attachments.Where(a => a.TenantId == tenantId).ExecuteDeleteAsync();
         await context.Messages.Where(m => m.TenantId == tenantId).ExecuteDeleteAsync();
         await context.Folders.Where(f => f.TenantId == tenantId).ExecuteDeleteAsync();
+        await context.Aliases.Where(a => a.TenantId == tenantId).ExecuteDeleteAsync();
         await context.Mailboxes.Where(m => m.TenantId == tenantId).ExecuteDeleteAsync();
         await context.SpamVerdicts.Where(v => v.TenantId == tenantId).ExecuteDeleteAsync();
         await context.SmtpQueue.Where(q => q.TenantId == tenantId).ExecuteDeleteAsync();
