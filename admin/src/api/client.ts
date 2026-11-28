@@ -34,7 +34,8 @@ import {
   RuleSimulationResult,
 } from '../types';
 
-const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const guidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const normalizeGuid = (value: string | null): string | null => {
   const trimmed = value?.trim();
@@ -50,10 +51,22 @@ export class AdminApiClient {
 
   constructor(baseUrl: string = '/api/v1') {
     this.baseUrl = baseUrl;
-    this.token = typeof window !== 'undefined' ? localStorage.getItem('miautrix_admin_token') : null;
-    this.refreshToken = typeof window !== 'undefined' ? localStorage.getItem('miautrix_admin_refresh_token') : null;
-    this.tenantId = typeof window !== 'undefined' ? normalizeGuid(localStorage.getItem('miautrix_admin_tenant_id')) : null;
-    this.userId = typeof window !== 'undefined' ? normalizeGuid(localStorage.getItem('miautrix_admin_user_id')) : null;
+    this.token =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('miautrix_admin_token')
+        : null;
+    this.refreshToken =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('miautrix_admin_refresh_token')
+        : null;
+    this.tenantId =
+      typeof window !== 'undefined'
+        ? normalizeGuid(localStorage.getItem('miautrix_admin_tenant_id'))
+        : null;
+    this.userId =
+      typeof window !== 'undefined'
+        ? normalizeGuid(localStorage.getItem('miautrix_admin_user_id'))
+        : null;
   }
 
   setToken(token: string | null) {
@@ -114,7 +127,10 @@ export class AdminApiClient {
     try {
       const response = await fetch(`${this.baseUrl}/auth/refresh`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
         body: JSON.stringify({ refresh_token: this.refreshToken }),
       });
       if (!response.ok) return false;
@@ -123,14 +139,22 @@ export class AdminApiClient {
       this.setToken(result.token);
       this.setRefreshToken(result.refresh_token);
       return true;
-    } catch { return false; }
+    } catch {
+      return false;
+    }
   }
 
-  private async fetchWithRefresh(url: string, init: RequestInit): Promise<Response> {
+  private async fetchWithRefresh(
+    url: string,
+    init: RequestInit,
+  ): Promise<Response> {
     const headers = init.headers as Record<string, string>;
     let response = await fetch(url, init);
-    if (response.status === 401 && await this.refreshAccessToken()) {
-      const retryHeaders = { ...headers, Authorization: `Bearer ${this.token}` };
+    if (response.status === 401 && (await this.refreshAccessToken())) {
+      const retryHeaders = {
+        ...headers,
+        Authorization: `Bearer ${this.token}`,
+      };
       response = await fetch(url, { ...init, headers: retryHeaders });
     }
     if (response.status === 401) {
@@ -138,15 +162,19 @@ export class AdminApiClient {
       this.setRefreshToken(null);
       this.setTenantId(null);
       this.setUserId(null);
-      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('miautrix:auth:expired'));
+      if (typeof window !== 'undefined')
+        window.dispatchEvent(new CustomEvent('miautrix:auth:expired'));
     }
     return response;
   }
 
-  private async request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  private async request<T>(
+    path: string,
+    options: RequestInit = {},
+  ): Promise<T> {
     const headers: Record<string, string> = {
-      'Accept': 'application/json',
-      ...(options.headers as Record<string, string> || {}),
+      Accept: 'application/json',
+      ...((options.headers as Record<string, string>) || {}),
     };
 
     if (this.token) {
@@ -154,10 +182,14 @@ export class AdminApiClient {
     }
 
     const method = options.method?.toUpperCase() || 'GET';
-    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && !headers['Idempotency-Key']) {
-      headers['Idempotency-Key'] = typeof crypto !== 'undefined' && crypto.randomUUID
-        ? crypto.randomUUID()
-        : `idemp-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+    if (
+      ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) &&
+      !headers['Idempotency-Key']
+    ) {
+      headers['Idempotency-Key'] =
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `idemp-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
     }
 
     const url = `${this.baseUrl}${path.startsWith('/') ? path : `/${path}`}`;
@@ -172,7 +204,9 @@ export class AdminApiClient {
 
     if (!res.ok) {
       const errorText = await res.text().catch(() => '');
-      throw new Error(`API error (${res.status}): ${errorText || res.statusText}`);
+      throw new Error(
+        `API error (${res.status}): ${errorText || res.statusText}`,
+      );
     }
 
     if (res.status === 204) {
@@ -183,16 +217,21 @@ export class AdminApiClient {
   }
 
   // Authentication
-  async login(emailOrUsername: string, password: string, totpCode?: string): Promise<{ data: any; token: string; refresh_token?: string }> {
-    const idempotencyKey = typeof crypto !== 'undefined' && crypto.randomUUID
-      ? crypto.randomUUID()
-      : `idemp-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+  async login(
+    emailOrUsername: string,
+    password: string,
+    totpCode?: string,
+  ): Promise<{ data: any; token: string; refresh_token?: string }> {
+    const idempotencyKey =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `idemp-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
 
     const res = await fetch(`${this.baseUrl}/auth/login`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Accept': 'application/json',
+        Accept: 'application/json',
         'Idempotency-Key': idempotencyKey,
       },
       body: JSON.stringify({
@@ -204,7 +243,11 @@ export class AdminApiClient {
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err?.error?.message || err?.message || 'Login failed. Check credentials.');
+      throw new Error(
+        err?.error?.message ||
+          err?.message ||
+          'Login failed. Check credentials.',
+      );
     }
 
     const result = await res.json();
@@ -238,38 +281,56 @@ export class AdminApiClient {
     return this.request<{ data: AdminUserItem }>('/auth/me');
   }
 
-  async changePassword(currentPassword: string, newPassword: string): Promise<{ data?: any; message?: string }> {
-    return this.request<{ data?: any; message?: string }>('/auth/change-password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        current_password: currentPassword,
-        new_password: newPassword,
-      }),
-    });
+  async changePassword(
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<{ data?: any; message?: string }> {
+    return this.request<{ data?: any; message?: string }>(
+      '/auth/change-password',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          current_password: currentPassword,
+          new_password: newPassword,
+        }),
+      },
+    );
   }
 
   // Queue
-  async getQueue(params: QueueQueryParams = {}): Promise<ApiResponse<QueueItem[]>> {
+  async getQueue(
+    params: QueueQueryParams = {},
+  ): Promise<ApiResponse<QueueItem[]>> {
     const query = new URLSearchParams();
     if (params.cursor) query.set('cursor', params.cursor);
     if (params.limit) query.set('limit', params.limit.toString());
-    if (params.status && params.status !== 'all') query.set('status', params.status);
+    if (params.status && params.status !== 'all')
+      query.set('status', params.status);
     if (params.search) query.set('search', params.search);
     if (params.start_at) query.set('start_at', params.start_at);
     if (params.end_at) query.set('end_at', params.end_at);
-    if (params.domain && params.domain !== 'all') query.set('domain', params.domain);
+    if (params.domain && params.domain !== 'all')
+      query.set('domain', params.domain);
 
     const qs = query.toString();
-    return this.request<ApiResponse<QueueItem[]>>(`/mail/queue${qs ? `?${qs}` : ''}`);
+    return this.request<ApiResponse<QueueItem[]>>(
+      `/mail/queue${qs ? `?${qs}` : ''}`,
+    );
   }
 
-  async retryQueueItem(id: string, reason: string): Promise<{ success: boolean; message: string }> {
-    return this.request<{ success: boolean; message: string }>(`/mail/queue/${id}/retry`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reason }),
-    });
+  async retryQueueItem(
+    id: string,
+    reason: string,
+  ): Promise<{ success: boolean; message: string }> {
+    return this.request<{ success: boolean; message: string }>(
+      `/mail/queue/${id}/retry`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      },
+    );
   }
 
   async deleteQueueItem(id: string): Promise<{ success: boolean }> {
@@ -278,7 +339,10 @@ export class AdminApiClient {
     });
   }
 
-  async reassignQueueItem(id: string, targetMailboxAddress: string): Promise<ApiResponse<QueueItem>> {
+  async reassignQueueItem(
+    id: string,
+    targetMailboxAddress: string,
+  ): Promise<ApiResponse<QueueItem>> {
     return this.request<ApiResponse<QueueItem>>(`/mail/queue/${id}/reassign`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -291,7 +355,9 @@ export class AdminApiClient {
     return this.request<ApiResponse<DomainItem[]>>('/domains');
   }
 
-  async createDomain(data: CreateDomainRequest): Promise<ApiResponse<DomainItem>> {
+  async createDomain(
+    data: CreateDomainRequest,
+  ): Promise<ApiResponse<DomainItem>> {
     return this.request<ApiResponse<DomainItem>>('/domains', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -300,9 +366,12 @@ export class AdminApiClient {
   }
 
   async verifyDomain(id: string): Promise<ApiResponse<VerifyDomainResult>> {
-    return this.request<ApiResponse<VerifyDomainResult>>(`/domains/${id}/verify`, {
-      method: 'POST',
-    });
+    return this.request<ApiResponse<VerifyDomainResult>>(
+      `/domains/${id}/verify`,
+      {
+        method: 'POST',
+      },
+    );
   }
 
   async deleteDomain(id: string): Promise<void> {
@@ -311,8 +380,10 @@ export class AdminApiClient {
     });
   }
 
-
-  async updateDomain(id: string, data: UpdateDomainRequest): Promise<ApiResponse<DomainItem>> {
+  async updateDomain(
+    id: string,
+    data: UpdateDomainRequest,
+  ): Promise<ApiResponse<DomainItem>> {
     return this.request<ApiResponse<DomainItem>>('/domains/' + id, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -324,7 +395,9 @@ export class AdminApiClient {
     return this.request<ApiResponse<AdminUserItem[]>>('/users');
   }
 
-  async createUser(data: CreateUserRequest): Promise<ApiResponse<AdminUserItem>> {
+  async createUser(
+    data: CreateUserRequest,
+  ): Promise<ApiResponse<AdminUserItem>> {
     return this.request<ApiResponse<AdminUserItem>>('/users', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -332,7 +405,10 @@ export class AdminApiClient {
     });
   }
 
-  async updateUser(id: string, data: UpdateUserRequest): Promise<ApiResponse<AdminUserItem>> {
+  async updateUser(
+    id: string,
+    data: UpdateUserRequest,
+  ): Promise<ApiResponse<AdminUserItem>> {
     return this.request<ApiResponse<AdminUserItem>>(`/users/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -340,12 +416,18 @@ export class AdminApiClient {
     });
   }
 
-  async resetPassword(id: string, data: ResetPasswordRequest): Promise<ApiResponse<ResetPasswordResult>> {
-    return this.request<ApiResponse<ResetPasswordResult>>(`/users/${id}/reset-password`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
+  async resetPassword(
+    id: string,
+    data: ResetPasswordRequest,
+  ): Promise<ApiResponse<ResetPasswordResult>> {
+    return this.request<ApiResponse<ResetPasswordResult>>(
+      `/users/${id}/reset-password`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      },
+    );
   }
 
   async deleteUser(id: string): Promise<void> {
@@ -358,7 +440,9 @@ export class AdminApiClient {
     return this.request<ApiResponse<SharedMailbox[]>>('/shared-mailboxes');
   }
 
-  async createSharedMailbox(data: CreateSharedMailboxRequest): Promise<ApiResponse<SharedMailbox>> {
+  async createSharedMailbox(
+    data: CreateSharedMailboxRequest,
+  ): Promise<ApiResponse<SharedMailbox>> {
     return this.request<ApiResponse<SharedMailbox>>('/shared-mailboxes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -366,12 +450,18 @@ export class AdminApiClient {
     });
   }
 
-  async replaceSharedMailboxDelegates(id: string, delegates: MailboxDelegateRequest[]): Promise<ApiResponse<SharedMailbox>> {
-    return this.request<ApiResponse<SharedMailbox>>(`/shared-mailboxes/${id}/delegates`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ delegates }),
-    });
+  async replaceSharedMailboxDelegates(
+    id: string,
+    delegates: MailboxDelegateRequest[],
+  ): Promise<ApiResponse<SharedMailbox>> {
+    return this.request<ApiResponse<SharedMailbox>>(
+      `/shared-mailboxes/${id}/delegates`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ delegates }),
+      },
+    );
   }
 
   // Orphan mailboxes
@@ -379,7 +469,10 @@ export class AdminApiClient {
     return this.request<ApiResponse<OrphanMailboxItem[]>>('/mailboxes/orphans');
   }
 
-  async assignMailbox(id: string, data: AssignMailboxRequest): Promise<ApiResponse<SharedMailbox>> {
+  async assignMailbox(
+    id: string,
+    data: AssignMailboxRequest,
+  ): Promise<ApiResponse<SharedMailbox>> {
     return this.request<ApiResponse<SharedMailbox>>(`/mailboxes/${id}/assign`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -387,7 +480,10 @@ export class AdminApiClient {
     });
   }
 
-  async deleteMailbox(id: string, data: DeleteMailboxRequest): Promise<ApiResponse<DeleteMailboxResult>> {
+  async deleteMailbox(
+    id: string,
+    data: DeleteMailboxRequest,
+  ): Promise<ApiResponse<DeleteMailboxResult>> {
     return this.request<ApiResponse<DeleteMailboxResult>>(`/mailboxes/${id}`, {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
@@ -399,7 +495,10 @@ export class AdminApiClient {
     const headers: Record<string, string> = { Accept: 'application/zip' };
     if (this.token) headers['Authorization'] = `Bearer ${this.token}`;
 
-    const res = await this.fetchWithRefresh(`${this.baseUrl}/mailboxes/${id}/export`, { headers });
+    const res = await this.fetchWithRefresh(
+      `${this.baseUrl}/mailboxes/${id}/export`,
+      { headers },
+    );
     if (!res.ok) {
       const body = await res.json().catch(() => null);
       throw new Error(body?.error?.message || `Export failed (${res.status})`);
@@ -409,32 +508,56 @@ export class AdminApiClient {
   }
 
   // Quarantine
-  async getQuarantine(params: { status?: string; search?: string; from?: string; to?: string } = {}): Promise<ApiResponse<QuarantineItem[]>> {
+  async getQuarantine(
+    params: {
+      status?: string;
+      search?: string;
+      from?: string;
+      to?: string;
+    } = {},
+  ): Promise<ApiResponse<QuarantineItem[]>> {
     const query = new URLSearchParams();
     if (params.status) query.set('status', params.status);
     if (params.search) query.set('search', params.search);
     if (params.from) query.set('from', params.from);
     if (params.to) query.set('to', params.to);
     const qs = query.toString();
-    return this.request<ApiResponse<QuarantineItem[]>>(`/quarantine${qs ? `?${qs}` : ''}`);
+    return this.request<ApiResponse<QuarantineItem[]>>(
+      `/quarantine${qs ? `?${qs}` : ''}`,
+    );
   }
 
-  async releaseQuarantine(id: string): Promise<{ success: boolean; message: string }> {
-    return this.request<{ success: boolean; message: string }>(`/quarantine/${id}/release`, {
-      method: 'POST',
-    });
+  async releaseQuarantine(
+    id: string,
+  ): Promise<{ success: boolean; message: string }> {
+    return this.request<{ success: boolean; message: string }>(
+      `/quarantine/${id}/release`,
+      {
+        method: 'POST',
+      },
+    );
   }
 
-  async deliverAndDeleteQuarantine(id: string): Promise<{ success: boolean; message: string }> {
-    return this.request<{ success: boolean; message: string }>(`/quarantine/${id}/deliver-and-delete`, {
-      method: 'POST',
-    });
+  async deliverAndDeleteQuarantine(
+    id: string,
+  ): Promise<{ success: boolean; message: string }> {
+    return this.request<{ success: boolean; message: string }>(
+      `/quarantine/${id}/deliver-and-delete`,
+      {
+        method: 'POST',
+      },
+    );
   }
 
-  async blockQuarantineSenderDomain(id: string): Promise<ApiResponse<MailFlowRuleItem>> {
-    return this.request<ApiResponse<MailFlowRuleItem>>(`/quarantine/${id}/block-sender-domain`, {
-      method: 'POST',
-    });
+  async blockQuarantineSenderDomain(
+    id: string,
+  ): Promise<ApiResponse<MailFlowRuleItem>> {
+    return this.request<ApiResponse<MailFlowRuleItem>>(
+      `/quarantine/${id}/block-sender-domain`,
+      {
+        method: 'POST',
+      },
+    );
   }
 
   async deleteQuarantine(id: string): Promise<void> {
@@ -444,12 +567,16 @@ export class AdminApiClient {
   }
 
   // Audit Logs
-  async getAuditLogs(params: { action?: string; search?: string } = {}): Promise<ApiResponse<AuditLogItem[]>> {
+  async getAuditLogs(
+    params: { action?: string; search?: string } = {},
+  ): Promise<ApiResponse<AuditLogItem[]>> {
     const query = new URLSearchParams();
     if (params.action) query.set('action', params.action);
     if (params.search) query.set('search', params.search);
     const qs = query.toString();
-    return this.request<ApiResponse<AuditLogItem[]>>(`/audit${qs ? `?${qs}` : ''}`);
+    return this.request<ApiResponse<AuditLogItem[]>>(
+      `/audit${qs ? `?${qs}` : ''}`,
+    );
   }
 
   // Rules
@@ -458,53 +585,122 @@ export class AdminApiClient {
   }
 
   async getRule(id: string): Promise<ApiResponse<MailFlowRuleItem>> {
-    return this.request<ApiResponse<MailFlowRuleItem>>(`/admin/mail/rules/${id}`);
+    return this.request<ApiResponse<MailFlowRuleItem>>(
+      `/admin/mail/rules/${id}`,
+    );
   }
 
   async createRule(rule: RuleWrite): Promise<ApiResponse<MailFlowRuleItem>> {
-    return this.request<ApiResponse<MailFlowRuleItem>>('/admin/mail/rules', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rule) });
+    return this.request<ApiResponse<MailFlowRuleItem>>('/admin/mail/rules', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(rule),
+    });
   }
 
-  async updateRule(id: string, rule: RuleWrite): Promise<ApiResponse<MailFlowRuleItem>> {
-    return this.request<ApiResponse<MailFlowRuleItem>>(`/admin/mail/rules/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rule) });
+  async updateRule(
+    id: string,
+    rule: RuleWrite,
+  ): Promise<ApiResponse<MailFlowRuleItem>> {
+    return this.request<ApiResponse<MailFlowRuleItem>>(
+      `/admin/mail/rules/${id}`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(rule),
+      },
+    );
   }
 
   async deleteRule(id: string): Promise<void> {
     return this.request<void>(`/admin/mail/rules/${id}`, { method: 'DELETE' });
   }
 
-  async reorderRules(ruleIds: string[]): Promise<ApiResponse<MailFlowRuleItem[]>> {
-    return this.request<ApiResponse<MailFlowRuleItem[]>>('/admin/mail/rules/order', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rule_ids: ruleIds }) });
+  async reorderRules(
+    ruleIds: string[],
+  ): Promise<ApiResponse<MailFlowRuleItem[]>> {
+    return this.request<ApiResponse<MailFlowRuleItem[]>>(
+      '/admin/mail/rules/order',
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rule_ids: ruleIds }),
+      },
+    );
   }
 
-  async setRuleEnabled(id: string, enabled: boolean): Promise<ApiResponse<MailFlowRuleItem>> {
-    return this.request<ApiResponse<MailFlowRuleItem>>(`/admin/mail/rules/${id}/${enabled ? 'enable' : 'disable'}`, { method: 'POST' });
+  async setRuleEnabled(
+    id: string,
+    enabled: boolean,
+  ): Promise<ApiResponse<MailFlowRuleItem>> {
+    return this.request<ApiResponse<MailFlowRuleItem>>(
+      `/admin/mail/rules/${id}/${enabled ? 'enable' : 'disable'}`,
+      { method: 'POST' },
+    );
   }
 
   async simulateRule(payload: {
     rule: RuleWrite | null;
     use_enabled_ruleset: boolean;
-    sample?: { sender: string; recipient: string; subject: string; headers: Record<string, string>; body_text: string; size_bytes: number; attachments: Array<{ name: string; content_type: string }>; spam_score: number; spf_result: string; dkim_result: string; dmarc_result: string; source_ip: string };
+    sample?: {
+      sender: string;
+      recipient: string;
+      subject: string;
+      headers: Record<string, string>;
+      body_text: string;
+      size_bytes: number;
+      attachments: Array<{ name: string; content_type: string }>;
+      spam_score: number;
+      spf_result: string;
+      dkim_result: string;
+      dmarc_result: string;
+      source_ip: string;
+    };
     queue_item_id?: string | null;
   }): Promise<ApiResponse<RuleSimulationResult>> {
-    return this.request<ApiResponse<RuleSimulationResult>>('/admin/mail/rules/simulate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
+    return this.request<ApiResponse<RuleSimulationResult>>(
+      '/admin/mail/rules/simulate',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      },
+    );
   }
 
-  async dryRunRule(rule: RuleWrite): Promise<ApiResponse<{ evaluated: number; matched: number }>> {
-    return this.request<ApiResponse<{ evaluated: number; matched: number }>>('/admin/mail/rules/dry-run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rule, last: 500 }) });
+  async dryRunRule(
+    rule: RuleWrite,
+  ): Promise<ApiResponse<{ evaluated: number; matched: number }>> {
+    return this.request<ApiResponse<{ evaluated: number; matched: number }>>(
+      '/admin/mail/rules/dry-run',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rule, last: 500 }),
+      },
+    );
   }
 
-  async getFiredRules(queueItemId: string): Promise<ApiResponse<Array<{ rule_id: string; rule_name: string; actions: string[]; fired_at: string }>>> {
-    return this.request(`/admin/mail/rules/fired?queue_item_id=${encodeURIComponent(queueItemId)}`);
+  async getFiredRules(queueItemId: string): Promise<
+    ApiResponse<
+      Array<{
+        rule_id: string;
+        rule_name: string;
+        actions: string[];
+        fired_at: string;
+      }>
+    >
+  > {
+    return this.request(
+      `/admin/mail/rules/fired?queue_item_id=${encodeURIComponent(queueItemId)}`,
+    );
   }
 
   // System
   async getDashboardSummary(): Promise<ApiResponse<DashboardSummary>> {
-    return this.request<ApiResponse<DashboardSummary>>('/system/dashboard-summary');
+    return this.request<ApiResponse<DashboardSummary>>(
+      '/system/dashboard-summary',
+    );
   }
 
   async getSystemInfo(): Promise<ApiResponse<SystemInfo>> {
@@ -516,7 +712,15 @@ export class AdminApiClient {
   }
 
   async updateSecuritySettings(
-    data: Partial<Pick<SecuritySettings, 'mfa_enforced' | 'session_lifetime_minutes' | 'lockout_max_failed_attempts' | 'lockout_duration_minutes'>>
+    data: Partial<
+      Pick<
+        SecuritySettings,
+        | 'mfa_enforced'
+        | 'session_lifetime_minutes'
+        | 'lockout_max_failed_attempts'
+        | 'lockout_duration_minutes'
+      >
+    >,
   ): Promise<ApiResponse<SecuritySettings>> {
     return this.request<ApiResponse<SecuritySettings>>('/system/security', {
       method: 'PATCH',
@@ -533,53 +737,84 @@ export class AdminApiClient {
     return this.request<ApiResponse<TenantInfo[]>>('/system/tenants');
   }
 
-  async getDomainSecuritySettings(domainId: string): Promise<ApiResponse<SecuritySettings>> {
-    return this.request<ApiResponse<SecuritySettings>>(`/system/domains/${domainId}/security`);
+  async getDomainSecuritySettings(
+    domainId: string,
+  ): Promise<ApiResponse<SecuritySettings>> {
+    return this.request<ApiResponse<SecuritySettings>>(
+      `/system/domains/${domainId}/security`,
+    );
   }
 
   async updateDomainSecuritySettings(
     domainId: string,
-    data: Partial<Pick<SecuritySettings, 'mfa_enforced' | 'session_lifetime_minutes' | 'lockout_max_failed_attempts' | 'lockout_duration_minutes'>>
+    data: Partial<
+      Pick<
+        SecuritySettings,
+        | 'mfa_enforced'
+        | 'session_lifetime_minutes'
+        | 'lockout_max_failed_attempts'
+        | 'lockout_duration_minutes'
+      >
+    >,
   ): Promise<ApiResponse<SecuritySettings>> {
-    return this.request<ApiResponse<SecuritySettings>>(`/system/domains/${domainId}/security`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
+    return this.request<ApiResponse<SecuritySettings>>(
+      `/system/domains/${domainId}/security`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      },
+    );
   }
 
-  async getDomainAntiSpamSettings(domainId: string): Promise<ApiResponse<AntiSpamSettings>> {
-    return this.request<ApiResponse<AntiSpamSettings>>(`/system/domains/${domainId}/anti-spam`);
+  async getDomainAntiSpamSettings(
+    domainId: string,
+  ): Promise<ApiResponse<AntiSpamSettings>> {
+    return this.request<ApiResponse<AntiSpamSettings>>(
+      `/system/domains/${domainId}/anti-spam`,
+    );
   }
 
   async updateDomainAntiSpamSettings(
     domainId: string,
-    data: Partial<AntiSpamSettings>
+    data: Partial<AntiSpamSettings>,
   ): Promise<ApiResponse<AntiSpamSettings>> {
-    return this.request<ApiResponse<AntiSpamSettings>>(`/system/domains/${domainId}/anti-spam`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
+    return this.request<ApiResponse<AntiSpamSettings>>(
+      `/system/domains/${domainId}/anti-spam`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      },
+    );
   }
 
-  async getDomainAntiMalwareSettings(domainId: string): Promise<ApiResponse<AntiMalwareSettings>> {
-    return this.request<ApiResponse<AntiMalwareSettings>>(`/system/domains/${domainId}/anti-malware`);
+  async getDomainAntiMalwareSettings(
+    domainId: string,
+  ): Promise<ApiResponse<AntiMalwareSettings>> {
+    return this.request<ApiResponse<AntiMalwareSettings>>(
+      `/system/domains/${domainId}/anti-malware`,
+    );
   }
 
   async updateDomainAntiMalwareSettings(
     domainId: string,
-    data: Partial<AntiMalwareSettings>
+    data: Partial<AntiMalwareSettings>,
   ): Promise<ApiResponse<AntiMalwareSettings>> {
-    return this.request<ApiResponse<AntiMalwareSettings>>(`/system/domains/${domainId}/anti-malware`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
+    return this.request<ApiResponse<AntiMalwareSettings>>(
+      `/system/domains/${domainId}/anti-malware`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      },
+    );
   }
 
   async getAntiMalwareStatus(): Promise<ApiResponse<AntiMalwareStatus>> {
-    return this.request<ApiResponse<AntiMalwareStatus>>('/system/anti-malware/status');
+    return this.request<ApiResponse<AntiMalwareStatus>>(
+      '/system/anti-malware/status',
+    );
   }
 
   async getBackups(): Promise<ApiResponse<BackupJobItem[]>> {
@@ -587,11 +822,13 @@ export class AdminApiClient {
   }
 
   async createBackup(): Promise<{ success: boolean; message: string }> {
-    return this.request<{ success: boolean; message: string }>('/system/backup', {
-      method: 'POST',
-    });
+    return this.request<{ success: boolean; message: string }>(
+      '/system/backup',
+      {
+        method: 'POST',
+      },
+    );
   }
 }
 
 export const apiClient = new AdminApiClient();
-

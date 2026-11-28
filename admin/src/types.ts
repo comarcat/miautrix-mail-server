@@ -257,14 +257,40 @@ export interface RuleCondition {
   negate?: boolean;
   header_name?: string;
 }
-export type RuleAction = { type: string; [key: string]: string | number | boolean | undefined };
-export type RuleWrite = Pick<MailFlowRuleItem, 'name' | 'description' | 'schema_version' | 'direction' | 'scope' | 'match_mode' | 'priority' | 'is_enabled' | 'stop_after_match' | 'conditions' | 'actions'>;
+export type RuleAction = {
+  type: string;
+  [key: string]: string | number | boolean | undefined;
+};
+export type RuleWrite = Pick<
+  MailFlowRuleItem,
+  | 'name'
+  | 'description'
+  | 'schema_version'
+  | 'direction'
+  | 'scope'
+  | 'match_mode'
+  | 'priority'
+  | 'is_enabled'
+  | 'stop_after_match'
+  | 'conditions'
+  | 'actions'
+>;
 export interface RuleSimulationResult {
   disposition: 'deliver' | 'reject' | 'quarantine';
   reject: { smtp_code: number; enhanced_code: string; message: string } | null;
   rules: Array<{
-    rule_id: string | null; rule_name: string; matched: boolean; skipped_reason: string | null;
-    conditions: Array<{ index: number; field: string; operator: string; expected: unknown; actual: unknown; result: boolean }>;
+    rule_id: string | null;
+    rule_name: string;
+    matched: boolean;
+    skipped_reason: string | null;
+    conditions: Array<{
+      index: number;
+      field: string;
+      operator: string;
+      expected: unknown;
+      actual: unknown;
+      result: boolean;
+    }>;
     actions: RuleAction[];
   }>;
   final_actions: RuleAction[];
