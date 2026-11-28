@@ -1,6 +1,9 @@
 using System.Text.Json;
 using Miautrix.Mail.Application.Admin;
 using Miautrix.Mail.MailFlow;
+using Miautrix.Mail.Licensing;
+using Miautrix.Mail.Application.Licensing;
+using Microsoft.AspNetCore.DataProtection;
 using Miautrix.Mail.Application.Auth;
 using Miautrix.Mail.Application.Mail;
 using Miautrix.Mail.Application.Queue;
@@ -45,6 +48,7 @@ public class Program
         builder.Host.UseWindowsService();
 
         var inboundAuthOptions = InboundAuthenticationOptions.FromEnvironment();
+        var licensingOptions = LicensingOptions.FromEnvironment();
 
         var connectionString = Environment.GetEnvironmentVariable("MIAUTRIX_DB_CONNECTION");
         if (string.IsNullOrWhiteSpace(connectionString))
@@ -53,6 +57,7 @@ public class Program
         }
 
         builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+        builder.Services.AddSingleton(licensingOptions);
         builder.Services.AddRateLimiter(options => options.AddPolicy("discovery", context =>
             RateLimitPartition.GetFixedWindowLimiter(DiscoveryClientKey.From(context), _ => new FixedWindowRateLimiterOptions
             { PermitLimit = 60, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true })));
@@ -70,6 +75,9 @@ public class Program
         // pipeline writes to, or exports and blob cleanup operate on the wrong files.
         var storageDirectory = StorageDirectoryResolver.Resolve(
             Environment.GetEnvironmentVariable("MIAUTRIX_STORAGE_DIR"), builder.Environment.IsDevelopment(), AppContext.BaseDirectory);
+        var keyRingPath = Path.Combine(storageDirectory, "data-protection-keyring");
+        Directory.CreateDirectory(keyRingPath);
+        builder.Services.AddDataProtection().SetApplicationName("Miautrix.Mail").PersistKeysToFileSystem(new DirectoryInfo(keyRingPath));
 
         builder.Services.AddSingleton<ISecurityEventSink, InMemorySecurityEventSink>();
         builder.Services.AddSingleton<IBackupService, BackupService>();
@@ -128,6 +136,11 @@ public class Program
         builder.Services.AddScoped<SieveScriptService>();
         builder.Services.AddScoped<IAuthService, AuthService>();
         builder.Services.AddScoped<IAdminService, AdminService>();
+        builder.Services.AddScoped<ILicenseQuotaService, LicenseQuotaEnforcer>();
+        builder.Services.AddSingleton<IHardwareFingerprintProvider, LinuxHardwareFingerprintProvider>();
+        builder.Services.AddScoped<ILicensingApiClient, LicensingApiClient>();
+        builder.Services.AddScoped<ILicenseService, LicenseService>();
+        builder.Services.AddHostedService<LicenseCheckinHostedService>();
         builder.Services.AddScoped<MailFlowEngine>();
         builder.Services.AddScoped<IMailFlowEngine>(sp => sp.GetRequiredService<MailFlowEngine>());
 
@@ -187,6 +200,23 @@ public class Program
         builder.Services.AddEndpointsApiExplorer();
 
         var app = builder.Build();
+
+        app.Use(async (context, next) =>
+        {
+            var path = context.Request.Path;
+            var allowed = path == "/health" || path == "/healthz" || path.StartsWithSegments("/api/v1/auth") ||
+                path.StartsWithSegments("/api/v1/admin/licensing") || path == "/admin" || path.StartsWithSegments("/admin") ||
+                path.StartsWithSegments("/assets");
+            if (!allowed && await context.RequestServices.GetRequiredService<ILicenseService>().IsSuspendedAsync(context.RequestAborted))
+            {
+                context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                context.Response.ContentType = "text/plain; charset=utf-8";
+                await context.Response.WriteAsync("Service suspended — contact your administrator", context.RequestAborted);
+                return;
+            }
+            await next();
+        });
+        app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
         // Windows packages expose the application directly over HTTPS. Keep HSTS scoped to
         // Windows so the existing Linux nginx deployment retains its current header policy.

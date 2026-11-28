@@ -22,6 +22,146 @@ namespace Miautrix.Mail.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Miautrix.Mail.Domain.InstallationLicense", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActivationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("activation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Edition")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("Community")
+                        .HasColumnName("edition");
+
+                    b.Property<Guid>("InstallGuid")
+                        .HasColumnType("uuid")
+                        .HasColumnName("install_guid");
+
+                    b.Property<DateTimeOffset?>("LastCheckinAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_checkin_at");
+
+                    b.Property<string>("LastResultCode")
+                        .HasColumnType("text")
+                        .HasColumnName("last_result_code");
+
+                    b.Property<string>("LicenseFile")
+                        .HasColumnType("text")
+                        .HasColumnName("license_file");
+
+                    b.Property<string>("LicenseKeyEncrypted")
+                        .HasColumnType("text")
+                        .HasColumnName("license_key_encrypted");
+
+                    b.Property<string>("LicenseKeyHash")
+                        .HasColumnType("text")
+                        .HasColumnName("license_key_hash");
+
+                    b.Property<string>("MaskedKey")
+                        .HasColumnType("text")
+                        .HasColumnName("masked_key");
+
+                    b.Property<int?>("MaxUsers")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_users");
+
+                    b.Property<DateTimeOffset?>("NextCheckinAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_checkin_at");
+
+                    b.Property<Guid?>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<int>("SingletonKey")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("singleton_key");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("Community")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("SubscriptionExpiryUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("subscription_expiry_utc");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("VersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("version_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SingletonKey")
+                        .IsUnique()
+                        .HasDatabaseName("uq_installation_licenses_singleton_key");
+
+                    b.ToTable("installation_licenses", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_installation_licenses_singleton_key", "singleton_key = 1");
+                        });
+                });
+
+            modelBuilder.Entity("Miautrix.Mail.Domain.InstallationLicenseEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("message");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("ResultCode")
+                        .HasColumnType("text")
+                        .HasColumnName("result_code");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OccurredAt")
+                        .HasDatabaseName("idx_installation_license_events_occurred_at");
+
+                    b.ToTable("installation_license_events", (string)null);
+                });
+
             modelBuilder.Entity("Miautrix.Mail.Domain.Tenant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1545,10 +1685,6 @@ namespace Miautrix.Mail.Persistence.Migrations
                 {
                     b.HasBaseType("Miautrix.Mail.Domain.TenantScopedEntityBase");
 
-                    b.Property<string>("SourceIp")
-                        .HasColumnType("text")
-                        .HasColumnName("source_ip");
-
                     b.Property<int>("Attempts")
                         .HasColumnType("integer")
                         .HasColumnName("attempts");
@@ -1585,6 +1721,10 @@ namespace Miautrix.Mail.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("sender");
+
+                    b.Property<string>("SourceIp")
+                        .HasColumnType("text")
+                        .HasColumnName("source_ip");
 
                     b.Property<string>("Status")
                         .IsRequired()

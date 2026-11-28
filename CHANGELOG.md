@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here.
 
+## Unreleased
+
+### Added
+- Installation licensing with signed activation/check-in, Linux hardware fingerprinting, owner-only licensing API and admin controls, mailbox quota enforcement, and suspension handling.
+
 ## [2.3.0] - 2026-11-25
 
 No migrations and no `.env` changes; deploy without `-RunMigrations`. Handoff: `docs/HANDOFF-v2.3.md`.

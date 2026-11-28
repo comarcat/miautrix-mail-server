@@ -17,6 +17,7 @@ using Miautrix.Mail.Persistence;
 using Miautrix.Mail.Storage;
 using Miautrix.Mail.Application.Mail.Mime;
 using Miautrix.Mail.Application.Mail;
+using Miautrix.Mail.Application.Licensing;
 using Miautrix.Mail.Application.Transport;
 using Miautrix.Mail.MailFlow;
 using Miautrix.Mail.Queue;
@@ -34,12 +35,14 @@ public sealed class InboundQueueDispatcher : BackgroundService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<InboundQueueDispatcher> _logger;
     private readonly InboundAuthenticationOptions? _inboundAuthenticationOptions;
+    private readonly ILicenseService? _licenseService;
 
-    public InboundQueueDispatcher(IServiceScopeFactory scopeFactory, ILogger<InboundQueueDispatcher> logger, InboundAuthenticationOptions? inboundAuthenticationOptions = null)
+    public InboundQueueDispatcher(IServiceScopeFactory scopeFactory, ILogger<InboundQueueDispatcher> logger, InboundAuthenticationOptions? inboundAuthenticationOptions = null, ILicenseService? licenseService = null)
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
         _inboundAuthenticationOptions = inboundAuthenticationOptions;
+        _licenseService = licenseService;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -50,6 +53,11 @@ public sealed class InboundQueueDispatcher : BackgroundService
         {
             try
             {
+                if (_licenseService is not null && await _licenseService.IsSuspendedAsync(stoppingToken))
+                {
+                    await Task.Delay(PollInterval, stoppingToken);
+                    continue;
+                }
                 await ProcessPendingMessagesAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -88,6 +96,7 @@ public sealed class InboundQueueDispatcher : BackgroundService
         // or later in this same pass.
         foreach (var itemId in pendingItemIds)
         {
+            if (_licenseService is not null && await _licenseService.IsSuspendedAsync(ct)) return;
             using var itemScope = _scopeFactory.CreateScope();
             var db = itemScope.ServiceProvider.GetRequiredService<AppDbContext>();
             var quarantineService = itemScope.ServiceProvider.GetRequiredService<IQuarantineService>();

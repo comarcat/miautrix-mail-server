@@ -9,6 +9,8 @@ using Miautrix.Mail.Infrastructure.Storage;
 using Miautrix.Mail.Persistence;
 using Miautrix.Mail.Security;
 using Miautrix.Mail.Storage;
+using Miautrix.Mail.Licensing;
+using Miautrix.Mail.Application.Admin;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Spectre.Console.Cli;
@@ -46,6 +48,8 @@ public class Program
         services.AddScoped<IPermissionRepository, EfPermissionRepository>();
         services.AddScoped<ITenantAuthorizationHelper, TenantAuthorizationHelper>();
         services.AddScoped<MailboxService>();
+        services.AddSingleton(LicensingOptions.FromEnvironment());
+        services.AddScoped<ILicenseQuotaService, LicenseQuotaEnforcer>();
         services.AddScoped<IBackupService, BackupService>();
         services.AddScoped<MessageReparseService>();
         services.AddSingleton<IMimeMessageParser, MimeKitMimeMessageParser>();

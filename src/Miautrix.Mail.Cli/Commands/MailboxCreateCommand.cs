@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Miautrix.Mail.Domain;
 using Miautrix.Mail.Persistence;
 using Miautrix.Mail.Security;
+using Miautrix.Mail.Application.Admin;
 using Microsoft.EntityFrameworkCore;
 using Spectre.Console;
 using Spectre.Console.Cli;
@@ -31,11 +32,13 @@ public sealed class MailboxCreateCommand : AsyncCommand<MailboxCreateSettings>
 {
     private readonly AppDbContext _db;
     private readonly ITenantAuthorizationHelper _authHelper;
+    private readonly ILicenseQuotaService _licenseQuota;
 
-    public MailboxCreateCommand(AppDbContext db, ITenantAuthorizationHelper authHelper)
+    public MailboxCreateCommand(AppDbContext db, ITenantAuthorizationHelper authHelper, ILicenseQuotaService licenseQuota)
     {
         _db = db;
         _authHelper = authHelper;
+        _licenseQuota = licenseQuota;
     }
 
     protected override async Task<int> ExecuteAsync(CommandContext context, MailboxCreateSettings settings, CancellationToken cancellationToken)
@@ -81,6 +84,13 @@ public sealed class MailboxCreateCommand : AsyncCommand<MailboxCreateSettings>
             UsedBytes = 0,
             IsActive = true
         };
+
+        try { await _licenseQuota.EnsureCanCreateUserMailboxAsync(tenant.Id, cancellationToken); }
+        catch (InvalidOperationException ex)
+        {
+            AnsiConsole.MarkupLine($"[bold red]Error:[/] {Markup.Escape(ex.Message)}");
+            return 1;
+        }
 
         _db.Mailboxes.Add(mailbox);
         await _db.SaveChangesAsync(cancellationToken);

@@ -13,6 +13,7 @@ using Miautrix.Mail.Storage;
 using Miautrix.Mail.Security;
 using Miautrix.Mail.Application.Mail;
 using Miautrix.Mail.Application.Mail.Mime;
+using Miautrix.Mail.Application.Licensing;
 
 namespace Miautrix.Mail.Worker;
 
@@ -34,6 +35,7 @@ public sealed class ImapListenerService : BackgroundService
     private readonly IMailStorage _storage;
     private readonly ILogger<ImapListenerService> _logger;
     private readonly X509Certificate2? _tlsCert;
+    private readonly ILicenseService? _licenseService;
     public int BoundPort { get; private set; }
 
     public ImapListenerService(
@@ -44,12 +46,14 @@ public sealed class ImapListenerService : BackgroundService
         int port = ImapsPort,
         TimeSpan? idleTimeout = null,
         TimeSpan? idlePollInterval = null,
-        int? maxLiteralBytes = null)
+        int? maxLiteralBytes = null,
+        ILicenseService? licenseService = null)
     {
         _scopeFactory = scopeFactory;
         _storage = storage;
         _logger = logger;
         _tlsCert = tlsCertificateProvider.Certificate;
+        _licenseService = licenseService;
         _port = port;
         _maxLiteralBytesOverride = maxLiteralBytes is > 0 ? Math.Clamp(maxLiteralBytes.Value, 1024, 50 * 1024 * 1024) : null;
         _idleTimeout = idleTimeout is { } configuredTimeout && configuredTimeout > TimeSpan.Zero
@@ -67,60 +71,80 @@ public sealed class ImapListenerService : BackgroundService
             return;
         }
 
-        var listener = new TcpListener(IPAddress.Any, _port);
-        try
+        while (!stoppingToken.IsCancellationRequested)
         {
-            listener.Start();
-            BoundPort = ((IPEndPoint)listener.LocalEndpoint).Port;
-        }
-        catch (SocketException ex)
-        {
-            // Port 993 is privileged: needs CAP_NET_BIND_SERVICE. Log and leave the SMTP
-            // listeners running rather than taking the whole host down.
-            _logger.LogError(
-                ex,
-                "Cannot bind IMAP port {Port}: {Reason}. " +
-                "For EACCES, the unit needs AmbientCapabilities=CAP_NET_BIND_SERVICE. " +
-                "For EADDRINUSE, another process holds the port (check: ss -lntup | grep :{Port}).",
-                _port, ex.SocketErrorCode, _port);
-            return;
-        }
-
-        _logger.LogInformation("IMAP listener started on port {Port} (IMAPS)", BoundPort);
-
-        try
-        {
-            while (!stoppingToken.IsCancellationRequested)
+            if (_licenseService is not null && await _licenseService.IsSuspendedAsync(stoppingToken))
             {
-                TcpClient client;
-                try
-                {
-                    client = await listener.AcceptTcpClientAsync(stoppingToken);
-                }
-                catch (OperationCanceledException)
-                {
-                    break;
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Error accepting IMAP connection");
-                    continue;
-                }
+                BoundPort = 0;
+                await Task.Delay(TimeSpan.FromSeconds(3), stoppingToken);
+                continue;
+            }
 
-                _ = Task.Run(() => HandleConnectionAsync(client, stoppingToken), stoppingToken);
+            var listener = new TcpListener(IPAddress.Any, _port);
+            try
+            {
+                listener.Start(); BoundPort = ((IPEndPoint)listener.LocalEndpoint).Port;
+            }
+            catch (SocketException ex)
+            {
+                _logger.LogError(ex, "Cannot bind IMAP port {Port}: {Reason}.", _port, ex.SocketErrorCode);
+                return;
+            }
+
+            _logger.LogInformation("IMAP listener started on port {Port} (IMAPS)", BoundPort);
+            using var listenerCts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+            var monitor = _licenseService is null ? Task.CompletedTask : MonitorSuspensionAsync(listener, listenerCts, stoppingToken);
+            try
+            {
+                while (!listenerCts.IsCancellationRequested)
+                {
+                    TcpClient client;
+                    try { client = await listener.AcceptTcpClientAsync(listenerCts.Token); }
+                    catch (OperationCanceledException) { break; }
+                    catch (SocketException) when (listenerCts.IsCancellationRequested) { break; }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Error accepting IMAP connection");
+                        continue;
+                    }
+                    _ = Task.Run(() => HandleConnectionAsync(client, listenerCts.Token), listenerCts.Token);
+                }
+            }
+            finally
+            {
+                listenerCts.Cancel(); listener.Stop(); BoundPort = 0;
+                try { await monitor; } catch (OperationCanceledException) { }
+                _logger.LogInformation("IMAP listener on port {Port} stopped", _port);
             }
         }
-        finally
+    }
+
+    private async Task MonitorSuspensionAsync(TcpListener listener, CancellationTokenSource listenerCts, CancellationToken stoppingToken)
+    {
+        try
         {
-            listener.Stop();
-            _logger.LogInformation("IMAP listener on port {Port} stopped", BoundPort);
+            while (!listenerCts.IsCancellationRequested)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(3), listenerCts.Token);
+                if (await _licenseService!.IsSuspendedAsync(stoppingToken))
+                {
+                    _logger.LogWarning("Stopping IMAP listener on port {Port} while licensing is suspended.", _port);
+                    listener.Stop(); listenerCts.Cancel(); return;
+                }
+            }
         }
+        catch (OperationCanceledException) when (listenerCts.IsCancellationRequested) { }
     }
 
     private async Task HandleConnectionAsync(TcpClient client, CancellationToken ct)
     {
         using (client)
         {
+            if (_licenseService is not null && await _licenseService.IsSuspendedAsync(ct))
+            {
+                _logger.LogInformation("Rejected IMAP connection while mail service is suspended.");
+                return;
+            }
             var remoteEndpoint = client.Client.RemoteEndPoint?.ToString() ?? "unknown";
             _logger.LogDebug("IMAP connection from {Remote}", remoteEndpoint);
             try

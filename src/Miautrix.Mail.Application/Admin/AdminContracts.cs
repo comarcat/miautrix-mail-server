@@ -244,16 +244,6 @@ public sealed record SystemInfoDto(
     int ActiveWorkers,
     string OsVersion);
 
-public sealed record LicensingDto(
-    string Edition,
-    int ActiveMailboxes,
-    int MaxMailboxes,
-    bool MfaIncluded,
-    bool BackupIncluded,
-    bool CustomDomainsIncluded,
-    string Status,
-    DateTimeOffset ValidUntil);
-
 public sealed record BackupJobDto(
     Guid Id,
     string Name,

@@ -6,6 +6,11 @@ using Miautrix.Mail.MailFlow;
 
 namespace Miautrix.Mail.Application.Admin;
 
+public interface ILicenseQuotaService
+{
+    Task EnsureCanCreateUserMailboxAsync(Guid tenantId, CancellationToken cancellationToken = default);
+}
+
 public interface IAdminService
 {
     // Domains
@@ -60,7 +65,6 @@ public interface IAdminService
     // System
     Task<DashboardSummaryDto> GetDashboardSummaryAsync(Guid tenantId, Guid userId, CancellationToken ct = default);
     Task<SystemInfoDto> GetSystemInfoAsync(Guid tenantId, Guid userId, CancellationToken ct = default);
-    Task<LicensingDto> GetLicensingAsync(Guid tenantId, Guid userId, CancellationToken ct = default);
     Task<IReadOnlyList<BackupJobDto>> GetBackupJobsAsync(Guid tenantId, Guid userId, CancellationToken ct = default);
     Task<BackupJobDto> CreateBackupAsync(Guid tenantId, Guid userId, CancellationToken ct = default);
     Task<IReadOnlyList<TenantDto>> ListTenantsAsync(Guid tenantId, Guid userId, CancellationToken ct = default);

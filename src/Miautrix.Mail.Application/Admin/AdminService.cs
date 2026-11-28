@@ -47,6 +47,7 @@ public sealed class AdminService : IAdminService
     private readonly IMailboxArchiveService _mailboxArchiveService;
     private readonly ICloudflareTransport _cloudflareTransport;
     private readonly ISessionManager _sessionManager;
+    private readonly ILicenseQuotaService? _licenseQuotaService;
     private readonly LockoutOptions _lockoutOptions;
     private readonly LookupClient _dnsClient = new LookupClient();
 
@@ -61,7 +62,8 @@ public sealed class AdminService : IAdminService
         ISessionManager sessionManager,
         LockoutOptions lockoutOptions,
         ISmtpQueueManager smtpQueueManager,
-        IMimeMessageParser? mimeParser = null)
+        IMimeMessageParser? mimeParser = null,
+        ILicenseQuotaService? licenseQuotaService = null)
     {
         _db = db;
         _auth = auth;
@@ -74,6 +76,7 @@ public sealed class AdminService : IAdminService
         _lockoutOptions = lockoutOptions;
         _smtpQueueManager = smtpQueueManager;
         _mimeParser = mimeParser;
+        _licenseQuotaService = licenseQuotaService;
     }
 
     // -------------------------------------------------------------
@@ -489,6 +492,9 @@ public sealed class AdminService : IAdminService
         }
 
         await EnsureEmailAvailableAsync(tenantId, email, null, null, ct);
+
+        if (_licenseQuotaService is not null)
+            await _licenseQuotaService.EnsureCanCreateUserMailboxAsync(tenantId, ct);
 
         var domain = await FindDomainForEmailAsync(tenantId, email, ct);
         if (domain is null)
@@ -1982,23 +1988,6 @@ public sealed class AdminService : IAdminService
             StorageTotalBytes: storageTotalBytes,
             ActiveWorkers: Environment.ProcessorCount,
             OsVersion: RuntimeInformation.OSDescription);
-    }
-
-    public async Task<LicensingDto> GetLicensingAsync(Guid tenantId, Guid userId, CancellationToken ct = default)
-    {
-        _auth.AssertPermission(tenantId, userId, "system.view");
-
-        var mailboxCount = await _db.Mailboxes.CountAsync(m => m.TenantId == tenantId, ct);
-
-        return new LicensingDto(
-            Edition: "Enterprise Edition (Self-Hosted)",
-            ActiveMailboxes: mailboxCount,
-            MaxMailboxes: 1000,
-            MfaIncluded: true,
-            BackupIncluded: true,
-            CustomDomainsIncluded: true,
-            Status: "Active",
-            ValidUntil: DateTimeOffset.UtcNow.AddYears(1));
     }
 
     public async Task<IReadOnlyList<BackupJobDto>> GetBackupJobsAsync(Guid tenantId, Guid userId, CancellationToken ct = default)

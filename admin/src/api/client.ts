@@ -730,7 +730,22 @@ export class AdminApiClient {
   }
 
   async getLicensing(): Promise<ApiResponse<LicensingInfo>> {
-    return this.request<ApiResponse<LicensingInfo>>('/system/licensing');
+    return this.request<ApiResponse<LicensingInfo>>('/admin/licensing');
+  }
+
+  async activateLicense(licenseKey: string): Promise<ApiResponse<LicensingInfo>> {
+    return this.request<ApiResponse<LicensingInfo>>('/admin/licensing/activate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ license_key: licenseKey }),
+    });
+  }
+
+  async checkinLicense(): Promise<ApiResponse<LicensingInfo>> {
+    return this.request<ApiResponse<LicensingInfo>>('/admin/licensing/checkin', { method: 'POST' });
+  }
+
+  async deactivateLicense(): Promise<ApiResponse<LicensingInfo>> {
+    return this.request<ApiResponse<LicensingInfo>>('/admin/licensing', { method: 'DELETE' });
   }
 
   async getTenants(): Promise<ApiResponse<TenantInfo[]>> {

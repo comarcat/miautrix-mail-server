@@ -1,4 +1,5 @@
 using Miautrix.Mail.Application.Mail;
+using Miautrix.Mail.Application.Licensing;
 using Miautrix.Mail.Application.Transport;
 using Miautrix.Mail.Domain;
 using Miautrix.Mail.Persistence;
@@ -33,6 +34,7 @@ public sealed class OutboundQueueDispatcher : BackgroundService
     private readonly IDkimService _dkimService;
     private readonly QueueRetryOptions _retryOptions;
     private readonly ILogger<OutboundQueueDispatcher> _logger;
+    private readonly ILicenseService? _licenseService;
 
     public OutboundQueueDispatcher(
         IServiceScopeFactory scopeFactory,
@@ -40,10 +42,12 @@ public sealed class OutboundQueueDispatcher : BackgroundService
         CloudflareEmailOptions cloudflareOptions,
         IDkimService dkimService,
         QueueRetryOptions retryOptions,
-        ILogger<OutboundQueueDispatcher> logger)
+        ILogger<OutboundQueueDispatcher> logger,
+        ILicenseService? licenseService = null)
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
+        _licenseService = licenseService;
         _cloudflareOptions = cloudflareOptions;
         _dkimService = dkimService;
         _retryOptions = retryOptions;
@@ -66,6 +70,11 @@ public sealed class OutboundQueueDispatcher : BackgroundService
         {
             try
             {
+                if (_licenseService is not null && await _licenseService.IsSuspendedAsync(stoppingToken))
+                {
+                    await Task.Delay(PollInterval, stoppingToken);
+                    continue;
+                }
                 await DispatchBatchAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

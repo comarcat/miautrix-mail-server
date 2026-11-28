@@ -15,6 +15,48 @@ public class LicensingQuotaTests : IClassFixture<IsolatedPostgresFixture>
     public LicensingQuotaTests(IsolatedPostgresFixture database) => _database = database;
 
     [Fact]
+    public async Task SignedMaxUsers_IsGlobalAndOnlyCountsActiveUserMailboxes()
+    {
+        var tenantId = Guid.NewGuid();
+        var domainId = Guid.NewGuid();
+        var host = tenantId.ToString("N");
+        await using var db = IsolatedPostgresFixture.CreateContext(_database.PrimaryConnectionString);
+        db.Tenants.Add(new Tenant { Id = tenantId, Slug = $"licensed-{host}" });
+        db.Domains.Add(new DomainEntity { Id = domainId, TenantId = tenantId, Name = $"{host}.corp" });
+        db.InstallationLicenses.Add(new InstallationLicense
+        {
+            Id = Guid.NewGuid(), SingletonKey = 1, InstallGuid = Guid.NewGuid(),
+            Edition = "Professional", Status = "Active", MaxUsers = 2,
+            CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+        });
+        var users = new[]
+        {
+            new Mailbox { TenantId = tenantId, DomainId = domainId, Address = $"a@{host}.corp" },
+            new Mailbox { TenantId = tenantId, DomainId = domainId, Address = $"b@{host}.corp" },
+            new Mailbox { TenantId = tenantId, DomainId = domainId, Address = $"old@{host}.corp", IsActive = false },
+            new Mailbox { TenantId = tenantId, DomainId = domainId, Address = $"shared@{host}.corp", Kind = "shared" }
+        };
+        db.Mailboxes.AddRange(users);
+        try
+        {
+            await db.SaveChangesAsync();
+            var quota = new LicenseQuotaEnforcer(db);
+            Assert.False(await quota.CanCreateMailboxAsync(tenantId));
+
+            users[0].IsActive = false;
+            await db.SaveChangesAsync();
+            Assert.True(await quota.CanCreateMailboxAsync(tenantId));
+        }
+        finally
+        {
+            await db.Mailboxes.Where(m => m.TenantId == tenantId).ExecuteDeleteAsync();
+            await db.InstallationLicenses.Where(l => l.SingletonKey == 1).ExecuteDeleteAsync();
+            await db.Domains.Where(d => d.TenantId == tenantId).ExecuteDeleteAsync();
+            await db.Tenants.Where(t => t.Id == tenantId).ExecuteDeleteAsync();
+        }
+    }
+
+    [Fact]
     public async Task TenantOverAllowance_BlocksNewMailboxes_ContinuesMailDelivery_PreservesData()
     {
         var tenantId = Guid.NewGuid();

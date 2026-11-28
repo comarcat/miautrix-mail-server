@@ -393,13 +393,23 @@ export interface TenantInfo {
 
 export interface LicensingInfo {
   edition: string;
-  active_mailboxes: number;
-  max_mailboxes: number;
-  mfa_included: boolean;
-  backup_included: boolean;
-  custom_domains_included: boolean;
   status: string;
-  valid_until: string;
+  masked_key?: string | null;
+  max_users?: number | null;
+  active_user_mailboxes: number;
+  subscription_expiry_utc?: string | null;
+  last_checkin_at?: string | null;
+  next_checkin_at?: string | null;
+  last_result_code?: string | null;
+  pending_review: boolean;
+  events: LicensingEvent[];
+}
+
+export interface LicensingEvent {
+  occurred_at: string;
+  kind: string;
+  result_code?: string | null;
+  message: string;
 }
 
 export interface BackupJobItem {
