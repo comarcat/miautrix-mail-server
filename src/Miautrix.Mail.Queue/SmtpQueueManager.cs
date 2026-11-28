@@ -13,7 +13,8 @@ public interface ISmtpQueueManager
         string rawMessage,
         QueueDirection direction,
         string? subject = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string? sourceIp = null);
 
     Task<SmtpDeliveryAttempt> RecordDeliveryAttemptAsync(
         Guid queueItemId,
@@ -53,7 +54,8 @@ public sealed class SmtpQueueManager : ISmtpQueueManager
         string rawMessage,
         QueueDirection direction,
         string? subject = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? sourceIp = null)
     {
         var now = _clock.GetUtcNow();
         var item = new SmtpQueueItem
@@ -61,6 +63,7 @@ public sealed class SmtpQueueManager : ISmtpQueueManager
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             Direction = direction,
+            SourceIp = sourceIp,
             Sender = sender,
             Recipient = recipient,
             Subject = subject,

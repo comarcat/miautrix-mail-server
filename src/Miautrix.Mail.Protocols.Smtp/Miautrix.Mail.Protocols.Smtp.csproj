@@ -5,6 +5,7 @@
     <ProjectReference Include="..\Miautrix.Mail.Application\Miautrix.Mail.Application.csproj" />
     <ProjectReference Include="..\Miautrix.Mail.Queue\Miautrix.Mail.Queue.csproj" />
     <ProjectReference Include="..\Miautrix.Mail.Persistence\Miautrix.Mail.Persistence.csproj" />
+    <ProjectReference Include="..\Miautrix.Mail.MailFlow\Miautrix.Mail.MailFlow.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

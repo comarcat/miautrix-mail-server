@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Miautrix.Mail.Domain;
+using Miautrix.Mail.MailFlow;
 
 namespace Miautrix.Mail.Application.Admin;
 
@@ -202,47 +203,7 @@ public sealed record AuditFilter(
     int Limit = 50,
     string? Cursor = null);
 
-// Mail Flow Rule Contracts
-public sealed record MailFlowRuleDto(
-    Guid Id,
-    string Name,
-    int Priority,
-    bool IsEnabled,
-    string ConditionsJson,
-    string ActionsJson,
-    DateTimeOffset CreatedAt);
-
-public sealed record CreateRuleRequest(
-    string Name,
-    int Priority,
-    bool IsEnabled,
-    string ConditionsJson,
-    string ActionsJson);
-
-public sealed record UpdateRuleRequest(
-    string? Name,
-    int? Priority,
-    bool? IsEnabled,
-    string? ConditionsJson,
-    string? ActionsJson);
-
-public sealed record RuleSampleMessage(
-    string Sender,
-    string Recipient,
-    string Subject,
-    Dictionary<string, string>? Headers,
-    bool HasAttachment,
-    double? SpamScore);
-
-public sealed record RuleSimulationRequest(
-    object? Rule,
-    RuleSampleMessage SampleMessage);
-
-public sealed record RuleSimulationResult(
-    bool Matched,
-    List<string> ActionsTaken,
-    double Score,
-    List<string> Log);
+// Mail-flow contracts are versioned in Miautrix.Mail.MailFlow.RuleSchemaV1.
 
 // System & Telemetry Contracts
 public sealed record TransportDashboardMetricDto(

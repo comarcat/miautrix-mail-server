@@ -27,13 +27,15 @@ public class SmtpProtocolTests
             string rawMessage,
             QueueDirection direction,
             string? subject = null,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            string? sourceIp = null)
         {
             var item = new SmtpQueueItem
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
                 Direction = direction,
+                SourceIp = sourceIp,
                 Sender = sender,
                 Recipient = recipient,
                 Subject = subject,

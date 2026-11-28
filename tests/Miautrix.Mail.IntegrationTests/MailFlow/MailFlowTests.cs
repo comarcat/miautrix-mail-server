@@ -16,127 +16,79 @@ public sealed class MailFlowTests : IDisposable
     {
         var connectionString = Environment.GetEnvironmentVariable("MIAUTRIX_DB_CONNECTION")
             ?? throw new InvalidOperationException("MIAUTRIX_DB_CONNECTION environment variable is required.");
-
-        var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseNpgsql(connectionString)
-            .Options;
-
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connectionString).Options;
         _dbContext = new AppDbContext(options);
         _engine = new MailFlowEngine(_dbContext);
     }
 
-    public void Dispose()
-    {
-        _dbContext.Dispose();
-    }
+    public void Dispose() => _dbContext.Dispose();
 
     [Fact]
-    public async Task MailFlow_Simulation_ReportsMatchesAndProposedActions_WithoutMutatingMessages()
+    public async Task MailFlow_Simulation_ReportsConditionTracesAndActions_WithoutMutatingMessages()
     {
-        // Arrange: Create tenant and mail flow rules
         var tenantId = Guid.NewGuid();
+        _dbContext.Tenants.Add(new Tenant
+        {
+            Id = tenantId, Slug = $"tenant-flow-{Guid.NewGuid():N}",
+            CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+        });
 
-        var tenant = new Tenant
-        {
-            Id = tenantId,
-            Slug = $"tenant-flow-{Guid.NewGuid():N}",
-            CreatedAt = DateTimeOffset.UtcNow,
-            UpdatedAt = DateTimeOffset.UtcNow
-        };
-        _dbContext.Tenants.Add(tenant);
-
-        var rule1Conditions = new List<RuleCondition>
-        {
-            new("Subject", "Contains", "Invoice")
-        };
-        var rule1Actions = new List<RuleAction>
-        {
-            new("PrependSubject", "[FINANCE] "),
-            new("AddHeader", "X-Miautrix-Category: Accounting")
-        };
-
-        var rule2Conditions = new List<RuleCondition>
-        {
-            new("SpamScore", "GreaterThan", "4.0")
-        };
-        var rule2Actions = new List<RuleAction>
-        {
-            new("Quarantine", "SpamScoreThresholdExceeded")
-        };
-
-        var rule1 = new MailFlowRule
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            Name = "Finance Tagging Rule",
-            Priority = 1,
-            IsEnabled = true,
-            ConditionsJson = JsonSerializer.Serialize(rule1Conditions),
-            ActionsJson = JsonSerializer.Serialize(rule1Actions),
-            CreatedAt = DateTimeOffset.UtcNow,
-            UpdatedAt = DateTimeOffset.UtcNow
-        };
-
-        var rule2 = new MailFlowRule
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            Name = "Spam Quarantine Rule",
-            Priority = 2,
-            IsEnabled = true,
-            ConditionsJson = JsonSerializer.Serialize(rule2Conditions),
-            ActionsJson = JsonSerializer.Serialize(rule2Actions),
-            CreatedAt = DateTimeOffset.UtcNow,
-            UpdatedAt = DateTimeOffset.UtcNow
-        };
-
+        var rule1 = NewRule(tenantId, "Finance Tagging Rule", 1,
+            [Condition("subject", "contains", "Invoice")],
+            [Action("prepend_subject", text: "[FINANCE] "), Action("add_header", name: "X-Miautrix-Category", value: "Accounting")]);
+        var rule2 = NewRule(tenantId, "Spam Quarantine Rule", 2,
+            [Condition("spam_score", "greater_than", 4.0)], [Action("quarantine")]);
         _dbContext.MailFlowRules.AddRange(rule1, rule2);
         await _dbContext.SaveChangesAsync();
 
-        // Sample message context
-        var originalSubject = "Urgent: January Invoice Due";
-        var originalHeaders = new Dictionary<string, string> { { "X-Priority", "High" } };
+        var sample = new RuleSampleV1("billing@vendor.com", "accounting@company.local",
+            "Urgent: January Invoice Due", new Dictionary<string, string> { ["X-Priority"] = "High" },
+            "Please find attached the January invoice.", 1200,
+            [new RuleAttachmentSample("invoice.pdf", "application/pdf")], 2.1, "pass", "pass", "pass", "203.0.113.5");
+        var initialMessageCount = await _dbContext.Messages.CountAsync(message => message.TenantId == tenantId);
 
-        var sampleMessage = new MailFlowMessageContext(
-            Sender: "billing@vendor.com",
-            Recipient: "accounting@company.local",
-            Subject: originalSubject,
-            Body: "Please find attached the January invoice.",
-            Headers: originalHeaders,
-            HasAttachment: true,
-            SpamScore: 2.1
-        );
+        var result = await _engine.SimulateRulesAsync(tenantId, sample);
 
-        // Count existing messages in DB before simulation (scoped to this tenant so
-        // parallel tests writing to the shared database cannot skew the assertion).
-        int initialMessageCount = await _dbContext.Messages.CountAsync(m => m.TenantId == tenantId);
+        Assert.Equal("deliver", result.Disposition);
+        Assert.Equal(2, result.Rules.Count);
+        var match1 = result.Rules.Single(trace => trace.RuleId == rule1.Id);
+        Assert.True(match1.Matched);
+        Assert.Single(match1.Conditions);
+        Assert.Equal("subject", match1.Conditions[0].Field);
+        Assert.Equal(2, match1.Actions.Count);
+        Assert.Contains(match1.Actions, action => action.Type == "prepend_subject");
+        Assert.Contains(match1.Actions, action => action.Type == "add_header");
 
-        // Act: Run dry-run simulation
-        var simulationResult = await _engine.SimulateAsync(tenantId, sampleMessage);
+        var match2 = result.Rules.Single(trace => trace.RuleId == rule2.Id);
+        Assert.False(match2.Matched);
+        Assert.Single(match2.Conditions);
+        Assert.Equal("spam_score", match2.Conditions[0].Field);
+        Assert.Empty(match2.Actions);
+        Assert.Equal(2, result.FinalActions.Count);
 
-        // Assert:
-        // 1. Simulation reports match for Rule 1 (Finance Tagging)
-        Assert.True(simulationResult.HasMatches);
-        Assert.Equal(2, simulationResult.Matches.Count);
-
-        var match1 = simulationResult.Matches.First(m => m.RuleId == rule1.Id);
-        Assert.True(match1.IsMatch);
-        Assert.Equal(2, match1.ProposedActions.Count);
-        Assert.Contains(match1.ProposedActions, a => a.ActionType == "PrependSubject" && a.Parameter == "[FINANCE] ");
-        Assert.Contains(match1.ProposedActions, a => a.ActionType == "AddHeader" && a.Parameter == "X-Miautrix-Category: Accounting");
-
-        // 2. Simulation reports no match for Rule 2 (Spam score 2.1 <= 4.0)
-        var match2 = simulationResult.Matches.First(m => m.RuleId == rule2.Id);
-        Assert.False(match2.IsMatch);
-        Assert.Empty(match2.ProposedActions);
-
-        // 3. Fired actions list matches Rule 1 actions
-        Assert.Equal(2, simulationResult.FiredActions.Count);
-
-        // 4. Input message and database messages are untouched / zero mutation
-        Assert.Equal(originalSubject, sampleMessage.Subject);
-        Assert.Single(sampleMessage.Headers);
-        int finalMessageCount = await _dbContext.Messages.CountAsync(m => m.TenantId == tenantId);
-        Assert.Equal(initialMessageCount, finalMessageCount);
+        Assert.Equal("Urgent: January Invoice Due", sample.Subject);
+        Assert.Single(sample.Headers);
+        Assert.Equal(initialMessageCount, await _dbContext.Messages.CountAsync(message => message.TenantId == tenantId));
     }
+
+    private static MailFlowRule NewRule(Guid tenantId, string name, int priority,
+        IReadOnlyList<RuleConditionV1> conditions, IReadOnlyList<RuleActionV1> actions)
+    {
+        var now = DateTimeOffset.UtcNow;
+        return new MailFlowRule
+        {
+            Id = Guid.NewGuid(), TenantId = tenantId, Name = name, Priority = priority, IsEnabled = true,
+            Direction = "inbound", MatchMode = "all", SchemaVersion = 1,
+            ConditionsJson = JsonSerializer.Serialize(conditions, JsonOptions),
+            ActionsJson = JsonSerializer.Serialize(actions, JsonOptions), CreatedAt = now, UpdatedAt = now
+        };
+    }
+
+    private static RuleConditionV1 Condition(string field, string op, string value) =>
+        new(field, op, JsonDocument.Parse(JsonSerializer.Serialize(value)).RootElement.Clone());
+    private static RuleConditionV1 Condition(string field, string op, double value) =>
+        new(field, op, JsonDocument.Parse(JsonSerializer.Serialize(value)).RootElement.Clone());
+    private static RuleActionV1 Action(string type, string? text = null, string? name = null, string? value = null) =>
+        new(type, Text: text, Name: name, Value: value);
+    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 }

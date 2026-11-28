@@ -3,6 +3,8 @@ using Miautrix.Mail.Queue;
 using Miautrix.Mail.Application.Transport;
 using System.Net;
 using Microsoft.Extensions.Logging;
+using Miautrix.Mail.MailFlow;
+using Miautrix.Mail.Application.Mail.Mime;
 
 namespace Miautrix.Mail.Protocols.Smtp;
 
@@ -31,19 +33,25 @@ public sealed class SmtpInboundHandler : ISmtpInboundHandler
     private readonly IInboundAuthenticationService? _authentication;
     private readonly InboundAuthenticationOptions? _authenticationOptions;
     private readonly ILogger<SmtpInboundHandler>? _logger;
+    private readonly IMailFlowEngine? _mailFlowEngine;
+    private readonly IMimeMessageParser? _mimeParser;
 
     public SmtpInboundHandler(
         ISmtpDomainValidator domainValidator,
         ISmtpQueueManager queueManager,
         IInboundAuthenticationService? authentication = null,
         InboundAuthenticationOptions? authenticationOptions = null,
-        ILogger<SmtpInboundHandler>? logger = null)
+        ILogger<SmtpInboundHandler>? logger = null,
+        IMailFlowEngine? mailFlowEngine = null,
+        IMimeMessageParser? mimeParser = null)
     {
         _domainValidator = domainValidator;
         _queueManager = queueManager;
         _authentication = authentication;
         _authenticationOptions = authenticationOptions;
         _logger = logger;
+        _mailFlowEngine = mailFlowEngine;
+        _mimeParser = mimeParser;
     }
 
     public SmtpResponse HandleRcptTo(string recipientAddress, out Guid tenantId)
@@ -134,6 +142,41 @@ public sealed class SmtpInboundHandler : ISmtpInboundHandler
             rawMessage = "Authentication-Results: " + auth.AuthenticationResults + "\r\n" + retained + "\r\n\r\n" + (headerEnd >= 0 ? rawMessage[(headerEnd + headerLength)..] : string.Empty);
         }
 
+        // Evaluate the same policy engine used by admin simulation, after authentication and
+        // before persistence. Engine failures are deliberately fail-open.
+        if (_mailFlowEngine is not null)
+        {
+            try
+            {
+                var headerEndIndex = rawMessage.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+                var separatorLength = 4;
+                if (headerEndIndex < 0) { headerEndIndex = rawMessage.IndexOf("\n\n", StringComparison.Ordinal); separatorLength = 2; }
+                var headerBlock = headerEndIndex >= 0 ? rawMessage[..headerEndIndex] : string.Empty;
+                var headers = headerBlock.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(line => (Line: line, Colon: line.IndexOf(':')))
+                    .Where(pair => pair.Colon > 0)
+                    .ToDictionary(pair => pair.Line[..pair.Colon].Trim(), pair => pair.Line[(pair.Colon + 1)..].Trim(), StringComparer.OrdinalIgnoreCase);
+                var bodyStart = headerEndIndex >= 0 ? headerEndIndex + separatorLength : rawMessage.Length;
+                var parsed = _mimeParser?.Parse(rawMessage);
+                var body = parsed?.BodyText ?? rawMessage[bodyStart..];
+                if (body.Length > 256 * 1024) body = body[..(256 * 1024)];
+                static string AuthResult(string results, string protocol) => System.Text.RegularExpressions.Regex.Match(results, $@"(?:^|;\s*){protocol}=([a-z]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Groups[1].Value.ToLowerInvariant() is { Length: > 0 } value ? value : "none";
+                var authResults = headers.GetValueOrDefault("Authentication-Results") ?? string.Empty;
+                var result = await _mailFlowEngine.EvaluateAsync(tenantId, new RuleSampleV1(sender, recipient,
+                    subject ?? headers.GetValueOrDefault("Subject") ?? string.Empty, headers, body,
+                    System.Text.Encoding.UTF8.GetByteCount(rawMessage), parsed?.Attachments.Select(attachment => new RuleAttachmentSample(attachment.FileName ?? string.Empty, attachment.ContentType)).ToList() ?? [], 0,
+                    AuthResult(authResults, "spf"), AuthResult(authResults, "dkim"), AuthResult(authResults, "dmarc"), clientIp?.ToString() ?? string.Empty), cancellationToken);
+                if (result.Reject is { } reject)
+                    return (new SmtpResponse(reject.SmtpCode, reject.EnhancedCode, reject.Message), null);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+            catch (Exception ex)
+            {
+                MailFlowEngine.RecordFailure();
+                _logger?.LogError(ex, "Mail-flow evaluation failed for inbound message; delivering fail-open");
+            }
+        }
+
         var queueItem = await _queueManager.EnqueueAsync(
             tenantId,
             sender,
@@ -141,7 +184,8 @@ public sealed class SmtpInboundHandler : ISmtpInboundHandler
             rawMessage,
             QueueDirection.Inbound,
             subject,
-            cancellationToken);
+            cancellationToken,
+            sourceIp: clientIp?.ToString());
 
         return (SmtpResponse.Queued, queueItem);
     }

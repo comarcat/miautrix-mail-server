@@ -8,6 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Miautrix.Mail.Domain\Miautrix.Mail.Domain.csproj" />
     <ProjectReference Include="..\Miautrix.Mail.Persistence\Miautrix.Mail.Persistence.csproj" />
+    <ProjectReference Include="..\Miautrix.Mail.MailFlow\Miautrix.Mail.MailFlow.csproj" />
     <ProjectReference Include="..\Miautrix.Mail.Security\Miautrix.Mail.Security.csproj" />
     <ProjectReference Include="..\Miautrix.Mail.Identity\Miautrix.Mail.Identity.csproj" />
     <ProjectReference Include="..\Miautrix.Mail.Queue\Miautrix.Mail.Queue.csproj" />

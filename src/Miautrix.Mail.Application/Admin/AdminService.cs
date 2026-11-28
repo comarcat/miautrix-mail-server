@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Net.Sockets;
 using Miautrix.Mail.Application.Transport;
+using Miautrix.Mail.Application.Mail.Mime;
 using Miautrix.Mail.Domain;
 using Miautrix.Mail.Infrastructure.Backup;
 using Miautrix.Mail.Infrastructure.MailboxArchiving;
@@ -18,6 +19,7 @@ using Miautrix.Mail.Identity;
 using Miautrix.Mail.Persistence;
 using Miautrix.Mail.Security;
 using Miautrix.Mail.Queue;
+using Miautrix.Mail.MailFlow;
 using Microsoft.EntityFrameworkCore;
 
 using DnsClient;
@@ -36,6 +38,7 @@ public sealed class AdminService : IAdminService
 
     private readonly AppDbContext _db;
     private readonly ISmtpQueueManager _smtpQueueManager;
+    private readonly IMimeMessageParser? _mimeParser;
 
     private readonly ITenantAuthorizationHelper _auth;
     private readonly IBackupService _backupService;
@@ -57,7 +60,8 @@ public sealed class AdminService : IAdminService
         ICloudflareTransport cloudflareTransport,
         ISessionManager sessionManager,
         LockoutOptions lockoutOptions,
-        ISmtpQueueManager smtpQueueManager)
+        ISmtpQueueManager smtpQueueManager,
+        IMimeMessageParser? mimeParser = null)
     {
         _db = db;
         _auth = auth;
@@ -69,6 +73,7 @@ public sealed class AdminService : IAdminService
         _sessionManager = sessionManager;
         _lockoutOptions = lockoutOptions;
         _smtpQueueManager = smtpQueueManager;
+        _mimeParser = mimeParser;
     }
 
     // -------------------------------------------------------------
@@ -1118,7 +1123,7 @@ public sealed class AdminService : IAdminService
         return true;
     }
 
-    public async Task<MailFlowRuleDto?> BlockQuarantineSenderDomainAsync(Guid tenantId, Guid userId, Guid id, CancellationToken ct = default)
+    public async Task<MailFlowRuleContract?> BlockQuarantineSenderDomainAsync(Guid tenantId, Guid userId, Guid id, CancellationToken ct = default)
     {
         _auth.AssertPermission(tenantId, userId, "quarantine.manage");
         _auth.AssertPermission(tenantId, userId, "rule.manage");
@@ -1144,24 +1149,16 @@ public sealed class AdminService : IAdminService
 
         if (existing is not null)
         {
-            return new MailFlowRuleDto(
-                existing.Id,
-                existing.Name,
-                existing.Priority,
-                existing.IsEnabled,
-                existing.ConditionsJson,
-                existing.ActionsJson,
-                existing.CreatedAt);
+            return MailFlowEngine.ToContract(existing);
         }
 
         var conditions = JsonSerializer.Serialize(new[]
         {
-            new { Field = "Sender", Operator = "EndsWith", Value = $"@{senderDomain}" }
+            new { field = "sender_domain", @operator = "equals", value = senderDomain, negate = false }
         });
         var actions = JsonSerializer.Serialize(new object[]
         {
-            new { ActionType = "Reject", Parameter = $"Sender domain {senderDomain} blocked from quarantine." },
-            new { ActionType = "StopProcessing", Parameter = (string?)null }
+            new { type = "reject", smtp_code = 550, enhanced_code = "5.7.1", message = $"Sender domain {senderDomain} blocked by policy." }
         });
 
         var rule = new MailFlowRule
@@ -1171,6 +1168,10 @@ public sealed class AdminService : IAdminService
             Name = ruleName,
             Priority = 10,
             IsEnabled = true,
+            Direction = "inbound",
+            MatchMode = "all",
+            SchemaVersion = 1,
+            UpdatedBy = userId,
             ConditionsJson = conditions,
             ActionsJson = actions,
             CreatedAt = DateTimeOffset.UtcNow,
@@ -1178,16 +1179,10 @@ public sealed class AdminService : IAdminService
         };
 
         _db.MailFlowRules.Add(rule);
+        AddRuleAudit(tenantId, userId, "mail_flow_rule.create", rule.Id, new { rule.Name, source = "quarantine_block_sender_domain" });
         await _db.SaveChangesAsync(ct);
 
-        return new MailFlowRuleDto(
-            rule.Id,
-            rule.Name,
-            rule.Priority,
-            rule.IsEnabled,
-            rule.ConditionsJson,
-            rule.ActionsJson,
-            rule.CreatedAt);
+        return MailFlowEngine.ToContract(rule);
     }
 
     public async Task<bool> DeleteQuarantineItemAsync(Guid tenantId, Guid userId, Guid id, CancellationToken ct = default)
@@ -1252,26 +1247,18 @@ public sealed class AdminService : IAdminService
     // -------------------------------------------------------------
     // Mail Flow Rules
     // -------------------------------------------------------------
-    public async Task<IReadOnlyList<MailFlowRuleDto>> ListRulesAsync(Guid tenantId, Guid userId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<MailFlowRuleContract>> ListRulesAsync(Guid tenantId, Guid userId, CancellationToken ct = default)
     {
         _auth.AssertPermission(tenantId, userId, "rule.view");
 
         var rules = await _db.MailFlowRules
             .Where(r => r.TenantId == tenantId)
-            .OrderBy(r => r.Priority)
+            .OrderBy(r => r.Priority).ThenBy(r => r.CreatedAt).ThenBy(r => r.Id)
             .ToListAsync(ct);
-
-        return rules.Select(r => new MailFlowRuleDto(
-            r.Id,
-            r.Name,
-            r.Priority,
-            r.IsEnabled,
-            r.ConditionsJson,
-            r.ActionsJson,
-            r.CreatedAt)).ToList();
+        return rules.Select(MailFlowEngine.ToContract).ToList();
     }
 
-    public async Task<MailFlowRuleDto?> GetRuleAsync(Guid tenantId, Guid userId, Guid id, CancellationToken ct = default)
+    public async Task<MailFlowRuleContract?> GetRuleAsync(Guid tenantId, Guid userId, Guid id, CancellationToken ct = default)
     {
         _auth.AssertPermission(tenantId, userId, "rule.view");
 
@@ -1282,47 +1269,22 @@ public sealed class AdminService : IAdminService
 
         _auth.AuthorizeAccess(tenantId, userId, rule, "rule.view");
 
-        return new MailFlowRuleDto(
-            rule.Id,
-            rule.Name,
-            rule.Priority,
-            rule.IsEnabled,
-            rule.ConditionsJson,
-            rule.ActionsJson,
-            rule.CreatedAt);
+        return MailFlowEngine.ToContract(rule);
     }
 
-    public async Task<MailFlowRuleDto> CreateRuleAsync(Guid tenantId, Guid userId, CreateRuleRequest request, CancellationToken ct = default)
+    public async Task<MailFlowRuleContract> CreateRuleAsync(Guid tenantId, Guid userId, MailFlowRuleWrite request, CancellationToken ct = default)
     {
         _auth.AssertPermission(tenantId, userId, "rule.manage");
-
-        var rule = new MailFlowRule
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            Name = request.Name.Trim(),
-            Priority = request.Priority,
-            IsEnabled = request.IsEnabled,
-            ConditionsJson = request.ConditionsJson,
-            ActionsJson = request.ActionsJson,
-            CreatedAt = DateTimeOffset.UtcNow,
-            UpdatedAt = DateTimeOffset.UtcNow
-        };
+        ValidateRuleWrite(tenantId, request);
+        var rule = NewRule(tenantId, userId, request);
 
         _db.MailFlowRules.Add(rule);
+        AddRuleAudit(tenantId, userId, "mail_flow_rule.create", rule.Id, new { rule.Name });
         await _db.SaveChangesAsync(ct);
-
-        return new MailFlowRuleDto(
-            rule.Id,
-            rule.Name,
-            rule.Priority,
-            rule.IsEnabled,
-            rule.ConditionsJson,
-            rule.ActionsJson,
-            rule.CreatedAt);
+        return MailFlowEngine.ToContract(rule);
     }
 
-    public async Task<MailFlowRuleDto?> UpdateRuleAsync(Guid tenantId, Guid userId, Guid id, UpdateRuleRequest request, CancellationToken ct = default)
+    public async Task<MailFlowRuleContract?> UpdateRuleAsync(Guid tenantId, Guid userId, Guid id, MailFlowRuleWrite request, CancellationToken ct = default)
     {
         _auth.AssertPermission(tenantId, userId, "rule.manage");
 
@@ -1332,24 +1294,13 @@ public sealed class AdminService : IAdminService
         if (rule is null) return null;
 
         _auth.AuthorizeAccess(tenantId, userId, rule, "rule.manage");
-
-        if (!string.IsNullOrWhiteSpace(request.Name)) rule.Name = request.Name.Trim();
-        if (request.Priority.HasValue) rule.Priority = request.Priority.Value;
-        if (request.IsEnabled.HasValue) rule.IsEnabled = request.IsEnabled.Value;
-        if (!string.IsNullOrWhiteSpace(request.ConditionsJson)) rule.ConditionsJson = request.ConditionsJson;
-        if (!string.IsNullOrWhiteSpace(request.ActionsJson)) rule.ActionsJson = request.ActionsJson;
-
-        rule.UpdatedAt = DateTimeOffset.UtcNow;
+        ValidateRuleWrite(tenantId, request);
+        var wasEnabled = rule.IsEnabled;
+        ApplyRuleWrite(rule, request, userId);
+        if (wasEnabled != rule.IsEnabled) AddRuleAudit(tenantId, userId, rule.IsEnabled ? "mail_flow_rule.enable" : "mail_flow_rule.disable", rule.Id, new { rule.Name });
+        AddRuleAudit(tenantId, userId, "mail_flow_rule.edit", rule.Id, new { rule.Name });
         await _db.SaveChangesAsync(ct);
-
-        return new MailFlowRuleDto(
-            rule.Id,
-            rule.Name,
-            rule.Priority,
-            rule.IsEnabled,
-            rule.ConditionsJson,
-            rule.ActionsJson,
-            rule.CreatedAt);
+        return MailFlowEngine.ToContract(rule);
     }
 
     public async Task<bool> DeleteRuleAsync(Guid tenantId, Guid userId, Guid id, CancellationToken ct = default)
@@ -1363,40 +1314,173 @@ public sealed class AdminService : IAdminService
 
         _auth.AuthorizeAccess(tenantId, userId, rule, "rule.manage");
 
+        AddRuleAudit(tenantId, userId, "mail_flow_rule.delete", rule.Id, new { rule.Name });
+        _db.MailFlowRuleTraces.RemoveRange(_db.MailFlowRuleTraces.Where(trace => trace.TenantId == tenantId && trace.RuleId == id));
         _db.MailFlowRules.Remove(rule);
         await _db.SaveChangesAsync(ct);
         return true;
     }
 
-    public Task<RuleSimulationResult> SimulateRuleAsync(Guid tenantId, Guid userId, RuleSimulationRequest request, CancellationToken ct = default)
+    public async Task<IReadOnlyList<MailFlowRuleContract>?> OrderRulesAsync(Guid tenantId, Guid userId, IReadOnlyList<Guid> ids, CancellationToken ct = default)
+    {
+        _auth.AssertPermission(tenantId, userId, "rule.manage");
+        var rules = await _db.MailFlowRules.Where(rule => rule.TenantId == tenantId).OrderBy(rule => rule.Priority).ThenBy(rule => rule.CreatedAt).ThenBy(rule => rule.Id).ToListAsync(ct);
+        if (ids.Count != rules.Count || ids.Distinct().Count() != ids.Count || !ids.ToHashSet().SetEquals(rules.Select(rule => rule.Id))) return null;
+        var byId = rules.ToDictionary(rule => rule.Id);
+        for (var i = 0; i < ids.Count; i++) { byId[ids[i]].Priority = i + 1; byId[ids[i]].UpdatedAt = DateTimeOffset.UtcNow; AddRuleAudit(tenantId, userId, "mail_flow_rule.order", ids[i], new { priority = i + 1 }); }
+        await _db.SaveChangesAsync(ct);
+        return ids.Select(id => MailFlowEngine.ToContract(byId[id])).ToList();
+    }
+
+    public async Task<MailFlowRuleContract?> SetRuleEnabledAsync(Guid tenantId, Guid userId, Guid id, bool enabled, CancellationToken ct = default)
+    {
+        _auth.AssertPermission(tenantId, userId, "rule.manage");
+        var rule = await _db.MailFlowRules.FirstOrDefaultAsync(rule => rule.TenantId == tenantId && rule.Id == id, ct);
+        if (rule is null) return null;
+        _auth.AuthorizeAccess(tenantId, userId, rule, "rule.manage");
+        rule.IsEnabled = enabled;
+        if (enabled) rule.PendingReview = false;
+        rule.UpdatedBy = userId; rule.UpdatedAt = DateTimeOffset.UtcNow;
+        AddRuleAudit(tenantId, userId, enabled ? "mail_flow_rule.enable" : "mail_flow_rule.disable", rule.Id, new { rule.Name });
+        await _db.SaveChangesAsync(ct);
+        return MailFlowEngine.ToContract(rule);
+    }
+
+    public async Task<RuleSimulationResultV1> SimulateRuleAsync(Guid tenantId, Guid userId, RuleSimulationRequestV1 request, CancellationToken ct = default)
     {
         _auth.AssertPermission(tenantId, userId, "rule.view");
-
-        var actions = new List<string>();
-        var logs = new List<string>
+        if ((request.Sample is null) == (request.QueueItemId is null)) throw new RuleValidationException([new("sample", "Exactly one of sample or queue_item_id is required.")]);
+        var sample = request.Sample ?? await SampleFromQueueAsync(tenantId, request.QueueItemId!.Value, ct)
+            ?? throw new KeyNotFoundException("Queue item not found.");
+        sample = sample with { Headers = sample.Headers ?? new Dictionary<string, string>(), Attachments = sample.Attachments ?? [] };
+        var recipientDomain = sample.Recipient.Split('@').LastOrDefault()?.Trim();
+        var domainId = recipientDomain is null ? null : await _db.Domains.AsNoTracking()
+            .Where(domain => domain.TenantId == tenantId && domain.Name.ToLower() == recipientDomain.ToLower())
+            .Select(domain => (Guid?)domain.Id).FirstOrDefaultAsync(ct);
+        sample = sample with { RecipientIsInternal = domainId is not null, RecipientDomainId = domainId };
+        IReadOnlyList<MailFlowRuleContract> rules;
+        if (request.Rule is not null)
         {
-            $"Evaluating message from '{request.SampleMessage.Sender}' to '{request.SampleMessage.Recipient}'",
-            $"Subject: {request.SampleMessage.Subject}"
-        };
-
-        bool matched = true;
-        if (request.SampleMessage.Subject.Contains("[SPAM]", StringComparison.OrdinalIgnoreCase) ||
-            (request.SampleMessage.SpamScore.HasValue && request.SampleMessage.SpamScore > 5.0))
-        {
-            actions.Add("Quarantine Message");
-            logs.Add("Triggered high spam score condition -> Action: Quarantine");
+            ValidateRuleWrite(tenantId, request.Rule);
+            rules = [TemporaryContract(request.Rule)];
         }
         else
         {
-            actions.Add("Deliver to Inbox");
-            logs.Add("Standard rule path matched -> Action: Deliver");
+            rules = (await ListRulesForEvaluationAsync(tenantId, domainId, ct)).Select(MailFlowEngine.ToContract).ToList();
         }
+        return MailFlowEngine.EvaluateRules(rules, sample);
+    }
 
-        return Task.FromResult(new RuleSimulationResult(
-            Matched: matched,
-            ActionsTaken: actions,
-            Score: request.SampleMessage.SpamScore ?? 1.2,
-            Log: logs));
+    public async Task<RuleDryRunResult> DryRunRuleAsync(Guid tenantId, Guid userId, MailFlowRuleWrite request, int last, CancellationToken ct = default)
+    {
+        _auth.AssertPermission(tenantId, userId, "rule.view");
+        ValidateRuleWrite(tenantId, request);
+        var items = await _db.SmtpQueue.Where(item => item.TenantId == tenantId && item.Direction == QueueDirection.Inbound)
+            .OrderByDescending(item => item.CreatedAt).Take(Math.Clamp(last, 1, 500)).ToListAsync(ct);
+        var contract = TemporaryContract(request);
+        var matched = 0;
+        foreach (var item in items)
+        {
+            var sample = await SampleFromQueueAsync(tenantId, item.Id, ct);
+            if (sample is not null && MailFlowEngine.EvaluateRules([contract], sample).Rules.Any(trace => trace.Matched)) matched++;
+        }
+        return new RuleDryRunResult(items.Count, matched);
+    }
+
+    public async Task<IReadOnlyList<FiredRuleTrace>?> GetFiredRulesAsync(Guid tenantId, Guid userId, Guid queueItemId, CancellationToken ct = default)
+    {
+        _auth.AssertPermission(tenantId, userId, "rule.view");
+        var queueExists = await _db.SmtpQueue.AnyAsync(item => item.TenantId == tenantId && item.Id == queueItemId, ct);
+        if (!queueExists) return null;
+        var traces = await _db.MailFlowRuleTraces.Where(trace => trace.TenantId == tenantId && trace.QueueItemId == queueItemId)
+            .Join(_db.MailFlowRules, trace => trace.RuleId, rule => rule.Id, (trace, rule) => new { trace, rule.Name })
+            .OrderBy(entry => entry.trace.FiredAt).ToListAsync(ct);
+        return traces.Select(entry => new FiredRuleTrace(entry.trace.RuleId, entry.Name,
+            JsonSerializer.Deserialize<List<string>>(entry.trace.ActionsJson) ?? [], entry.trace.FiredAt)).ToList();
+    }
+
+    private static readonly JsonSerializerOptions RuleJsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        PropertyNameCaseInsensitive = true
+    };
+
+    private void ValidateRuleWrite(Guid tenantId, MailFlowRuleWrite request)
+    {
+        var errors = RuleSchemaV1Validator.Validate(request).ToList();
+        if (errors.Count != 0) throw new RuleValidationException(errors);
+        if (request.Scope.DomainId is Guid domainId && !_db.Domains.Any(domain => domain.TenantId == tenantId && domain.Id == domainId))
+            throw new KeyNotFoundException("Domain not found.");
+    }
+
+    private static MailFlowRule NewRule(Guid tenantId, Guid userId, MailFlowRuleWrite request)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var rule = new MailFlowRule { Id = Guid.NewGuid(), TenantId = tenantId, CreatedAt = now, UpdatedAt = now };
+        ApplyRuleWrite(rule, request, userId);
+        return rule;
+    }
+
+    private static void ApplyRuleWrite(MailFlowRule rule, MailFlowRuleWrite request, Guid userId)
+    {
+        rule.Name = request.Name.Trim(); rule.Description = request.Description;
+        rule.DomainId = request.Scope.Type == "domain" ? request.Scope.DomainId : null;
+        rule.Direction = request.Direction; rule.MatchMode = request.MatchMode; rule.SchemaVersion = 1;
+        rule.Priority = request.Priority; rule.IsEnabled = request.IsEnabled; rule.StopAfterMatch = request.StopAfterMatch;
+        rule.ConditionsJson = JsonSerializer.Serialize(request.Conditions, RuleJsonOptions);
+        rule.ActionsJson = JsonSerializer.Serialize(request.Actions, RuleJsonOptions);
+        if (request.IsEnabled) rule.PendingReview = false;
+        rule.UpdatedBy = userId; rule.UpdatedAt = DateTimeOffset.UtcNow;
+    }
+
+    private static MailFlowRuleContract TemporaryContract(MailFlowRuleWrite request)
+    {
+        var now = DateTimeOffset.UtcNow;
+        return new MailFlowRuleContract(Guid.Empty, request.Name, request.Description, 1, request.Direction, request.Scope,
+            request.MatchMode, request.Priority, request.IsEnabled, request.StopAfterMatch, false,
+            request.Conditions, request.Actions, now, now, null, null, 0);
+    }
+
+    private Task<List<MailFlowRule>> ListRulesForEvaluationAsync(Guid tenantId, Guid? domainId, CancellationToken ct) =>
+        _db.MailFlowRules.AsNoTracking().Where(rule => rule.TenantId == tenantId && rule.IsEnabled && !rule.PendingReview && rule.Direction == "inbound" && (rule.DomainId == null || rule.DomainId == domainId))
+            .OrderBy(rule => rule.Priority).ThenBy(rule => rule.CreatedAt).ThenBy(rule => rule.Id).ToListAsync(ct);
+
+    private async Task<RuleSampleV1?> SampleFromQueueAsync(Guid tenantId, Guid queueItemId, CancellationToken ct)
+    {
+        var item = await _db.SmtpQueue.AsNoTracking().FirstOrDefaultAsync(queue => queue.TenantId == tenantId && queue.Id == queueItemId, ct);
+        if (item is null) return null;
+        var raw = item.RawMessage ?? string.Empty;
+        var boundary = raw.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+        var separatorLength = 4;
+        if (boundary < 0) { boundary = raw.IndexOf("\n\n", StringComparison.Ordinal); separatorLength = 2; }
+        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in (boundary < 0 ? raw : raw[..boundary]).Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var colon = line.IndexOf(':');
+            if (colon > 0) headers[line[..colon].Trim()] = line[(colon + 1)..].Trim();
+        }
+        var parsed = _mimeParser?.Parse(raw);
+        var body = parsed?.BodyText ?? (boundary < 0 ? string.Empty : raw[(boundary + separatorLength)..]);
+        if (body.Length > 256 * 1024) body = body[..(256 * 1024)];
+        var authenticationResults = headers.GetValueOrDefault("Authentication-Results") ?? string.Empty;
+        static string AuthResult(string results, string protocol) => Regex.Match(results, $@"(?:^|;\s*){protocol}=([a-z]+)", RegexOptions.IgnoreCase).Groups[1].Value.ToLowerInvariant() is { Length: > 0 } value ? value : "none";
+        var recipientDomain = item.Recipient.Split('@').LastOrDefault()?.Trim();
+        var internalRecipient = recipientDomain is not null && await _db.Domains.AnyAsync(domain => domain.TenantId == tenantId && domain.Name.ToLower() == recipientDomain.ToLower(), ct);
+        return new RuleSampleV1(item.Sender, item.Recipient, item.Subject ?? parsed?.Subject ?? headers.GetValueOrDefault("Subject") ?? string.Empty,
+            headers, body, System.Text.Encoding.UTF8.GetByteCount(raw), parsed?.Attachments.Select(attachment => new RuleAttachmentSample(attachment.FileName ?? string.Empty, attachment.ContentType)).ToList() ?? [], 0,
+            AuthResult(authenticationResults, "spf"), AuthResult(authenticationResults, "dkim"), AuthResult(authenticationResults, "dmarc"), item.SourceIp ?? string.Empty, internalRecipient,
+            internalRecipient ? await _db.Domains.Where(domain => domain.TenantId == tenantId && domain.Name.ToLower() == recipientDomain!.ToLower()).Select(domain => (Guid?)domain.Id).FirstOrDefaultAsync(ct) : null);
+    }
+
+    private void AddRuleAudit(Guid tenantId, Guid userId, string action, Guid ruleId, object details)
+    {
+        var now = DateTimeOffset.UtcNow;
+        _db.AuditLogs.Add(new AuditLog
+        {
+            Id = Guid.NewGuid(), TenantId = tenantId, ActorId = userId, Action = action,
+            TargetType = "mail_flow_rule", TargetId = ruleId, DetailsJson = JsonSerializer.Serialize(details),
+            CreatedAt = now, UpdatedAt = now
+        });
     }
 
     public async Task<IReadOnlyList<TenantDto>> ListTenantsAsync(Guid tenantId, Guid userId, CancellationToken ct = default)
