@@ -4,3 +4,6 @@ graphify-out/graph.json merge=graphify
 
 # Shell scripts run on Linux servers: always LF
 *.sh text eol=lf
+
+# Vendored binaries
+lib/**/*.dll binary
