@@ -21,6 +21,7 @@ import { LoginScreen } from './components/LoginScreen';
 import { ChangePasswordView } from './components/ChangePasswordView';
 import { apiClient } from './api/client';
 import { ALL_DOMAINS } from './utils/domainFilter';
+import { MailFlowRuleItem } from './types';
 
 export const App: React.FC = () => {
   const [activeScreen, setActiveScreen] = useState<ScreenId>('dashboard');
@@ -30,6 +31,7 @@ export const App: React.FC = () => {
   const [mustChangePassword, setMustChangePassword] = useState<boolean>(false);
   const [domains, setDomains] = useState<string[]>([]);
   const [selectedDomain, setSelectedDomain] = useState<string>(ALL_DOMAINS);
+  const [editingRule, setEditingRule] = useState<MailFlowRuleItem | null>(null);
 
   const loadDomains = React.useCallback(async () => {
     try {
@@ -95,9 +97,9 @@ export const App: React.FC = () => {
       case 'queue':
         return <QueueScreen domainFilter={selectedDomain} />;
       case 'rule-designer':
-        return <RuleDesignerScreen />;
+        return <RuleDesignerScreen rule={editingRule} domainFilter={selectedDomain} onBack={() => setActiveScreen('mail-flow')} />;
       case 'mail-flow':
-        return <MailFlowScreen onOpenDesigner={() => setActiveScreen('rule-designer')} />;
+        return <MailFlowScreen domainFilter={selectedDomain} onOpenDesigner={(rule) => { setEditingRule(rule ?? null); setActiveScreen('rule-designer'); }} />;
       case 'users':
         return <UsersScreen domainFilter={selectedDomain} />;
       case 'shared-mailboxes':

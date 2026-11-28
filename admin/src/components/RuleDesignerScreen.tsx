@@ -1,290 +1,82 @@
-import React, { useState, useCallback } from 'react';
-import {
-  ReactFlow,
-  Controls,
-  Background,
-  applyNodeChanges,
-  applyEdgeChanges,
-  addEdge,
-  Node,
-  Edge,
-  OnNodesChange,
-  OnEdgesChange,
-  OnConnect,
-  BackgroundVariant,
-} from '@xyflow/react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ReactFlow, Controls, Background, BackgroundVariant, Node, Edge } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { AdminApiClient, apiClient as defaultClient } from '../api/client';
+import { MailFlowRuleItem, RuleAction, RuleCondition, RuleSimulationResult, RuleValue, RuleWrite } from '../types';
+import { ALL_DOMAINS } from '../utils/domainFilter';
 
-interface RuleDesignerScreenProps {
-  client?: AdminApiClient;
+interface Props { client?: AdminApiClient; rule?: MailFlowRuleItem | null; domainFilter?: string; onBack?: () => void; }
+const fields = ['sender_address','sender_domain','recipient_address','recipient_domain','recipient_is_internal','subject','header','body_text','size_bytes','has_attachment','attachment_name','attachment_extension','attachment_content_type','spam_score','spf_result','dkim_result','dmarc_result','source_ip'];
+const actions = ['reject','quarantine','deliver_to_folder','mark_as_spam','set_spam_score','add_header','remove_header','prepend_subject','redirect','bcc','stop_processing'];
+const actionDefaults = (type:string):RuleAction => ({type,...(type==='reject'?{smtp_code:550,enhanced_code:'5.7.1',message:'Rejected by policy'}:{}),...(type==='set_spam_score'?{score:0}:{}),...(type==='add_header'?{name:'',value:''}:{}),...(type==='remove_header'?{name:''}:{}),...(type==='deliver_to_folder'?{folder_name:''}:{}),...(type==='prepend_subject'?{text:''}:{}),...(['redirect','bcc'].includes(type)?{address:''}:{})});
+const operators: Record<string,string[]> = { sender_domain:['equals','ends_with','in_list'], recipient_domain:['equals','ends_with','in_list'], recipient_is_internal:['equals'], size_bytes:['greater_than','less_than'], has_attachment:['equals'], spam_score:['greater_than','less_than'], spf_result:['equals','in_list'], dkim_result:['equals','in_list'], dmarc_result:['equals','in_list'], source_ip:['equals','in_cidr','in_list'] };
+const initial: RuleWrite = { name:'', description:'', schema_version:1, direction:'inbound', scope:{type:'tenant'}, match_mode:'all', priority:100, is_enabled:false, stop_after_match:false, conditions:[{field:'sender_domain',operator:'equals',value:'',negate:false}], actions:[{type:'quarantine'}] };
+const defaultSample = { sender:'sender@example.net', recipient:'user@example.com', subject:'Test message', headers:{'X-Test':'value'}, body_text:'Sample body', size_bytes:1024, attachments:[] as Array<{name:string;content_type:string}>, spam_score:0, spf_result:'pass', dkim_result:'pass', dmarc_result:'pass', source_ip:'203.0.113.5' };
+function valueInput(field: string, operator: string, value: unknown, onChange: (value: unknown) => void, error?: string, domainNames: string[] = []) {
+  const list = operator === 'in_list';
+  const bool = field === 'has_attachment' || field === 'recipient_is_internal';
+  const number = field === 'size_bytes' || field === 'spam_score';
+  const enumField = ['spf_result','dkim_result','dmarc_result'].includes(field);
+  if (bool) return <select aria-label="Condition value" value={String(value)} onChange={e=>onChange(e.target.value==='true')}><option value="true">True</option><option value="false">False</option></select>;
+  if (enumField) return list ? <input aria-label="Condition value" value={Array.isArray(value)?value.join(','):String(value)} onChange={e=>onChange(e.target.value.split(',').map(v=>v.trim()).filter(Boolean))}/> : <select aria-label="Condition value" value={String(value)} onChange={e=>onChange(e.target.value)}>{['pass','fail','softfail','neutral','none','temperror','permerror'].map(v=><option key={v}>{v}</option>)}</select>;
+  return <>{['sender_domain','recipient_domain'].includes(field)&&<datalist id="registered-domains">{domainNames.map(domain=><option key={domain} value={domain}/>)}</datalist>}<input aria-label="Condition value" list={['sender_domain','recipient_domain'].includes(field)?'registered-domains':undefined} type={number?'number':'text'} value={Array.isArray(value)?value.join(','):String(value ?? '')} onChange={e=>onChange(list?e.target.value.split(',').map(v=>v.trim()).filter(Boolean):number?Number(e.target.value):e.target.value)} aria-invalid={!!error} />{error && <span className="field-error" role="alert">{error}</span>}</>;
 }
-
-const initialNodes: Node[] = [
-  {
-    id: '1',
-    type: 'input',
-    data: { label: 'Inbound Message Ingestion' },
-    position: { x: 250, y: 25 },
-    style: { background: '#213653', color: '#F1F5F9', border: '1px solid #3E85ED', borderRadius: '8px', padding: '10px' },
-  },
-  {
-    id: '2',
-    data: { label: 'Condition: SpamScore > 5.0' },
-    position: { x: 100, y: 125 },
-    style: { background: '#1A2537', color: '#F1F5F9', border: '1px solid #E63946', borderRadius: '8px', padding: '10px' },
-  },
-  {
-    id: '3',
-    data: { label: 'Condition: Recipient Domain == internal.domain' },
-    position: { x: 400, y: 125 },
-    style: { background: '#1A2537', color: '#F1F5F9', border: '1px solid #2F4E7E', borderRadius: '8px', padding: '10px' },
-  },
-  {
-    id: '4',
-    type: 'output',
-    data: { label: 'Action: Quarantine (High Spam)' },
-    position: { x: 100, y: 240 },
-    style: { background: '#351c24', color: '#ffb3b8', border: '1px solid #E63946', borderRadius: '8px', padding: '10px' },
-  },
-  {
-    id: '5',
-    type: 'output',
-    data: { label: 'Action: Route to Local Mailbox' },
-    position: { x: 400, y: 240 },
-    style: { background: '#163326', color: '#9fe3be', border: '1px solid #3C804F', borderRadius: '8px', padding: '10px' },
-  },
-];
-
-const initialEdges: Edge[] = [
-  { id: 'e1-2', source: '1', target: '2', label: 'Evaluate Spam', animated: true },
-  { id: 'e1-3', source: '1', target: '3', label: 'Evaluate Domain' },
-  { id: 'e2-4', source: '2', target: '4', label: 'Match (True)' },
-  { id: 'e3-5', source: '3', target: '5', label: 'Match (True)' },
-];
-
-export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({ client = defaultClient }) => {
-  const [nodes, setNodes] = useState<Node[]>(initialNodes);
-  const [edges, setEdges] = useState<Edge[]>(initialEdges);
-
-  // Simulator state
-  const [simSender, setSimSender] = useState<string>('spammer@suspicious-external.net');
-  const [simRecipient, setSimRecipient] = useState<string>('user@internal.domain');
-  const [simSubject, setSimSubject] = useState<string>('URGENT: Verify your credentials');
-  const [simSpamScore, setSimSpamScore] = useState<number>(6.8);
-  const [simHasAttachment, setSimHasAttachment] = useState<boolean>(false);
-  const [simulating, setSimulating] = useState<boolean>(false);
-  const [simResult, setSimResult] = useState<{ matched: boolean; actionsTaken: string[]; score: number; log: string[] } | null>(null);
-
-  const onNodesChange: OnNodesChange = useCallback(
-    (changes) => setNodes((nds) => applyNodeChanges(changes, nds)),
-    [setNodes]
-  );
-  const onEdgesChange: OnEdgesChange = useCallback(
-    (changes) => setEdges((eds) => applyEdgeChanges(changes, eds)),
-    [setEdges]
-  );
-  const onConnect: OnConnect = useCallback(
-    (connection) => setEdges((eds) => addEdge(connection, eds)),
-    [setEdges]
-  );
-
-  const addConditionNode = () => {
-    const newNode: Node = {
-      id: `node-${Date.now()}`,
-      data: { label: 'Condition: Header Match' },
-      position: { x: 250, y: 150 },
-      style: { background: '#1A2537', color: '#F1F5F9', border: '1px solid #3E85ED', borderRadius: '8px', padding: '10px' },
-    };
-    setNodes((nds) => [...nds, newNode]);
+function validate(rule: RuleWrite): Record<string,string> {
+  const errors: Record<string,string> = {};
+  if (!rule.name.trim()) errors.name='Name is required';
+  if (!rule.conditions.length) errors.conditions='Add at least one condition';
+  if (!rule.actions.length) errors.actions='Add at least one action';
+  rule.conditions.forEach((c,i)=>{
+    const allowed = operators[c.field] ?? ['equals','contains','starts_with','ends_with','matches_regex','in_list'];
+    if (!allowed.includes(c.operator)) errors[`conditions[${i}].operator`]='Operator is not supported for this field';
+    if ((c.operator==='in_list') !== Array.isArray(c.value)) errors[`conditions[${i}].value`]=c.operator==='in_list'?'Enter comma-separated list values':'Enter a single value';
+    if (c.field === 'header' && !c.header_name?.trim()) errors[`conditions[${i}].header_name`]='Header name is required';
+    if (c.operator === 'matches_regex') { try { new RegExp(String(c.value)); } catch { errors[`conditions[${i}].value`]='Enter a valid regular expression'; } }
+    if (['sender_address','recipient_address'].includes(c.field) && c.operator !== 'contains' && c.operator !== 'starts_with' && c.operator !== 'ends_with' && (Array.isArray(c.value)?c.value:[c.value]).some(v=>!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v)))) errors[`conditions[${i}].value`]='Enter valid email address values';
+    if (['sender_domain','recipient_domain'].includes(c.field) && (Array.isArray(c.value)?c.value:[c.value]).some(v=>!/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(String(v)))) errors[`conditions[${i}].value`]='Enter a valid domain';
+    if ((c.field === 'size_bytes' || c.field === 'spam_score') && !Number.isFinite(Number(c.value))) errors[`conditions[${i}].value`]='Enter a number';
+    if (['spf_result','dkim_result','dmarc_result'].includes(c.field) && (Array.isArray(c.value)?c.value:[c.value]).some(v=>!['pass','fail','softfail','neutral','none','temperror','permerror'].includes(String(v)))) errors[`conditions[${i}].value`]='Choose a valid authentication result';
+    if (c.field==='source_ip' && (Array.isArray(c.value)?c.value:[c.value]).some(v=>{const value=String(v);const [address,mask]=value.split('/');if(mask!==undefined&&(!/^\d+$/.test(mask)||Number(mask)>(address.includes(':')?128:32)))return true;if(address.includes(':'))return !/^[0-9a-f:]+$/i.test(address);const octets=address.split('.');return octets.length!==4||octets.some(o=>!/^\d{1,3}$/.test(o)||Number(o)>255);} )) errors[`conditions[${i}].value`]='Enter a valid IP address or CIDR';
+  });
+  rule.actions.forEach((action,i)=>{
+    const required: Record<string,string[]>={reject:['smtp_code','enhanced_code','message'],deliver_to_folder:['folder_name'],set_spam_score:['score'],add_header:['name','value'],remove_header:['name'],prepend_subject:['text'],redirect:['address'],bcc:['address']};
+    for(const key of required[action.type]??[]) if(action[key]===undefined||String(action[key]).trim()==='') errors[`actions[${i}].${key}`]=`${key} is required`;
+    if(action.type==='reject'&&action.smtp_code!==550&&action.smtp_code!==554) errors[`actions[${i}].smtp_code`]='SMTP code must be 550 or 554';
+    if(action.type==='reject'&&(!/^5\.\d\.\d$/.test(String(action.enhanced_code))||!/^[\x20-\x7e]{1,200}$/.test(String(action.message)))) errors[`actions[${i}]`]='Use a 5.x.x enhanced code and a printable ASCII message up to 200 characters';
+    if(['redirect','bcc'].includes(action.type)&&!/^\S+@\S+\.\S+$/.test(String(action.address))) errors[`actions[${i}].address`]='Enter a valid email address';
+  });
+  if (rule.actions.some(a=>a.type==='reject') && rule.actions.some(a=>!['reject','stop_processing'].includes(a.type))) errors.actions='Reject cannot be combined with delivery-stage actions';
+  return errors;
+}
+export const RuleDesignerScreen: React.FC<Props> = ({ client=defaultClient, rule: selectedRule, domainFilter, onBack }) => {
+  const [rule,setRule]=useState<RuleWrite>(initial); const [ruleId,setRuleId]=useState<string|null>(null); const [errors,setErrors]=useState<Record<string,string>>({});
+  const [sample,setSample]=useState(defaultSample); const [headerText,setHeaderText]=useState(JSON.stringify(defaultSample.headers)); const [attachmentText,setAttachmentText]=useState('[]');
+  const [queueId,setQueueId]=useState(''); const [queueItems,setQueueItems]=useState<Array<{id:string;sender:string;recipient:string}>>([]); const [result,setResult]=useState<RuleSimulationResult|null>(null); const [message,setMessage]=useState(''); const [busy,setBusy]=useState(false);
+  const [domains,setDomains]=useState<Array<{id:string;name:string}>>([]);
+  useEffect(()=>{ if(selectedRule){ const {id,...write}=selectedRule; setRule(write as RuleWrite);setRuleId(id); } else {setRule(initial);setRuleId(null);}setErrors({});setResult(null); },[selectedRule]);
+  useEffect(()=>{ void client.getQueue({limit:50}).then(r=>setQueueItems(r.data.map(x=>({id:x.id,sender:x.sender,recipient:x.recipient})))).catch(()=>setQueueItems([])); },[client]);
+  useEffect(()=>{ void client.getDomains().then(r=>setDomains(r.data.map(d=>({id:d.id,name:d.name})))) .catch(()=>setDomains([])); },[client]);
+  const nodes: Node[] = useMemo(()=>[{id:'in',type:'input',position:{x:20,y:100},data:{label:'Inbound message'},draggable:false},...rule.conditions.map((c,i)=>({id:`c${i}`,position:{x:250,y:30+i*90},data:{label:`${c.negate?'NOT ':''}${c.field} ${c.operator} ${Array.isArray(c.value)?c.value.join(', '):c.value}`},draggable:false})),...rule.actions.map((a,i)=>({id:`a${i}`,type:'output',position:{x:530,y:40+i*80},data:{label:a.type},draggable:false}))], [rule]);
+  const edges: Edge[] = useMemo(()=>[...rule.conditions.map((_,i)=>({id:`in-c${i}`,source:'in',target:`c${i}`})),...rule.actions.map((_,i)=>({id:`c-a${i}`,source:rule.conditions.length?`c${Math.max(0,rule.conditions.length-1)}`:'in',target:`a${i}`}))],[rule]);
+  const updateCondition=(index:number, patch:Partial<RuleCondition>)=>setRule(r=>({...r,conditions:r.conditions.map((c,i)=>i===index?{...c,...patch}:c)}));
+  const updateAction=(index:number, patch:Partial<RuleAction>)=>setRule(r=>({...r,actions:r.actions.map((a,i)=>i===index?{...a,...patch}:a)}));
+  const save=async()=>{ const invalid=validate(rule);setErrors(invalid);if(Object.keys(invalid).length)return;
+    if(rule.actions.some(a=>a.type==='reject')&&(!rule.conditions.some(c=>['sender_address','sender_domain','recipient_address','recipient_domain'].includes(c.field))||rule.conditions.some(c=>c.field==='recipient_is_internal'&&c.value===false))){ if(!window.confirm('This reject rule is broad and may match all external mail. Save it anyway?')) return; }
+    setBusy(true);setMessage('');try{ const res=ruleId?await client.updateRule(ruleId,rule):await client.createRule(rule);const saved=res.data;setRuleId(saved.id);const {id,created_at,updated_at,updated_by,last_fired_at,fire_count,pending_review,...writable}=saved;setRule(writable);setMessage('Rule saved.'); }catch(e){const text=e instanceof Error?e.message:'';try{const parsed=JSON.parse(text.slice(text.indexOf('{')));const mapped:Record<string,string>={};for(const item of parsed.errors??[])mapped[item.path]=item.message;setErrors(mapped);setMessage('Please fix the highlighted fields.');}catch{setMessage(text||'Unable to save rule.');}}finally{setBusy(false);}
   };
-
-  const addActionNode = () => {
-    const newNode: Node = {
-      id: `node-${Date.now()}`,
-      type: 'output',
-      data: { label: 'Action: Add Header (X-Miautrix-Tag)' },
-      position: { x: 250, y: 280 },
-      style: { background: '#22304A', color: '#F1F5F9', border: '1px solid #8FA8C8', borderRadius: '8px', padding: '10px' },
-    };
-    setNodes((nds) => [...nds, newNode]);
-  };
-
-  const handleRunSimulation = async () => {
-    setSimulating(true);
-    setSimResult(null);
-    try {
-      // Offline fallback simulation calculation if endpoint is mock
-      const actions: string[] = [];
-      const log: string[] = [];
-
-      log.push(`[SIMULATOR] Evaluating message from <${simSender}> to <${simRecipient}>`);
-      log.push(`[SIMULATOR] Spam score detected: ${simSpamScore}`);
-
-      if (simSpamScore > 5.0) {
-        actions.push('Quarantine (High Spam)');
-        log.push('[RULE MATCH] Condition SpamScore > 5.0 triggered -> Action: Quarantine');
-      }
-
-      if (simRecipient.endsWith('@internal.domain')) {
-        actions.push('Route to Local Mailbox');
-        log.push('[RULE MATCH] Condition Recipient Domain == internal.domain triggered -> Action: Local Delivery');
-      }
-
-      // Try client simulation endpoint, fallback gracefully
-      try {
-        const res = await client.simulateRule({
-          rule: { nodes, edges },
-          sampleMessage: {
-            sender: simSender,
-            recipient: simRecipient,
-            subject: simSubject,
-            headers: { 'X-Originating-IP': '192.0.2.1' },
-            hasAttachment: simHasAttachment,
-            spamScore: simSpamScore,
-          },
-        });
-        setSimResult(res);
-      } catch {
-        setSimResult({
-          matched: actions.length > 0,
-          actionsTaken: actions,
-          score: simSpamScore,
-          log: log,
-        });
-      }
-    } finally {
-      setSimulating(false);
-    }
-  };
-
-  return (
-    <div className="screen-container rule-designer-screen" data-testid="rule-designer-screen">
-      <div className="screen-header">
-        <div className="header-titles">
-          <h1 className="screen-title">Mail Flow Rule Designer</h1>
-          <p className="screen-desc">
-            Visual pipeline builder for tenant routing, spam policies, headers, and security enforcement with dry-run simulation.
-          </p>
-        </div>
-        <div className="header-actions">
-          <button className="btn btn-secondary" onClick={addConditionNode}>+ Add Condition</button>
-          <button className="btn btn-secondary" onClick={addActionNode}>+ Add Action</button>
-          <button className="btn btn-primary" onClick={handleRunSimulation}>Simulate Rules</button>
-        </div>
-      </div>
-
-      <div className="designer-grid">
-        <div className="card flow-card" style={{ height: '560px' }}>
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={onConnect}
-            fitView
-          >
-            <Controls />
-            <Background variant={BackgroundVariant.Dots} gap={16} size={1} color="#2F4E7E" />
-          </ReactFlow>
-        </div>
-
-        <div className="card simulator-panel">
-          <h3 className="card-title">T13 Flow Simulator</h3>
-          <p className="card-subtitle">
-            Dry-run test message attributes against your visual flow rule graph without modifying live production mail.
-          </p>
-
-          <div className="sim-form">
-            <div className="form-group">
-              <label className="form-label">Sender Address</label>
-              <input
-                type="text"
-                className="input-text"
-                value={simSender}
-                onChange={(e) => setSimSender(e.target.value)}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Recipient Address</label>
-              <input
-                type="text"
-                className="input-text"
-                value={simRecipient}
-                onChange={(e) => setSimRecipient(e.target.value)}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Subject</label>
-              <input
-                type="text"
-                className="input-text"
-                value={simSubject}
-                onChange={(e) => setSimSubject(e.target.value)}
-              />
-            </div>
-
-            <div className="form-row">
-              <div className="form-group flex-1">
-                <label className="form-label">Spam Score (0.0 - 10.0)</label>
-                <input
-                  type="number"
-                  step="0.1"
-                  className="input-text"
-                  value={simSpamScore}
-                  onChange={(e) => setSimSpamScore(parseFloat(e.target.value) || 0)}
-                />
-              </div>
-              <div className="form-group flex-1">
-                <label className="form-label">Has Attachment</label>
-                <select
-                  className="input-select"
-                  value={simHasAttachment ? 'yes' : 'no'}
-                  onChange={(e) => setSimHasAttachment(e.target.value === 'yes')}
-                >
-                  <option value="no">No</option>
-                  <option value="yes">Yes</option>
-                </select>
-              </div>
-            </div>
-
-            <button
-              className="btn btn-primary w-full"
-              disabled={simulating}
-              onClick={handleRunSimulation}
-              data-testid="btn-run-simulation"
-            >
-              {simulating ? 'Simulating...' : 'Run Dry-Run Simulation'}
-            </button>
-          </div>
-
-          {simResult && (
-            <div className="sim-results" data-testid="sim-results">
-              <h4 className="results-title">Simulation Output</h4>
-              <div className="detail-row">
-                <span className="detail-label">Overall Match:</span>
-                <span className={`badge ${simResult.matched ? 'badge-success' : 'badge-neutral'}`}>
-                  {simResult.matched ? 'TRIGGERED' : 'NO ACTION'}
-                </span>
-              </div>
-              <div className="detail-row">
-                <span className="detail-label">Actions Taken:</span>
-                <span className="detail-value">
-                  {simResult.actionsTaken.length > 0 ? simResult.actionsTaken.join(', ') : 'None (Passed through)'}
-                </span>
-              </div>
-              <div className="log-container">
-                <div className="log-title">Execution Trace:</div>
-                {simResult.log.map((entry, idx) => (
-                  <div key={idx} className="log-line">{entry}</div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
+  const simulate=async()=>{setBusy(true);setMessage('');try{let parsedHeaders=JSON.parse(headerText);let parsedAttachments=JSON.parse(attachmentText);const res=await client.simulateRule({rule,use_enabled_ruleset:false,...(queueId?{queue_item_id:queueId}:{sample:{...sample,headers:parsedHeaders,attachments:parsedAttachments}})});setResult(res.data);}catch(e){setMessage(e instanceof Error?e.message:'Simulation failed');}finally{setBusy(false);}};
+  const runDry=async()=>{setBusy(true);try{const res=await client.dryRunRule(rule);const {evaluated,matched}=res.data;if(!window.confirm(`This rule would have matched ${matched} of the last ${evaluated} messages. Enable it?`))return;if(ruleId){await client.setRuleEnabled(ruleId,true);setRule(r=>({...r,is_enabled:true}));}else setMessage(`Save the rule before enabling. It would match ${matched} of ${evaluated} messages.`);}catch(e){setMessage(e instanceof Error?e.message:'Dry run failed');}finally{setBusy(false);}};
+  return <div className="screen-container rule-designer-screen" data-testid="rule-designer-screen"><div className="screen-header"><h1 className="screen-title">{ruleId?'Edit':'Create'} inbound rule</h1><div><button className="btn btn-secondary" onClick={onBack}>Back to rules</button> <button className="btn btn-primary" disabled={busy} onClick={()=>void save()}>Save rule</button></div></div>
+    {message&&<div role="status" className="alert alert-info">{message}</div>}
+    <div className="card"><label className="form-label">Name</label><input aria-label="Rule name" value={rule.name} onChange={e=>setRule(r=>({...r,name:e.target.value}))}/>{errors.name&&<span role="alert">{errors.name}</span>}
+      <label>Scope <select aria-label="Rule scope" value={rule.scope.type==='tenant'?'tenant':rule.scope.domain_id} onChange={e=>setRule(r=>({...r,scope:e.target.value==='tenant'?{type:'tenant'}:{type:'domain',domain_id:e.target.value}}))}><option value="tenant">Tenant</option>{domains.filter(d=>!domainFilter||domainFilter===ALL_DOMAINS||d.name.toLowerCase()===domainFilter.toLowerCase()).map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+      <label>When <select aria-label="Match mode" value={rule.match_mode} onChange={e=>setRule(r=>({...r,match_mode:e.target.value as 'all'|'any'}))}><option value="all">all</option><option value="any">any</option></select> of these conditions…</label>
+      {rule.conditions.map((c,i)=><div className="rule-condition" key={i}><select aria-label={`Condition field ${i+1}`} value={c.field} onChange={e=>updateCondition(i,{field:e.target.value,operator:(operators[e.target.value]??['equals','contains','starts_with','ends_with','matches_regex','in_list'])[0],value:''})}>{fields.map(f=><option key={f}>{f}</option>)}</select><select aria-label={`Condition operator ${i+1}`} aria-invalid={!!errors[`conditions[${i}].operator`]} value={c.operator} onChange={e=>updateCondition(i,{operator:e.target.value,value:e.target.value==='in_list'?(Array.isArray(c.value)?c.value:[String(c.value)]):Array.isArray(c.value)?c.value[0]??'':c.value})}>{(operators[c.field]??['equals','contains','starts_with','ends_with','matches_regex','in_list']).map(o=><option key={o}>{o}</option>)}</select>{errors[`conditions[${i}].operator`]&&<span role="alert">{errors[`conditions[${i}].operator`]}</span>}{c.field==='header'&&<><input aria-label="Header name" placeholder="header_name" value={c.header_name??''} onChange={e=>updateCondition(i,{header_name:e.target.value})}/>{errors[`conditions[${i}].header_name`]&&<span role="alert">{errors[`conditions[${i}].header_name`]}</span>}</>} {valueInput(c.field,c.operator,c.value,v=>updateCondition(i,{value:v as RuleValue}),errors[`conditions[${i}].value`],domains.map(d=>d.name))}<label><input type="checkbox" checked={!!c.negate} onChange={e=>updateCondition(i,{negate:e.target.checked})}/> Negate</label><button onClick={()=>setRule(r=>({...r,conditions:r.conditions.filter((_,n)=>i!==n)}))}>Remove</button></div>)}
+      <button onClick={()=>setRule(r=>({...r,conditions:[...r.conditions,{field:'subject',operator:'contains',value:'',negate:false}]}))}>Add condition</button>{errors.conditions&&<span role="alert">{errors.conditions}</span>}
+      <h3>…do these actions</h3>{rule.actions.map((a,i)=><div key={i}><select aria-label={`Action ${i+1}`} value={a.type} onChange={e=>updateAction(i,actionDefaults(e.target.value))}>{actions.map(x=><option key={x}>{x}</option>)}</select>{['add_header','remove_header'].includes(a.type)&&<input aria-label="Header name" placeholder="name" value={String(a.name??'')} onChange={e=>updateAction(i,{name:e.target.value})}/ >}{a.type==='add_header'&&<input aria-label="Header value" placeholder="value" value={String(a.value??'')} onChange={e=>updateAction(i,{value:e.target.value})}/ >}{['deliver_to_folder'].includes(a.type)&&<input aria-label="Folder name" value={String(a.folder_name??'')} onChange={e=>updateAction(i,{folder_name:e.target.value})}/ >}{['redirect','bcc'].includes(a.type)&&<input aria-label="Action address" type="email" value={String(a.address??'')} onChange={e=>updateAction(i,{address:e.target.value})}/ >}{a.type==='prepend_subject'&&<input aria-label="Subject text" value={String(a.text??'')} onChange={e=>updateAction(i,{text:e.target.value})}/ >}{a.type==='set_spam_score'&&<input aria-label="Spam score" type="number" value={Number(a.score??0)} onChange={e=>updateAction(i,{score:Number(e.target.value)})}/ >}{a.type==='reject'&&<><input aria-label="SMTP code" type="number" value={Number(a.smtp_code??550)} onChange={e=>updateAction(i,{smtp_code:Number(e.target.value)})}/><input aria-label="Enhanced code" value={String(a.enhanced_code??'5.7.1')} onChange={e=>updateAction(i,{enhanced_code:e.target.value})}/><input aria-label="Reject message" value={String(a.message??'Rejected by policy')} onChange={e=>updateAction(i,{message:e.target.value})}/></>}{Object.entries(errors).filter(([path])=>path.startsWith(`actions[${i}].`)||path===`actions[${i}]`).map(([path,error])=><span key={path} role="alert">{error}</span>)}<button onClick={()=>setRule(r=>({...r,actions:r.actions.filter((_,n)=>i!==n)}))}>Remove action</button></div>)}<button onClick={()=>setRule(r=>({...r,actions:[...r.actions,actionDefaults('quarantine')]}))}>Add action</button>{errors.actions&&<span role="alert">{errors.actions}</span>}
+      <label>Priority <input type="number" value={rule.priority} onChange={e=>setRule(r=>({...r,priority:Number(e.target.value)}))}/></label><label><input type="checkbox" checked={rule.stop_after_match} onChange={e=>setRule(r=>({...r,stop_after_match:e.target.checked}))}/> Stop after match</label></div>
+    <div className="card"><h2>Read-only flow view</h2><div style={{height:320}}><ReactFlow nodes={nodes} edges={edges} nodesDraggable={false} nodesConnectable={false} elementsSelectable={false} fitView><Controls showInteractive={false}/><Background variant={BackgroundVariant.Dots}/></ReactFlow></div></div>
+    <div className="card"><h2>Test rule</h2><label>Recent queue message <select aria-label="Recent queue message" value={queueId} onChange={e=>setQueueId(e.target.value)}><option value="">Use sample message</option>{queueItems.map(x=><option value={x.id} key={x.id}>{x.sender} → {x.recipient}</option>)}</select></label>{!queueId&&<><label>Sender<input value={sample.sender} onChange={e=>setSample(s=>({...s,sender:e.target.value}))}/></label><label>Recipient<input value={sample.recipient} onChange={e=>setSample(s=>({...s,recipient:e.target.value}))}/></label><label>Subject<input value={sample.subject} onChange={e=>setSample(s=>({...s,subject:e.target.value}))}/></label><label>Headers JSON<input aria-label="Headers JSON" value={headerText} onChange={e=>setHeaderText(e.target.value)}/></label><label>Body text<textarea value={sample.body_text} onChange={e=>setSample(s=>({...s,body_text:e.target.value}))}/></label><label>Size bytes<input type="number" value={sample.size_bytes} onChange={e=>setSample(s=>({...s,size_bytes:Number(e.target.value)}))}/></label><label>Attachments JSON<input aria-label="Attachments JSON" value={attachmentText} onChange={e=>setAttachmentText(e.target.value)}/></label><label>Spam score<input type="number" value={sample.spam_score} onChange={e=>setSample(s=>({...s,spam_score:Number(e.target.value)}))}/></label>{(['spf_result','dkim_result','dmarc_result'] as const).map(k=><label key={k}>{k}<select value={sample[k]} onChange={e=>setSample(s=>({...s,[k]:e.target.value}))}>{['pass','fail','softfail','neutral','none','temperror','permerror'].map(v=><option key={v}>{v}</option>)}</select></label>)}<label>Source IP<input value={sample.source_ip} onChange={e=>setSample(s=>({...s,source_ip:e.target.value}))}/></label></>}
+      <button disabled={busy} onClick={()=>void simulate()}>Simulate</button> <button disabled={busy} onClick={()=>void runDry()}>Dry run and enable</button>{result&&<div data-testid="simulation-result"><h3>Disposition: {result.disposition}</h3>{result.rules.map((r,i)=><section key={i}><h4>{r.rule_name}: {r.matched?'matched':'not matched'}</h4>{r.conditions.map((c,j)=><p key={j}>{c.field} {c.operator}: expected {String(c.expected)}, actual {String(c.actual)} — {c.result?'pass':'fail'}</p>)}<p>Actions: {r.actions.map(a=>a.type).join(', ')}</p></section>)}<p>Final actions: {result.final_actions.map(a=>a.type).join(', ')}</p></div>}</div>
+  </div>;
 };

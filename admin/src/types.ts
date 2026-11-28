@@ -231,11 +231,43 @@ export interface AuditLogItem {
 export interface MailFlowRuleItem {
   id: string;
   name: string;
+  description?: string | null;
+  schema_version: number;
+  direction: 'inbound';
+  scope: { type: 'tenant' } | { type: 'domain'; domain_id: string };
+  match_mode: 'all' | 'any';
   priority: number;
   is_enabled: boolean;
-  conditions_json: string;
-  actions_json: string;
+  stop_after_match: boolean;
+  pending_review: boolean;
+  conditions: RuleCondition[];
+  actions: RuleAction[];
   created_at: string;
+  updated_at: string;
+  updated_by?: string | null;
+  last_fired_at?: string | null;
+  fire_count: number;
+}
+
+export type RuleValue = string | string[] | number | boolean;
+export interface RuleCondition {
+  field: string;
+  operator: string;
+  value: RuleValue;
+  negate?: boolean;
+  header_name?: string;
+}
+export type RuleAction = { type: string; [key: string]: string | number | boolean | undefined };
+export type RuleWrite = Pick<MailFlowRuleItem, 'name' | 'description' | 'schema_version' | 'direction' | 'scope' | 'match_mode' | 'priority' | 'is_enabled' | 'stop_after_match' | 'conditions' | 'actions'>;
+export interface RuleSimulationResult {
+  disposition: 'deliver' | 'reject' | 'quarantine';
+  reject: { smtp_code: number; enhanced_code: string; message: string } | null;
+  rules: Array<{
+    rule_id: string | null; rule_name: string; matched: boolean; skipped_reason: string | null;
+    conditions: Array<{ index: number; field: string; operator: string; expected: unknown; actual: unknown; result: boolean }>;
+    actions: RuleAction[];
+  }>;
+  final_actions: RuleAction[];
 }
 
 // System & Telemetry
