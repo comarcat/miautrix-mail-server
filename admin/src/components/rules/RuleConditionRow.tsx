@@ -59,6 +59,7 @@ export const RuleConditionRow: React.FC<RuleConditionRowProps> = ({
   return (
     <div className="rule-condition" data-testid={`condition-row-${index}`}>
       <select
+        className="input-select"
         aria-label={`Condition field ${index + 1}`}
         value={condition.field}
         onChange={handleFieldChange}
@@ -71,9 +72,10 @@ export const RuleConditionRow: React.FC<RuleConditionRowProps> = ({
         ))}
       </select>
       {errors[`${path}.field`] && (
-        <span role="alert">{errors[`${path}.field`]}</span>
+        <span className="field-error" role="alert">{errors[`${path}.field`]}</span>
       )}
       <select
+        className="input-select"
         aria-label={`Condition operator ${index + 1}`}
         value={condition.operator}
         onChange={handleOperatorChange}
@@ -86,12 +88,13 @@ export const RuleConditionRow: React.FC<RuleConditionRowProps> = ({
         ))}
       </select>
       {errors[`${path}.operator`] && (
-        <span role="alert">{errors[`${path}.operator`]}</span>
+        <span className="field-error" role="alert">{errors[`${path}.operator`]}</span>
       )}
       {condition.field === 'header' && (
         <label>
           Header name
           <input
+            className="input-text"
             aria-label="Header name"
             value={condition.header_name ?? ''}
             onChange={(event) =>
@@ -100,7 +103,7 @@ export const RuleConditionRow: React.FC<RuleConditionRowProps> = ({
             aria-invalid={!!errors[`${path}.header_name`]}
           />
           {errors[`${path}.header_name`] && (
-            <span role="alert">{errors[`${path}.header_name`]}</span>
+            <span className="field-error" role="alert">{errors[`${path}.header_name`]}</span>
           )}
         </label>
       )}
@@ -112,6 +115,7 @@ export const RuleConditionRow: React.FC<RuleConditionRowProps> = ({
       />
       <label>
         <input
+          className="input-checkbox"
           type="checkbox"
           checked={!!condition.negate}
           onChange={(event) =>
@@ -120,7 +124,7 @@ export const RuleConditionRow: React.FC<RuleConditionRowProps> = ({
         />
         Negate
       </label>
-      <button type="button" onClick={() => onRemove(index)}>
+      <button className="btn btn-danger btn-sm" type="button" onClick={() => onRemove(index)}>
         Remove
       </button>
     </div>
@@ -150,6 +154,7 @@ const ValueEditor: React.FC<ValueEditorProps> = ({
   if (definition.valueKind === 'boolean') {
     return (
       <select
+        className="input-select"
         {...commonProps}
         value={String(condition.value)}
         onChange={(event) => onChange(event.target.value === 'true')}
@@ -162,6 +167,7 @@ const ValueEditor: React.FC<ValueEditorProps> = ({
   if (definition.valueKind === 'auth_result' && !list) {
     return (
       <select
+        className="input-select"
         {...commonProps}
         value={String(condition.value)}
         onChange={(event) => onChange(event.target.value)}
@@ -199,6 +205,7 @@ const ValueEditor: React.FC<ValueEditorProps> = ({
         </datalist>
       )}
       <input
+        className="input-text"
         {...commonProps}
         list={
           definition.valueKind === 'domain' ? 'registered-domains' : undefined

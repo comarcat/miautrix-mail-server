@@ -179,6 +179,7 @@ export const RuleTestPanel: React.FC<RuleTestPanelProps> = ({
       <label>
         Recent queue message
         <select
+          className="input-select"
           aria-label="Recent queue message"
           value={queueItemId}
           onChange={(event) => setQueueItemId(event.target.value)}
@@ -208,6 +209,7 @@ export const RuleTestPanel: React.FC<RuleTestPanelProps> = ({
       )}
       <div className="header-actions">
         <button
+          className="btn btn-secondary"
           type="button"
           disabled={busy}
           onClick={() => void handleSimulate()}
@@ -215,6 +217,7 @@ export const RuleTestPanel: React.FC<RuleTestPanelProps> = ({
           Simulate
         </button>
         <button
+          className="btn btn-secondary"
           type="button"
           disabled={busy}
           onClick={() => void handleDryRun()}
@@ -231,6 +234,7 @@ export const RuleTestPanel: React.FC<RuleTestPanelProps> = ({
           This rule would have matched {dryRun.matched} of the last{' '}
           {dryRun.evaluated} messages.
           <button
+            className="btn btn-primary"
             type="button"
             disabled={busy}
             onClick={() => void handleEnable()}
@@ -265,6 +269,7 @@ const SampleMessageForm: React.FC<SampleMessageFormProps> = ({
     <label>
       Sender
       <input
+        className="input-text"
         value={sample.sender}
         onChange={(event) => onSampleChange('sender', event.target.value)}
       />
@@ -272,6 +277,7 @@ const SampleMessageForm: React.FC<SampleMessageFormProps> = ({
     <label>
       Recipient
       <input
+        className="input-text"
         value={sample.recipient}
         onChange={(event) => onSampleChange('recipient', event.target.value)}
       />
@@ -279,6 +285,7 @@ const SampleMessageForm: React.FC<SampleMessageFormProps> = ({
     <label>
       Subject
       <input
+        className="input-text"
         value={sample.subject}
         onChange={(event) => onSampleChange('subject', event.target.value)}
       />
@@ -286,6 +293,7 @@ const SampleMessageForm: React.FC<SampleMessageFormProps> = ({
     <label>
       Headers JSON
       <textarea
+        className="input-text rule-textarea"
         aria-label="Headers JSON"
         value={headersText}
         onChange={(event) => onHeadersChange(event.target.value)}
@@ -294,6 +302,7 @@ const SampleMessageForm: React.FC<SampleMessageFormProps> = ({
     <label>
       Body text
       <textarea
+        className="input-text rule-textarea"
         value={sample.body_text}
         onChange={(event) => onSampleChange('body_text', event.target.value)}
       />
@@ -301,6 +310,7 @@ const SampleMessageForm: React.FC<SampleMessageFormProps> = ({
     <label>
       Size bytes
       <input
+        className="input-text"
         type="number"
         value={sample.size_bytes}
         onChange={(event) =>
@@ -311,6 +321,7 @@ const SampleMessageForm: React.FC<SampleMessageFormProps> = ({
     <label>
       Attachments JSON
       <textarea
+        className="input-text rule-textarea"
         aria-label="Attachments JSON"
         value={attachmentsText}
         onChange={(event) => onAttachmentsChange(event.target.value)}
@@ -319,6 +330,7 @@ const SampleMessageForm: React.FC<SampleMessageFormProps> = ({
     <label>
       Spam score
       <input
+        className="input-text"
         type="number"
         value={sample.spam_score}
         onChange={(event) =>
@@ -330,6 +342,7 @@ const SampleMessageForm: React.FC<SampleMessageFormProps> = ({
       <label key={field}>
         {field}
         <select
+          className="input-select"
           value={sample[field]}
           onChange={(event) => onSampleChange(field, event.target.value)}
         >
@@ -344,6 +357,7 @@ const SampleMessageForm: React.FC<SampleMessageFormProps> = ({
     <label>
       Source IP
       <input
+        className="input-text"
         value={sample.source_ip}
         onChange={(event) => onSampleChange('source_ip', event.target.value)}
       />

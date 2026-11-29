@@ -94,7 +94,7 @@ export const AliasesScreen: React.FC<AliasesScreenProps> = ({ client = defaultCl
           <p>Manage external addresses that deliver to a mailbox.</p>
         </div>
       </header>
-      {error && <p role="alert" className="error-message">{error}</p>}
+      {error && <div role="alert" className="alert alert-error">{error}</div>}
       <form className="card" onSubmit={createAlias}>
         <h2 className="card-title">Create alias</h2>
         <label className="form-label">

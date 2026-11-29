@@ -290,6 +290,7 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
         <label className="form-label">
           Name
           <input
+            className="input-text"
             aria-label="Rule name"
             value={rule.name}
             onChange={handleNameChange}
@@ -300,6 +301,7 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
         <label>
           Scope
           <select
+            className="input-select"
             aria-label="Rule scope"
             value={
               rule.scope.type === 'tenant' ? 'tenant' : rule.scope.domain_id
@@ -317,6 +319,7 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
         <label>
           When{' '}
           <select
+            className="input-select"
             aria-label="Match mode"
             value={rule.match_mode}
             onChange={handleMatchModeChange}
@@ -339,7 +342,7 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
             />
           ))}
         </div>
-        <button type="button" onClick={handleAddCondition}>
+        <button className="btn btn-secondary" type="button" onClick={handleAddCondition}>
           Add condition
         </button>
         {errors.conditions && <span role="alert">{errors.conditions}</span>}
@@ -356,13 +359,14 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
             />
           ))}
         </div>
-        <button type="button" onClick={handleAddAction}>
+        <button className="btn btn-secondary" type="button" onClick={handleAddAction}>
           Add action
         </button>
         {errors.actions && <span role="alert">{errors.actions}</span>}
         <label>
           Priority
           <input
+            className="input-text"
             type="number"
             value={rule.priority}
             onChange={handlePriorityChange}
@@ -370,6 +374,7 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
         </label>
         <label>
           <input
+            className="input-checkbox"
             type="checkbox"
             checked={rule.stop_after_match}
             onChange={handleStopAfterMatchChange}

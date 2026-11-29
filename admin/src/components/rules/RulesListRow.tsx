@@ -53,6 +53,7 @@ export const RulesListRow: React.FC<RulesListRowProps> = ({
     >
       <td>
         <button
+          className="btn btn-secondary btn-sm"
           aria-label={`Move ${rule.name} up`}
           disabled={busy || index === 0}
           onClick={handleMoveUp}
@@ -60,6 +61,7 @@ export const RulesListRow: React.FC<RulesListRowProps> = ({
           ↑
         </button>
         <button
+          className="btn btn-secondary btn-sm"
           aria-label={`Move ${rule.name} down`}
           disabled={busy || index === count - 1}
           onClick={handleMoveDown}
@@ -69,7 +71,7 @@ export const RulesListRow: React.FC<RulesListRowProps> = ({
         {rule.priority}
       </td>
       <td>
-        <button className="btn btn-ghost" onClick={handleEdit}>
+        <button className="btn btn-link" onClick={handleEdit}>
           {rule.name}
         </button>
         {rule.pending_review && (
@@ -86,6 +88,7 @@ export const RulesListRow: React.FC<RulesListRowProps> = ({
       <td>
         <label>
           <input
+            className="input-checkbox"
             type="checkbox"
             aria-label={`Enable ${rule.name}`}
             checked={rule.is_enabled}
@@ -104,10 +107,10 @@ export const RulesListRow: React.FC<RulesListRowProps> = ({
       </td>
       <td>{rule.fire_count}</td>
       <td>
-        <button type="button" disabled={busy} onClick={handleDuplicate}>
+        <button className="btn btn-secondary btn-sm" type="button" disabled={busy} onClick={handleDuplicate}>
           Duplicate
         </button>
-        <button type="button" disabled={busy} onClick={handleDelete}>
+        <button className="btn btn-danger btn-sm" type="button" disabled={busy} onClick={handleDelete}>
           Delete
         </button>
       </td>
