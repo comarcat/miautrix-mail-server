@@ -2,9 +2,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AdminApiClient, apiClient as defaultClient } from '../api/client';
 import { MailFlowRuleItem, RuleWrite } from '../types';
 import { ALL_DOMAINS } from '../utils/domainFilter';
-import { confirmBroadReject } from './rules/BroadRejectWarning';
 import { isBroadReject } from './rules/ruleSchema';
 import { RulesListRow } from './rules/RulesListRow';
+import { useConfirmDialog } from './common/useConfirmDialog';
 
 interface MailFlowScreenProps {
   client?: AdminApiClient;
@@ -22,6 +22,7 @@ export const MailFlowScreen: React.FC<MailFlowScreenProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [draggedId, setDraggedId] = useState<string | null>(null);
+  const { ask, dialog } = useConfirmDialog();
 
   const loadRules = useCallback(async () => {
     try {
@@ -90,14 +91,21 @@ export const MailFlowScreen: React.FC<MailFlowScreenProps> = ({
       await runUpdate(() => client.setRuleEnabled(rule.id, false));
       return;
     }
-    if (isBroadReject(toWrite(rule)) && !confirmBroadReject()) return;
+    if (isBroadReject(toWrite(rule))) {
+      const confirmed = await ask({
+        title: 'Broad reject rule',
+        message: 'This reject rule is broad and may match all external mail. Continue?',
+        tone: 'danger',
+      });
+      if (!confirmed) return;
+    }
     await runUpdate(async () => {
       const dryRun = await client.dryRunRule(toWrite(rule));
       const prompt = [
         `This rule would have matched ${dryRun.data.matched} of the last`,
         `${dryRun.data.evaluated} messages. Enable it?`,
       ].join(' ');
-      if (window.confirm(prompt)) await client.setRuleEnabled(rule.id, true);
+      if (await ask({ title: 'Enable rule', message: prompt })) await client.setRuleEnabled(rule.id, true);
     });
   };
 
@@ -146,9 +154,10 @@ export const MailFlowScreen: React.FC<MailFlowScreenProps> = ({
       }),
     );
   };
-  const handleDelete = (rule: MailFlowRuleItem) => {
-    if (window.confirm(`Delete “${rule.name}”?`))
-      void runUpdate(() => client.deleteRule(rule.id));
+  const handleDelete = async (rule: MailFlowRuleItem) => {
+    if (await ask({ title: 'Delete rule', message: `Delete “${rule.name}”?`, tone: 'danger' })) {
+      await runUpdate(() => client.deleteRule(rule.id));
+    }
   };
 
   return (
@@ -156,6 +165,7 @@ export const MailFlowScreen: React.FC<MailFlowScreenProps> = ({
       className="screen-container mailflow-screen"
       data-testid="mailflow-screen"
     >
+      {dialog}
       <div className="screen-header">
         <div className="header-titles">
           <h1 className="screen-title">Mail Flow Rules</h1>

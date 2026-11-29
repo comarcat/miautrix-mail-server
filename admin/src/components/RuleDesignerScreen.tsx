@@ -10,8 +10,8 @@ import {
 import { ALL_DOMAINS } from '../utils/domainFilter';
 import {
   BroadRejectWarning,
-  confirmBroadReject,
 } from './rules/BroadRejectWarning';
+import { useConfirmDialog } from './common/useConfirmDialog';
 import { RuleActionRow } from './rules/RuleActionRow';
 import { RuleConditionRow } from './rules/RuleConditionRow';
 import { RuleFlowView } from './rules/RuleFlowView';
@@ -80,6 +80,7 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
   const [domains, setDomains] = useState<Array<{ id: string; name: string }>>(
     [],
   );
+  const { ask, dialog } = useConfirmDialog();
 
   useEffect(() => {
     if (selectedRule) {
@@ -212,7 +213,14 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
     const validationErrors = validateRule(rule);
     setErrors(validationErrors);
     if (Object.keys(validationErrors).length > 0) return;
-    if (isBroadReject(rule) && !confirmBroadReject()) return;
+    if (isBroadReject(rule)) {
+      const confirmed = await ask({
+        title: 'Broad reject rule',
+        message: 'This reject rule is broad and may match all external mail. Continue?',
+        tone: 'danger',
+      });
+      if (!confirmed) return;
+    }
 
     setBusy(true);
     setMessage('');
@@ -254,6 +262,7 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
       className="screen-container rule-designer-screen"
       data-testid="rule-designer-screen"
     >
+      {dialog}
       <div className="screen-header">
         <h1 className="screen-title">
           {ruleId ? 'Edit' : 'Create'} inbound rule

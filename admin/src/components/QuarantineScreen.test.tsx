@@ -77,9 +77,6 @@ describe('QuarantineScreen', () => {
 
     const deleteQuarantine = vi.spyOn(client as any, 'deleteQuarantine').mockResolvedValue({});
 
-    // Avoid blocking confirm dialogs
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-
     render(<QuarantineScreen client={client as any} domainFilter={'*'} />);
 
     await waitFor(() => {
@@ -128,6 +125,7 @@ describe('QuarantineScreen', () => {
     });
 
     fireEvent.click(screen.getByText('Discard Message'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
 
     // After discard, row should move out of the quarantined view in the UI.
     // (backend keeps the row and marks it as Discarded).

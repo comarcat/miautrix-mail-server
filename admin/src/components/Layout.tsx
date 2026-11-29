@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { apiClient } from '../api/client';
+import { SystemVersion } from '../types';
 import { ALL_DOMAINS } from '../utils/domainFilter';
 
 export type ScreenId =
@@ -109,6 +111,11 @@ export const Layout: React.FC<LayoutProps> = ({
   onDomainChange,
 }) => {
   const groups = Array.from(new Set(MENU_ITEMS.map((i) => i.group)));
+  const [version, setVersion] = useState<SystemVersion | null>(null);
+
+  useEffect(() => {
+    void apiClient.getSystemVersion().then((response) => setVersion(response.data)).catch(() => setVersion(null));
+  }, []);
 
   return (
     <div className="app-shell">
@@ -145,6 +152,13 @@ export const Layout: React.FC<LayoutProps> = ({
             </div>
           ))}
         </nav>
+        {version && (
+          <div className="sidebar-version" title={version.built_at_utc}>
+            {version.version === 'dev' || version.git_sha === 'dev'
+              ? 'dev'
+              : `v${version.version} · ${version.git_sha.slice(0, 7)}`}
+          </div>
+        )}
       </aside>
 
       <div className="main-area">

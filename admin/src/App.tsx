@@ -23,6 +23,7 @@ import { ChangePasswordView } from './components/ChangePasswordView';
 import { apiClient } from './api/client';
 import { ALL_DOMAINS } from './utils/domainFilter';
 import { MailFlowRuleItem } from './types';
+import { VersionReloadBanner } from './components/common/VersionReloadBanner';
 
 export const App: React.FC = () => {
   const [activeScreen, setActiveScreen] = useState<ScreenId>('dashboard');
@@ -222,6 +223,7 @@ export const App: React.FC = () => {
       selectedDomain={selectedDomain}
       onDomainChange={setSelectedDomain}
     >
+      <VersionReloadBanner buildId={import.meta.env.VITE_BUILD_ID} />
       {renderScreen()}
     </Layout>
   );

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AdminApiClient } from '../../api/client';
 import { RuleSimulationResult, RuleWrite } from '../../types';
-import { confirmBroadReject } from './BroadRejectWarning';
+import { useConfirmDialog } from '../common/useConfirmDialog';
 import { isBroadReject } from './ruleSchema';
 
 interface RuleTestPanelProps {
@@ -61,6 +61,7 @@ export const RuleTestPanel: React.FC<RuleTestPanelProps> = ({
   ruleId,
   onEnabled,
 }) => {
+  const { ask, dialog } = useConfirmDialog();
   const [sample, setSample] = useState(initialSample);
   const [headersText, setHeadersText] = useState(
     JSON.stringify(initialSample.headers, null, 2),
@@ -147,7 +148,14 @@ export const RuleTestPanel: React.FC<RuleTestPanelProps> = ({
       setMessage('Save the rule before enabling it.');
       return;
     }
-    if (isBroadReject(rule) && !confirmBroadReject()) return;
+    if (isBroadReject(rule)) {
+      const confirmed = await ask({
+        title: 'Broad reject rule',
+        message: 'This reject rule is broad and may match all external mail. Continue?',
+        tone: 'danger',
+      });
+      if (!confirmed) return;
+    }
     setBusy(true);
     setMessage('');
     try {
@@ -166,6 +174,7 @@ export const RuleTestPanel: React.FC<RuleTestPanelProps> = ({
 
   return (
     <section className="card" aria-label="Test rule">
+      {dialog}
       <h2>Test rule</h2>
       <label>
         Recent queue message

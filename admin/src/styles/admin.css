@@ -149,6 +149,29 @@ p { margin: 0; color: var(--text-dim); }
   gap: var(--s-16);
 }
 
+.sidebar-version {
+  margin-top: auto;
+  padding: var(--s-12) var(--s-20);
+  border-top: 1px solid var(--border-soft);
+  color: var(--text-mute);
+  font-size: 11px;
+  text-align: center;
+}
+
+.reload-banner {
+  margin-bottom: var(--s-16);
+}
+
+.btn-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .nav-group {
   display: flex;
   flex-direction: column;

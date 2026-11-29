@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { LicensingInfo, ApiResponse } from '../types';
 import { AdminApiClient, apiClient as defaultClient } from '../api/client';
+import { useConfirmDialog } from './common/useConfirmDialog';
 
 interface LicensingScreenProps { client?: AdminApiClient; }
 
 export const LicensingScreen: React.FC<LicensingScreenProps> = ({ client = defaultClient }) => {
+  const { ask, dialog } = useConfirmDialog();
   const [license, setLicense] = useState<LicensingInfo | null>(null);
   const [key, setKey] = useState('');
   const [loading, setLoading] = useState(true);
@@ -42,6 +44,7 @@ export const LicensingScreen: React.FC<LicensingScreenProps> = ({ client = defau
   const expiry = license?.subscription_expiry_utc ? new Date(license.subscription_expiry_utc).toLocaleString() : '—';
 
   return <div className="screen-container licensing-screen" data-testid="licensing-screen">
+    {dialog}
     <div className="screen-header"><div className="header-titles">
       <h1 className="screen-title">Licensing</h1>
       <p className="screen-desc">Manage the license for this installation.</p>
@@ -73,7 +76,14 @@ export const LicensingScreen: React.FC<LicensingScreenProps> = ({ client = defau
           <div style={{ display: 'flex', gap: 12, marginTop: 16 }}>
             <button className="btn btn-secondary" disabled={busy || !license?.masked_key} onClick={() => void act(() => client.checkinLicense())}>Check in now</button>
             <button className="btn btn-secondary" disabled={busy || !license?.masked_key}
-              onClick={() => { if (window.confirm('Deactivate the license on this installation? Mailbox data will remain unchanged.')) void act(() => client.deactivateLicense()); }}>Deactivate</button>
+              onClick={async () => {
+                const confirmed = await ask({
+                  title: 'Deactivate license',
+                  message: 'Deactivate the license on this installation? Mailbox data will remain unchanged.',
+                  tone: 'danger',
+                });
+                if (confirmed) void act(() => client.deactivateLicense());
+              }}>Deactivate</button>
           </div>
           <dl style={{ marginTop: 20 }}>
             <dt>Last check-in</dt><dd>{license?.last_checkin_at ? new Date(license.last_checkin_at).toLocaleString() : 'Never'}</dd>

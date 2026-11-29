@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { QuarantineItem, ApiResponse } from '../types';
 import { AdminApiClient, apiClient as defaultClient } from '../api/client';
 import { matchesDomain } from '../utils/domainFilter';
+import { useConfirmDialog } from './common/useConfirmDialog';
 
 interface QuarantineScreenProps {
   client?: AdminApiClient;
@@ -9,6 +10,7 @@ interface QuarantineScreenProps {
 }
 
 export const QuarantineScreen: React.FC<QuarantineScreenProps> = ({ client = defaultClient, domainFilter }) => {
+  const { ask, dialog } = useConfirmDialog();
   const [items, setItems] = useState<QuarantineItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +67,7 @@ export const QuarantineScreen: React.FC<QuarantineScreenProps> = ({ client = def
   };
 
   const handleDelete = async (item: QuarantineItem) => {
-    if (!window.confirm(`Permanently discard quarantined message from ${item.sender}?`)) return;
+    if (!await ask({ title: 'Discard quarantined message', message: `Permanently discard quarantined message from ${item.sender}?`, tone: 'danger' })) return;
 
     try {
       await client.deleteQuarantine(item.id);
@@ -82,7 +84,12 @@ export const QuarantineScreen: React.FC<QuarantineScreenProps> = ({ client = def
   };
 
   const handleDeliverAndDelete = async (item: QuarantineItem) => {
-    if (!window.confirm(`Deliver message from ${item.sender} and remove it from quarantine?`)) return;
+    const confirmed = await ask({
+      title: 'Deliver and remove message',
+      message: `Deliver message from ${item.sender} and remove it from quarantine?`,
+      tone: 'danger',
+    });
+    if (!confirmed) return;
 
     try {
       const res = await client.deliverAndDeleteQuarantine(item.id);
@@ -107,7 +114,7 @@ export const QuarantineScreen: React.FC<QuarantineScreenProps> = ({ client = def
       return;
     }
 
-    if (!window.confirm(`Block all future mail from sender domain ${domain}?`)) return;
+    if (!await ask({ title: 'Block sender domain', message: `Block all future mail from sender domain ${domain}?`, tone: 'danger' })) return;
 
     try {
       const res = await client.blockQuarantineSenderDomain(item.id);
@@ -168,6 +175,7 @@ export const QuarantineScreen: React.FC<QuarantineScreenProps> = ({ client = def
 
   return (
     <div className="screen-container quarantine-screen" data-testid="quarantine-screen">
+      {dialog}
       <div className="screen-header">
         <div className="header-titles">
           <h1 className="screen-title">Quarantine & Threat Inspection</h1>

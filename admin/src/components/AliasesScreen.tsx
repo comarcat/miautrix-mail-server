@@ -3,6 +3,7 @@ import { apiClient as defaultClient } from '../api/client';
 import type { AdminApiClient } from '../api/client';
 import type { AdminUserItem, AliasItem, DomainItem, SharedMailbox } from '../types';
 import { ALL_DOMAINS } from '../utils/domainFilter';
+import { useConfirmDialog } from './common/useConfirmDialog';
 
 interface AliasesScreenProps {
   client?: AdminApiClient;
@@ -17,6 +18,7 @@ export const AliasesScreen: React.FC<AliasesScreenProps> = ({ client = defaultCl
   const [mailboxId, setMailboxId] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const { ask, dialog } = useConfirmDialog();
 
   const selectedDomainId = useMemo(
     () => domains.find((domain) => domain.name.toLowerCase() === domainFilter.toLowerCase())?.id,
@@ -72,7 +74,7 @@ export const AliasesScreen: React.FC<AliasesScreenProps> = ({ client = defaultCl
   };
 
   const removeAlias = async (alias: AliasItem) => {
-    if (!window.confirm(`Delete ${alias.address}?`)) return;
+    if (!await ask({ title: 'Delete alias', message: `Delete ${alias.address}?`, tone: 'danger' })) return;
     try {
       await client.deleteAlias(alias.id);
       await load();
@@ -84,7 +86,8 @@ export const AliasesScreen: React.FC<AliasesScreenProps> = ({ client = defaultCl
   const visibleAliases = aliases.filter((alias) => !selectedDomainId || alias.domain_id === selectedDomainId);
 
   return (
-    <section className="screen-content">
+    <section className="screen-container">
+      {dialog}
       <header className="screen-header">
         <div>
           <h1>Aliases</h1>
@@ -93,24 +96,31 @@ export const AliasesScreen: React.FC<AliasesScreenProps> = ({ client = defaultCl
       </header>
       {error && <p role="alert" className="error-message">{error}</p>}
       <form className="card" onSubmit={createAlias}>
-        <h2>Create alias</h2>
-        <label>
+        <h2 className="card-title">Create alias</h2>
+        <label className="form-label">
           Address
-          <input required type="email" value={address} onChange={(event) => setAddress(event.target.value)} placeholder="sales@example.com" />
+          <input
+            className="input-text"
+            required
+            type="email"
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+            placeholder="sales@example.com"
+          />
         </label>
-        <label>
+        <label className="form-label">
           Target mailbox
-          <select required value={mailboxId} onChange={(event) => setMailboxId(event.target.value)}>
+          <select className="input-select" required value={mailboxId} onChange={(event) => setMailboxId(event.target.value)}>
             <option value="">Choose a mailbox</option>
             {mailboxes.map((mailbox) => <option key={mailbox.id} value={mailbox.id}>{mailbox.address} ({mailbox.kind})</option>)}
           </select>
         </label>
-        <button type="submit" disabled={busy || !mailboxId}>{busy ? 'Creating…' : 'Create alias'}</button>
+        <button className="btn btn-primary" type="submit" disabled={busy || !mailboxId}>{busy ? 'Creating…' : 'Create alias'}</button>
       </form>
       <div className="card">
-        <h2>{domainFilter === ALL_DOMAINS ? 'All aliases' : `Aliases for ${domainFilter}`}</h2>
+        <h2 className="card-title">{domainFilter === ALL_DOMAINS ? 'All aliases' : `Aliases for ${domainFilter}`}</h2>
         {visibleAliases.length === 0 ? <p>No aliases found.</p> : (
-          <table>
+          <table className="data-table">
             <thead><tr><th>Address</th><th>Target mailbox</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody>
               {visibleAliases.map((alias) => (
@@ -119,8 +129,12 @@ export const AliasesScreen: React.FC<AliasesScreenProps> = ({ client = defaultCl
                   <td>{alias.mailbox_address}</td>
                   <td>{alias.is_enabled ? 'Enabled' : 'Disabled'}</td>
                   <td>
-                    <button type="button" onClick={() => void toggleAlias(alias)}>{alias.is_enabled ? 'Disable' : 'Enable'}</button>
-                    <button type="button" onClick={() => void removeAlias(alias)}>Delete</button>
+                    <button
+                      className="btn btn-secondary"
+                      type="button"
+                      onClick={() => void toggleAlias(alias)}
+                    >{alias.is_enabled ? 'Disable' : 'Enable'}</button>
+                    <button className="btn btn-danger" type="button" onClick={() => void removeAlias(alias)}>Delete</button>
                   </td>
                 </tr>
               ))}
