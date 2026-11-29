@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 using Miautrix.Mail.Domain;
 using Miautrix.Mail.MailFlow;
 
@@ -255,7 +256,12 @@ public sealed record SystemInfoDto(
 public sealed record ReportDayDto(string Day, int Inbound, int Outbound, int Delivered, int Bounced, int Rejected, int Spam);
 public sealed record ReportTotalsDto(int Inbound, int Outbound, int Delivered, int Deferred, int Bounced, int Rejected, int Spam, int Quarantined);
 public sealed record ReportSummaryDto(string Range, DateTimeOffset From, DateTimeOffset To, ReportTotalsDto Totals, IReadOnlyList<ReportDayDto> Series);
-public sealed record IdentityStatusDto(int LocalAccounts, int MfaEnforcedDomains, int UsersWithMfa, int AppPasswords, string ExternalProviders);
+public sealed record IdentityStatusDto(
+    int LocalAccounts,
+    int MfaEnforcedDomains,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? UsersWithMfa,
+    int AppPasswords,
+    string ExternalProviders);
 
 public interface IRejectionStats
 {

@@ -2095,7 +2095,7 @@ public sealed class AdminService : IAdminService
         var accounts = await _db.Users.CountAsync(user => user.TenantId == tenantId, ct);
         var enforced = await _db.Domains.CountAsync(domain => domain.TenantId == tenantId && domain.MfaEnforced, ct);
         var passwords = await _db.ApplicationPasswords.CountAsync(password => password.TenantId == tenantId, ct);
-        return new IdentityStatusDto(accounts, enforced, 0, passwords, "not_available");
+        return new IdentityStatusDto(accounts, enforced, null, passwords, "not_available");
     }
 
     public async Task<SystemInfoDto> GetSystemInfoAsync(Guid tenantId, Guid userId, CancellationToken ct = default)

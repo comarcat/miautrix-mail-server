@@ -380,7 +380,7 @@ export interface ReportSummary {
 export interface IdentityStatus {
   local_accounts: number;
   mfa_enforced_domains: number;
-  users_with_mfa: number;
+  users_with_mfa: number | null;
   app_passwords: number;
   external_providers: 'not_available';
 }

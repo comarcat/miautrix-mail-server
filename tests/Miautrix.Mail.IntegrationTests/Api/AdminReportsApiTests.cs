@@ -40,7 +40,7 @@ public sealed class AdminReportsApiTests(WebApplicationFactory<Miautrix.Mail.Web
         var identity = identityDocument.RootElement.GetProperty("data");
         Assert.Equal(1, identity.GetProperty("local_accounts").GetInt32());
         Assert.Equal(1, identity.GetProperty("mfa_enforced_domains").GetInt32());
-        Assert.Equal(0, identity.GetProperty("users_with_mfa").GetInt32());
+        Assert.Equal(JsonValueKind.Null, identity.GetProperty("users_with_mfa").ValueKind);
         Assert.Equal(1, identity.GetProperty("app_passwords").GetInt32());
         Assert.Equal("not_available", identity.GetProperty("external_providers").GetString());
 
@@ -86,8 +86,23 @@ public sealed class AdminReportsApiTests(WebApplicationFactory<Miautrix.Mail.Web
         await InsertQueueItemAsync(db, tenantId, QueueDirection.Outbound, "Delivered", 1, createdAt);
         await InsertQueueItemAsync(db, tenantId, QueueDirection.Outbound, "Pending", 1, createdAt);
         await InsertQueueItemAsync(db, tenantId, QueueDirection.Outbound, "DeadLetter", 3, createdAt);
-        db.SpamVerdicts.Add(new SpamVerdict { TenantId = tenantId, Sender = $"spam{marker}@test.local", Recipient = "user@test.local", IsSpam = true, CreatedAt = createdAt });
-        db.Quarantine.Add(new QuarantineItem { TenantId = tenantId, Sender = $"spam{marker}@test.local", Recipient = "user@test.local", RawMessage = "", QuarantinedAt = createdAt, CreatedAt = createdAt });
+        db.SpamVerdicts.Add(new SpamVerdict
+        {
+            TenantId = tenantId,
+            Sender = $"spam{marker}@test.local",
+            Recipient = "user@test.local",
+            IsSpam = true,
+            CreatedAt = createdAt
+        });
+        db.Quarantine.Add(new QuarantineItem
+        {
+            TenantId = tenantId,
+            Sender = $"spam{marker}@test.local",
+            Recipient = "user@test.local",
+            RawMessage = string.Empty,
+            QuarantinedAt = createdAt,
+            CreatedAt = createdAt
+        });
         await db.SaveChangesAsync();
     }
 

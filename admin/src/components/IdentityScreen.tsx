@@ -29,12 +29,17 @@ export const IdentityScreen: React.FC = () => {
       </div>
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       <div className="metrics-grid">
-        {metrics.map(([label, value]) => (
-          <div className="card metric-card" key={label}>
-            <span className="metric-label">{label}</span>
-            <span className="metric-value" style={{ fontSize: '22px' }}>{value === undefined ? '—' : value.toLocaleString()}</span>
-          </div>
-        ))}
+        {metrics.map(([label, value]) => {
+          const displayValue = label === 'Users with MFA' && value === null
+            ? 'Not tracked'
+            : typeof value === 'number' ? value.toLocaleString() : '—';
+          return (
+            <div className="card metric-card" key={label}>
+              <span className="metric-label">{label}</span>
+              <span className="metric-value" style={{ fontSize: '22px' }}>{displayValue}</span>
+            </div>
+          );
+        })}
       </div>
       <div className="dashboard-row">
         <div className="card flex-1">
