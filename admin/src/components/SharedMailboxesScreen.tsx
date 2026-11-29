@@ -4,11 +4,13 @@ import {
   AdminUserItem,
   MailboxDelegateRequest,
   ApiResponse,
+  SharedFolderItem,
 } from '../types';
 import { AdminApiClient, apiClient as defaultClient } from '../api/client';
 import { matchesDomain, ALL_DOMAINS } from '../utils/domainFilter';
 import { MailboxAliasesSection } from './MailboxAliasesSection';
 import { MailboxDelegatePicker } from './MailboxDelegatePicker';
+import { ConfirmDialog } from './common/ConfirmDialog';
 
 interface SharedMailboxesScreenProps {
   client?: AdminApiClient;
@@ -33,6 +35,12 @@ export const SharedMailboxesScreen: React.FC<SharedMailboxesScreenProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [search, setSearch] = useState<string>('');
+  const [folderMailbox, setFolderMailbox] = useState<string | null>(null);
+  const [folders, setFolders] = useState<SharedFolderItem[]>([]);
+  const [folderTarget, setFolderTarget] = useState('');
+  const [movePreview, setMovePreview] = useState<{ folderId: string; folders: number; messages: number } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<SharedFolderItem | null>(null);
+  const [pendingMove, setPendingMove] = useState<SharedFolderItem | null>(null);
 
   // Edit-delegates modal
   const [editingMailbox, setEditingMailbox] = useState<SharedMailbox | null>(
@@ -106,6 +114,43 @@ export const SharedMailboxesScreen: React.FC<SharedMailboxesScreenProps> = ({
     } finally {
       setEditBusy(false);
     }
+  };
+
+  const openFolders = async (mailboxId: string) => {
+    setFolderMailbox(mailboxId);
+    setMovePreview(null);
+    try {
+      const response = await client.getSharedFolders(mailboxId);
+      setFolders(response.data || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load folders');
+    }
+  };
+
+  const previewMove = async (folder: SharedFolderItem) => {
+    if (!folderMailbox || !folderTarget) return;
+    try {
+      const response = await client.moveSharedFolder(folderMailbox, folder.id, folderTarget, true);
+      setMovePreview({ folderId: folder.id, folders: response.data.folder_count, messages: response.data.message_count });
+      setPendingMove(folder);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Move preview failed');
+    }
+  };
+
+  const confirmMove = async () => {
+    if (!folderMailbox || !pendingMove || !folderTarget) return;
+    await client.moveSharedFolder(folderMailbox, pendingMove.id, folderTarget, false);
+    setPendingMove(null);
+    setMovePreview(null);
+    await openFolders(folderMailbox);
+  };
+
+  const confirmDelete = async () => {
+    if (!folderMailbox || !pendingDelete) return;
+    await client.deleteSharedFolder(folderMailbox, pendingDelete.id, pendingDelete.name);
+    setPendingDelete(null);
+    await openFolders(folderMailbox);
   };
 
   const editDomain = editingMailbox
@@ -278,6 +323,9 @@ export const SharedMailboxesScreen: React.FC<SharedMailboxesScreenProps> = ({
                       </span>
                     </td>
                     <td>
+                      <button className="btn btn-secondary btn-sm" onClick={() => void openFolders(mailbox.id)}>
+                        Folders
+                      </button>{' '}
                       <button
                         className="btn btn-secondary btn-sm"
                         onClick={() => openEdit(mailbox)}
@@ -290,6 +338,40 @@ export const SharedMailboxesScreen: React.FC<SharedMailboxesScreenProps> = ({
                 ))}
               </tbody>
             </table>
+            {folderMailbox === grouped[domain].find(mailbox => mailbox.id === folderMailbox)?.id && (
+              <section className="card" aria-label="Shared mailbox folders" data-testid="shared-folders-section">
+                <h3 className="section-title">Folders</h3>
+                <div className="toolbar">
+                  <label className="form-label">Move to user mailbox
+                    <select className="input-text" value={folderTarget} onChange={event => setFolderTarget(event.target.value)}>
+                      <option value="">Select mailbox</option>
+                      {users.filter(user => user.mailbox_id && user.mailbox_kind === 'user').map(user => (
+                        <option key={user.mailbox_id ?? user.id} value={user.mailbox_id ?? ''}>{user.email}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <table className="data-table">
+                  <thead><tr><th>Name</th><th>Path</th><th>Messages</th><th>Origin</th><th>Actions</th></tr></thead>
+                  <tbody>{folders.map(folder => (
+                    <tr key={folder.id}>
+                      <td>{folder.name}</td><td>{folder.path}</td><td>{folder.message_count}</td>
+                      <td>{folder.origin || '—'}</td>
+                      <td>
+                        <button className="btn btn-secondary btn-sm" disabled={!folderTarget}
+                          onClick={() => void previewMove(folder)}>Preview move</button>{' '}
+                        <button className="btn btn-secondary btn-sm" onClick={() => setPendingDelete(folder)}>Delete</button>
+                        {movePreview?.folderId === folder.id && (
+                          <span role="status">
+                            Preview: {movePreview.folders} folders, {movePreview.messages} messages
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </section>
+            )}
           </div>
         ))
       )}
@@ -354,6 +436,13 @@ export const SharedMailboxesScreen: React.FC<SharedMailboxesScreenProps> = ({
           </div>
         </div>
       )}
+      <ConfirmDialog open={pendingDelete !== null} title="Delete shared folder"
+        message={`Delete ${pendingDelete?.path ?? ''} and its messages? Child folders must be moved or deleted first.`}
+        confirmLabel="Delete" tone="danger" requireText={pendingDelete?.name}
+        onCancel={() => setPendingDelete(null)} onConfirm={() => void confirmDelete()} />
+      <ConfirmDialog open={pendingMove !== null} title="Move shared folder"
+        message={`Move ${movePreview?.folders ?? 0} folders and ${movePreview?.messages ?? 0} messages to the selected user mailbox?`}
+        confirmLabel="Move folders" onCancel={() => setPendingMove(null)} onConfirm={() => void confirmMove()} />
     </div>
   );
 };

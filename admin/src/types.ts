@@ -152,6 +152,16 @@ export interface CreateSharedMailboxRequest {
   delegates?: MailboxDelegateRequest[];
 }
 
+export interface SharedFolderItem {
+  id: string;
+  mailbox_id: string;
+  name: string;
+  path: string;
+  message_count: number;
+  origin: string | null;
+  parent_id: string | null;
+}
+
 export interface CreateUserRequest {
   email: string;
   name: string;

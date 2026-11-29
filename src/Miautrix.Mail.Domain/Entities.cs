@@ -178,6 +178,7 @@ public class Folder : TenantScopedEntityBase
     public Guid MailboxId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Role { get; set; } = "custom";
+    public string? Origin { get; set; }
 
     public Guid? ParentId { get; set; }
 

@@ -48,6 +48,7 @@ public class Program
         services.AddScoped<IPermissionRepository, EfPermissionRepository>();
         services.AddScoped<ITenantAuthorizationHelper, TenantAuthorizationHelper>();
         services.AddScoped<MailboxService>();
+        services.AddScoped<SharedCustomFolderService>();
         services.AddSingleton(LicensingOptions.FromEnvironment());
         services.AddScoped<ILicenseQuotaService, LicenseQuotaEnforcer>();
         services.AddScoped<IBackupService, BackupService>();

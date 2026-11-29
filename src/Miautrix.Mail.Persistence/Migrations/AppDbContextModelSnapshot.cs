@@ -244,14 +244,14 @@ namespace Miautrix.Mail.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("target_address");
 
-                    b.HasIndex("DomainId");
-
-                    b.HasIndex("MailboxId");
-
                     b.HasIndex("Address")
                         .IsUnique()
                         .HasDatabaseName("ix_aliases_address_lower")
                         .HasFilter("is_enabled");
+
+                    b.HasIndex("DomainId");
+
+                    b.HasIndex("MailboxId");
 
                     b.ToTable("aliases", (string)null);
                 });
@@ -844,6 +844,10 @@ namespace Miautrix.Mail.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("name");
+
+                    b.Property<string>("Origin")
+                        .HasColumnType("text")
+                        .HasColumnName("origin");
 
                     b.Property<Guid?>("ParentId")
                         .HasColumnType("uuid")

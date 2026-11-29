@@ -49,6 +49,7 @@ public sealed class AdminService : IAdminService
     private readonly ICloudflareTransport _cloudflareTransport;
     private readonly ISessionManager _sessionManager;
     private readonly ILicenseQuotaService? _licenseQuotaService;
+    private readonly SharedCustomFolderService _sharedCustomFolderService;
     private readonly LockoutOptions _lockoutOptions;
     private readonly LookupClient _dnsClient = new LookupClient();
 
@@ -64,7 +65,8 @@ public sealed class AdminService : IAdminService
         LockoutOptions lockoutOptions,
         ISmtpQueueManager smtpQueueManager,
         IMimeMessageParser? mimeParser = null,
-        ILicenseQuotaService? licenseQuotaService = null)
+        ILicenseQuotaService? licenseQuotaService = null,
+        SharedCustomFolderService? sharedCustomFolderService = null)
     {
         _db = db;
         _auth = auth;
@@ -78,6 +80,8 @@ public sealed class AdminService : IAdminService
         _smtpQueueManager = smtpQueueManager;
         _mimeParser = mimeParser;
         _licenseQuotaService = licenseQuotaService;
+        _sharedCustomFolderService = sharedCustomFolderService
+            ?? new SharedCustomFolderService(db, auth, mailboxArchiveService);
     }
 
     public async Task<IReadOnlyList<AliasDto>> ListAliasesAsync(Guid tenantId, Guid userId, Guid? domainId, Guid? mailboxId, CancellationToken ct = default)
@@ -966,18 +970,40 @@ public sealed class AdminService : IAdminService
         }
 
         var now = DateTimeOffset.UtcNow;
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+        var wasUserMailbox = string.Equals(mailbox.Kind, "user", StringComparison.OrdinalIgnoreCase);
         mailbox.Address = email;
         mailbox.DomainId = domain.Id;
         mailbox.Name = name;
         mailbox.Kind = "shared";
+        if (wasUserMailbox)
+        {
+            var customFolders = await _db.Folders
+                .Where(folder => folder.TenantId == tenantId && folder.MailboxId == mailbox.Id && folder.Role == "custom")
+                .ToListAsync(ct);
+            foreach (var folder in customFolders) folder.Origin = "converted_user";
+        }
         mailbox.QuotaBytes = quotaBytes;
         mailbox.UpdatedAt = now;
 
         await ReplaceMailboxDelegatesAsync(tenantId, mailbox, delegates, now, ct);
+        _db.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), TenantId = tenantId, ActorId = userId,
+            Action = "mailbox.converted_to_shared", TargetType = "mailbox", TargetId = mailbox.Id,
+            DetailsJson = JsonSerializer.Serialize(new { mailbox.Address }), CreatedAt = now, UpdatedAt = now });
         await _db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
 
         return await BuildSharedMailboxDtoAsync(tenantId, mailbox, ct);
     }
+
+    public Task<IReadOnlyList<SharedFolderDto>?> ListSharedFoldersAsync(Guid tenantId, Guid userId, Guid mailboxId, CancellationToken ct = default) =>
+        _sharedCustomFolderService.ListForAdminAsync(tenantId, userId, mailboxId, ct);
+
+    public Task<SharedFolderMoveResult?> MoveSharedFolderAsync(Guid tenantId, Guid userId, Guid mailboxId, Guid folderId, MoveSharedFolderRequest request, CancellationToken ct = default) =>
+        _sharedCustomFolderService.MoveForAdminAsync(tenantId, userId, mailboxId, folderId, request, ct);
+
+    public Task<bool> DeleteSharedFolderAsync(Guid tenantId, Guid userId, Guid mailboxId, Guid folderId, string confirmName, CancellationToken ct = default) =>
+        _sharedCustomFolderService.DeleteForAdminAsync(tenantId, userId, mailboxId, folderId, confirmName, ct);
 
     public async Task<DeleteMailboxResult> DeleteMailboxAsync(Guid tenantId, Guid userId, Guid mailboxId, DeleteMailboxRequest request, CancellationToken ct = default)
     {
