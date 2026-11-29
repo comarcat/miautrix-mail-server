@@ -156,7 +156,6 @@ describe('mail flow rule designer', () => {
     );
   });
   it('warns before saving a broad reject', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const create = vi.spyOn(client, 'createRule');
     render(<RuleDesignerScreen client={client} />);
     fireEvent.change(screen.getByLabelText('Rule name'), {
@@ -176,11 +175,11 @@ describe('mail flow rule designer', () => {
       fireEvent.click(screen.getByText('Save rule'));
       await Promise.resolve();
     });
-    expect(confirm).toHaveBeenCalled();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(create).not.toHaveBeenCalled();
   });
   it('saves a broad reject after the warning is confirmed', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     const create = vi
       .spyOn(client, 'createRule')
       .mockResolvedValue({ data: rule });
@@ -198,6 +197,7 @@ describe('mail flow rule designer', () => {
       target: { value: 'reject' },
     });
     fireEvent.click(screen.getByText('Save rule'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(create).toHaveBeenCalled());
   });
   it('maps server validation errors to the matching field', async () => {

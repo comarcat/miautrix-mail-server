@@ -23,6 +23,7 @@ import {
   MailFlowRuleItem,
   DashboardSummary,
   SystemInfo,
+  SystemVersion,
   LicensingInfo,
   BackupJobItem,
   SecuritySettings,
@@ -726,6 +727,10 @@ export class AdminApiClient {
 
   async getSystemInfo(): Promise<ApiResponse<SystemInfo>> {
     return this.request<ApiResponse<SystemInfo>>('/system/info');
+  }
+
+  async getSystemVersion(): Promise<ApiResponse<SystemVersion>> {
+    return this.request<ApiResponse<SystemVersion>>('/system/version');
   }
 
   async getSecuritySettings(): Promise<ApiResponse<SecuritySettings>> {

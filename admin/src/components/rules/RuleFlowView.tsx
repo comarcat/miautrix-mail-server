@@ -59,9 +59,9 @@ export const RuleFlowView: React.FC<RuleFlowViewProps> = ({ rule }) => {
   );
 
   return (
-    <section className="card" aria-label="Read-only flow view">
+    <section className="card rule-flow-view" aria-label="Read-only flow view">
       <h2>Read-only flow view</h2>
-      <div style={{ height: 320 }}>
+      <div className="rule-flow-canvas">
         <ReactFlow
           nodes={nodes}
           edges={edges}

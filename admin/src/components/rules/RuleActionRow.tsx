@@ -46,6 +46,7 @@ export const RuleActionRow: React.FC<RuleActionRowProps> = ({
   return (
     <div className="rule-action" data-testid={`action-row-${index}`}>
       <select
+        className="input-select"
         aria-label={`Action ${index + 1}`}
         value={action.type}
         onChange={handleTypeChange}
@@ -60,6 +61,7 @@ export const RuleActionRow: React.FC<RuleActionRowProps> = ({
         <label key={key}>
           {labels[key] ?? key}
           <input
+            className="input-text"
             aria-label={labels[key] ?? key}
             type={key === 'smtp_code' || key === 'score' ? 'number' : 'text'}
             value={String(action[key] ?? '')}
@@ -67,14 +69,14 @@ export const RuleActionRow: React.FC<RuleActionRowProps> = ({
             aria-invalid={!!errors[`actions[${index}].${key}`]}
           />
           {errors[`actions[${index}].${key}`] && (
-            <span role="alert">{errors[`actions[${index}].${key}`]}</span>
+            <span className="field-error" role="alert">{errors[`actions[${index}].${key}`]}</span>
           )}
         </label>
       ))}
       {errors[`actions[${index}]`] && (
-        <span role="alert">{errors[`actions[${index}]`]}</span>
+        <span className="field-error" role="alert">{errors[`actions[${index}]`]}</span>
       )}
-      <button type="button" onClick={() => onRemove(index)}>
+      <button className="btn btn-danger btn-sm" type="button" onClick={() => onRemove(index)}>
         Remove action
       </button>
     </div>

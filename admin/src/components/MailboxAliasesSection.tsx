@@ -18,7 +18,7 @@ export const MailboxAliasesSection: React.FC<{ mailboxId?: string | null; client
 
   if (!mailboxId) return null;
   return (
-    <section className="mailbox-aliases-section">
+    <section className="card mailbox-aliases-section">
       <h3>Aliases</h3>
       {aliases.length === 0 ? <p className="cell-dim">No aliases assigned.</p> : (
         <ul>{aliases.map((alias) => <li key={alias.id}>{alias.address} <span className="cell-dim">{alias.is_enabled ? 'Enabled' : 'Disabled'}</span></li>)}</ul>

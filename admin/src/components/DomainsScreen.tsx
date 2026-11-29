@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { DomainItem, CreateDomainRequest, UpdateDomainRequest, VerifyDomainResult, ApiResponse } from '../types';
 import { AdminApiClient, apiClient as defaultClient } from '../api/client';
+import { useConfirmDialog } from './common/useConfirmDialog';
 
 interface DomainsScreenProps {
   client?: AdminApiClient;
 }
 
 export const DomainsScreen: React.FC<DomainsScreenProps> = ({ client = defaultClient }) => {
+  const { ask, dialog } = useConfirmDialog();
   const [domains, setDomains] = useState<DomainItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -146,7 +148,12 @@ export const DomainsScreen: React.FC<DomainsScreenProps> = ({ client = defaultCl
       return;
     }
 
-    if (!window.confirm(`Are you sure you want to delete domain ${domain.name}? Mail delivery for this domain will immediately cease.`)) {
+    const confirmed = await ask({
+      title: 'Delete domain',
+      message: `Are you sure you want to delete domain ${domain.name}? Mail delivery for this domain will immediately cease.`,
+      tone: 'danger',
+    });
+    if (!confirmed) {
       return;
     }
 
@@ -165,6 +172,7 @@ export const DomainsScreen: React.FC<DomainsScreenProps> = ({ client = defaultCl
 
   return (
     <div className="screen-container domains-screen" data-testid="domains-screen">
+      {dialog}
       <div className="screen-header">
         <div className="header-titles">
           <h1 className="screen-title">Accepted Mail Domains & DNS</h1>

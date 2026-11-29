@@ -353,6 +353,13 @@ export interface SystemInfo {
   os_version: string;
 }
 
+export interface SystemVersion {
+  version: string;
+  release_id: string;
+  git_sha: string;
+  built_at_utc: string;
+}
+
 export interface SecuritySettings {
   password_hashing_algorithm: string;
   argon2_memory_kb: number;

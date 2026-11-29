@@ -6,6 +6,7 @@ import { MailboxAliasesSection } from './MailboxAliasesSection';
 import { downloadBlob, archiveFileName } from '../utils/download';
 import { MailboxDelegatePicker } from './MailboxDelegatePicker';
 import { AssignMailboxModal } from './AssignMailboxModal';
+import { useConfirmDialog } from './common/useConfirmDialog';
 
 interface UsersScreenProps {
   client?: AdminApiClient;
@@ -13,6 +14,7 @@ interface UsersScreenProps {
 }
 
 export const UsersScreen: React.FC<UsersScreenProps> = ({ client = defaultClient, domainFilter }) => {
+  const { ask, dialog } = useConfirmDialog();
   const [users, setUsers] = useState<AdminUserItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -285,10 +287,13 @@ export const UsersScreen: React.FC<UsersScreenProps> = ({ client = defaultClient
   };
 
   const handleDelete = async (user: AdminUserItem) => {
-    if (!window.confirm(
-      `Delete the account ${user.email}?\n\n` +
-      'This removes the user, its memberships and its credentials. The mailbox and its ' +
-      'messages are kept: it appears under "Without User" so you can reassign or delete it.')) {
+    const confirmed = await ask({
+      title: 'Delete user account',
+      message: `Delete the account ${user.email}? This removes the user, its memberships and credentials. ` +
+        'The mailbox and its messages are kept: it appears under "Without User" so you can reassign or delete it.',
+      tone: 'danger',
+    });
+    if (!confirmed) {
       return;
     }
 
@@ -330,6 +335,7 @@ export const UsersScreen: React.FC<UsersScreenProps> = ({ client = defaultClient
 
   return (
     <div className="screen-container users-screen" data-testid="users-screen">
+      {dialog}
       <div className="screen-header">
         <div className="header-titles">
           <h1 className="screen-title">User Accounts & Mailboxes</h1>

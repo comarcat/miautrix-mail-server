@@ -19,9 +19,3 @@ export const BroadRejectWarning: React.FC<BroadRejectWarningProps> = ({
     </div>
   );
 };
-
-export function confirmBroadReject(): boolean {
-  return window.confirm(
-    'This reject rule is broad and may match all external mail. Continue?',
-  );
-}

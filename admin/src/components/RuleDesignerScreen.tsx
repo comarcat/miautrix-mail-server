@@ -10,8 +10,8 @@ import {
 import { ALL_DOMAINS } from '../utils/domainFilter';
 import {
   BroadRejectWarning,
-  confirmBroadReject,
 } from './rules/BroadRejectWarning';
+import { useConfirmDialog } from './common/useConfirmDialog';
 import { RuleActionRow } from './rules/RuleActionRow';
 import { RuleConditionRow } from './rules/RuleConditionRow';
 import { RuleFlowView } from './rules/RuleFlowView';
@@ -80,6 +80,7 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
   const [domains, setDomains] = useState<Array<{ id: string; name: string }>>(
     [],
   );
+  const { ask, dialog } = useConfirmDialog();
 
   useEffect(() => {
     if (selectedRule) {
@@ -212,7 +213,14 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
     const validationErrors = validateRule(rule);
     setErrors(validationErrors);
     if (Object.keys(validationErrors).length > 0) return;
-    if (isBroadReject(rule) && !confirmBroadReject()) return;
+    if (isBroadReject(rule)) {
+      const confirmed = await ask({
+        title: 'Broad reject rule',
+        message: 'This reject rule is broad and may match all external mail. Continue?',
+        tone: 'danger',
+      });
+      if (!confirmed) return;
+    }
 
     setBusy(true);
     setMessage('');
@@ -254,6 +262,7 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
       className="screen-container rule-designer-screen"
       data-testid="rule-designer-screen"
     >
+      {dialog}
       <div className="screen-header">
         <h1 className="screen-title">
           {ruleId ? 'Edit' : 'Create'} inbound rule
@@ -281,6 +290,7 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
         <label className="form-label">
           Name
           <input
+            className="input-text"
             aria-label="Rule name"
             value={rule.name}
             onChange={handleNameChange}
@@ -291,6 +301,7 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
         <label>
           Scope
           <select
+            className="input-select"
             aria-label="Rule scope"
             value={
               rule.scope.type === 'tenant' ? 'tenant' : rule.scope.domain_id
@@ -308,6 +319,7 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
         <label>
           When{' '}
           <select
+            className="input-select"
             aria-label="Match mode"
             value={rule.match_mode}
             onChange={handleMatchModeChange}
@@ -330,7 +342,7 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
             />
           ))}
         </div>
-        <button type="button" onClick={handleAddCondition}>
+        <button className="btn btn-secondary" type="button" onClick={handleAddCondition}>
           Add condition
         </button>
         {errors.conditions && <span role="alert">{errors.conditions}</span>}
@@ -347,13 +359,14 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
             />
           ))}
         </div>
-        <button type="button" onClick={handleAddAction}>
+        <button className="btn btn-secondary" type="button" onClick={handleAddAction}>
           Add action
         </button>
         {errors.actions && <span role="alert">{errors.actions}</span>}
         <label>
           Priority
           <input
+            className="input-text"
             type="number"
             value={rule.priority}
             onChange={handlePriorityChange}
@@ -361,6 +374,7 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
         </label>
         <label>
           <input
+            className="input-checkbox"
             type="checkbox"
             checked={rule.stop_after_match}
             onChange={handleStopAfterMatchChange}

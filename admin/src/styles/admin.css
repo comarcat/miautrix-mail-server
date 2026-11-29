@@ -149,6 +149,29 @@ p { margin: 0; color: var(--text-dim); }
   gap: var(--s-16);
 }
 
+.sidebar-version {
+  margin-top: auto;
+  padding: var(--s-12) var(--s-20);
+  border-top: 1px solid var(--border-soft);
+  color: var(--text-mute);
+  font-size: 11px;
+  text-align: center;
+}
+
+.reload-banner {
+  margin-bottom: var(--s-16);
+}
+
+.btn-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .nav-group {
   display: flex;
   flex-direction: column;
@@ -893,6 +916,12 @@ p { margin: 0; color: var(--text-dim); }
   color: var(--error);
 }
 
+.alert-warning {
+  background: var(--card-raise);
+  border-color: var(--warning);
+  color: var(--warning);
+}
+
 .alert-close {
   background: none;
   border: 0;
@@ -930,6 +959,84 @@ p { margin: 0; color: var(--text-dim); }
 
 .rule-designer-screen {
   gap: var(--s-16);
+}
+
+.mailflow-screen {
+  gap: var(--s-24);
+}
+
+.rule-condition-list,
+.rule-action-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-12);
+}
+
+.rule-condition,
+.rule-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--s-12);
+  padding: var(--s-12);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-md);
+  background: var(--card-raise);
+}
+
+.rule-condition > label,
+.rule-action > label,
+.sim-form > label,
+.rule-designer-screen > .card > label {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+  gap: var(--s-4);
+  color: var(--text-dim);
+}
+
+.field-error {
+  color: var(--error);
+  font-size: 12px;
+}
+
+.rule-textarea {
+  min-height: 72px;
+  padding: var(--s-8) var(--s-12);
+  resize: vertical;
+}
+
+.input-checkbox {
+  accent-color: var(--info-btn);
+}
+
+.mailbox-aliases-section {
+  padding: var(--s-12);
+}
+
+.mailbox-aliases-section ul {
+  margin: var(--s-8) 0 0;
+  padding-left: var(--s-20);
+  color: var(--text-dim);
+}
+
+.rule-flow-view {
+  --xy-background-color: var(--card);
+  --xy-background-pattern-dots-color: var(--border-soft);
+  --xy-node-background-color: var(--card-raise);
+  --xy-node-color: var(--text);
+  --xy-node-border: var(--border);
+  --xy-edge-stroke: var(--border-strong);
+  --xy-controls-button-background-color: var(--card-raise);
+  --xy-controls-button-color: var(--text-dim);
+  --xy-controls-button-border-color: var(--border-soft);
+}
+
+.rule-flow-canvas {
+  height: 320px;
+  background: var(--card);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-md);
 }
 
 .designer-grid {
@@ -987,6 +1094,12 @@ p { margin: 0; color: var(--text-dim); }
   font-family: var(--font-body);
   font-size: 13px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+textarea.input-text {
+  height: auto;
+  min-height: 72px;
+  padding: var(--s-8) var(--s-12);
 }
 
 .input-text:focus, .input-select:focus {

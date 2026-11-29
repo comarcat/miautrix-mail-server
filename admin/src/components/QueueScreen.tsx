@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { QueueItem, ApiResponse, QueueQueryParams } from '../types';
 import { AdminApiClient, apiClient as defaultClient } from '../api/client';
 import { ALL_DOMAINS } from '../utils/domainFilter';
+import { useConfirmDialog } from './common/useConfirmDialog';
 
 interface QueueScreenProps {
   client?: AdminApiClient;
@@ -14,6 +15,7 @@ export const QueueScreen: React.FC<QueueScreenProps> = ({
   pageSize = 20,
   domainFilter,
 }) => {
+  const { ask, dialog } = useConfirmDialog();
   const [items, setItems] = useState<QueueItem[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchInput, setSearchInput] = useState<string>('');
@@ -153,7 +155,7 @@ export const QueueScreen: React.FC<QueueScreenProps> = ({
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Are you sure you want to discard this message from queue?')) return;
+    if (!await ask({ title: 'Discard queued message', message: 'Are you sure you want to discard this message from queue?', tone: 'danger' })) return;
     try {
       await client.deleteQueueItem(id);
       setActionMessage('Message removed from queue');
@@ -188,6 +190,7 @@ export const QueueScreen: React.FC<QueueScreenProps> = ({
 
   return (
     <div className="screen-container queue-screen" data-testid="queue-screen">
+      {dialog}
       <div className="screen-header">
         <div className="header-titles">
           <h1 className="screen-title">Outbound Mail Queue</h1>
