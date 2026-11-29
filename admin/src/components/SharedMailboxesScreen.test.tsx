@@ -70,7 +70,7 @@ describe('SharedMailboxesScreen domain filter', () => {
     const dialog = screen.getByRole('dialog', { name: 'Delete shared folder' });
     const deleteButton = within(dialog).getByRole('button', { name: 'Delete' });
     expect(deleteButton).toBeDisabled();
-    fireEvent.change(within(dialog).getByLabelText('Type Projects to confirm'), { target: { value: 'Projects' } });
+    fireEvent.change(within(dialog).getByLabelText('Type Projects to continue'), { target: { value: 'Projects' } });
     expect(deleteButton).toBeEnabled();
   });
 });
