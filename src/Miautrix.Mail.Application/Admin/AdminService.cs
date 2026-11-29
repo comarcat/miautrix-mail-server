@@ -1616,7 +1616,7 @@ public sealed class AdminService : IAdminService
         var domain = await _db.Domains.FirstOrDefaultAsync(d => d.Id == domainId, ct)
             ?? throw new InvalidOperationException("Domain not found.");
 
-        _auth.AssertPermission(domain.TenantId, userId, "system.manage");
+        _auth.AssertPermission(domain.TenantId, userId, "domain.manage");
 
         if (request.MfaEnforced.HasValue)
             domain.MfaEnforced = request.MfaEnforced.Value;
@@ -1647,7 +1647,7 @@ public sealed class AdminService : IAdminService
         var domain = await _db.Domains.FirstOrDefaultAsync(d => d.Id == domainId, ct)
             ?? throw new InvalidOperationException("Domain not found.");
 
-        _auth.AssertPermission(domain.TenantId, userId, "system.manage");
+        _auth.AssertPermission(domain.TenantId, userId, "domain.manage");
 
         if (request.RejectScore.HasValue) domain.SpamRejectScore = ValidateScore(request.RejectScore.Value, 10.0, 25.0, "Reject score");
         if (request.QuarantineScore.HasValue) domain.SpamQuarantineScore = ValidateScore(request.QuarantineScore.Value, 6.0, 15.0, "Quarantine score");
@@ -1676,7 +1676,7 @@ public sealed class AdminService : IAdminService
         var domain = await _db.Domains.FirstOrDefaultAsync(d => d.Id == domainId, ct)
             ?? throw new InvalidOperationException("Domain not found.");
 
-        _auth.AssertPermission(domain.TenantId, userId, "system.manage");
+        _auth.AssertPermission(domain.TenantId, userId, "domain.manage");
 
         if (request.ScanningEnabled.HasValue) domain.MalwareScanningEnabled = request.ScanningEnabled.Value;
         if (request.BlockExecutables.HasValue) domain.MalwareBlockExecutables = request.BlockExecutables.Value;

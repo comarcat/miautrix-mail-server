@@ -38,9 +38,10 @@ mkdir -p "$TMP/upload/new"/{app,worker,cli,admin,webmail}
 for item in 'app/Miautrix.Mail.Web' 'worker/Miautrix.Mail.Worker' 'cli/Miautrix.Mail.Cli'; do touch "$TMP/upload/new/$item"; done
 for dir in app worker cli; do printf '{"tfm":"net10.0"}\n' > "$TMP/upload/new/$dir/test.runtimeconfig.json"; done
 touch "$TMP/upload/new/admin/index.html" "$TMP/upload/new/webmail/index.html"
-printf '{"id":"new","gitSha":"fixture","builtAtUtc":"2026-11-24T00:00:00Z","tfm":"net10.0"}\n' > "$TMP/upload/new/RELEASE.json"
+printf '{"id":"new","version":"2.5.0","gitSha":"fixture","builtAtUtc":"2026-11-24T00:00:00Z"}\n' > "$TMP/upload/new/RELEASE.json"
 "$SCRIPT" stage --release-id new --upload "$TMP/upload/new"
 [[ -f "$MIAUTRIX_ROOT/releases/new/app/Miautrix.Mail.Web" ]]
+grep -q '"version":"2.5.0"' "$MIAUTRIX_ROOT/releases/new/RELEASE.json"
 # Switch must atomically expose the new versioned directories as stable symlinks.
 "$SCRIPT" switch --release-id new
 [[ "$(link_value "$MIAUTRIX_ROOT/app")" == "$MIAUTRIX_ROOT/releases/new/app" ]]

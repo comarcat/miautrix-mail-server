@@ -41,7 +41,7 @@ function Test-PublishLayout([string]$Path) {
 }
 if ($LocalTest) {
     $id = Get-ReleaseId
-    if ($id -notmatch '^v2\.0\.0-[0-9a-f]+-\d{12}$') { throw "Release id format unexpected: $id" }
+    if ($id -notmatch '^v[A-Za-z0-9._-]+-[0-9a-f]+-\d{12}$') { throw "Release id format unexpected: $id" }
     $temp = Join-Path ([IO.Path]::GetTempPath()) "miautrix-release-layout-$([guid]::NewGuid().ToString('N'))"
     try {
         foreach ($d in @('app','worker','cli','admin','webmail')) { New-Item -ItemType Directory -Path (Join-Path $temp $d) -Force | Out-Null }
@@ -105,7 +105,9 @@ try {
     Copy-Item (Join-Path $Repo 'admin/dist') (Join-Path $PublishRoot 'admin') -Recurse
     Copy-Item (Join-Path $Repo 'webmail/dist') (Join-Path $PublishRoot 'webmail') -Recurse
     Test-PublishLayout $PublishRoot
-    $metadata = @{ id=$ReleaseId; gitSha=$head; builtAtUtc=[DateTime]::UtcNow.ToString('o'); tfm='net10.0' } | ConvertTo-Json
+    $version = (Select-String -Path (Join-Path $Repo 'CHANGELOG.md') -Pattern '^## \[([^\]]+)\]' |
+        Select-Object -First 1).Matches[0].Groups[1].Value
+    $metadata = @{ id=$ReleaseId; version=$version; gitSha=$head; builtAtUtc=[DateTime]::UtcNow.ToString('o') } | ConvertTo-Json
     Set-Content -Path (Join-Path $PublishRoot 'RELEASE.json') -Value $metadata -Encoding utf8
     $archive = Join-Path $Repo "publish/$ReleaseId.tar.gz"
     tar -czf $archive -C (Split-Path $PublishRoot) $ReleaseId

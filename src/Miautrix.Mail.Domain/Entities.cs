@@ -478,19 +478,6 @@ public class JobDeadLetter : TenantScopedEntityBase { }
 public class IdempotencyKey : TenantScopedEntityBase { }
 public class Deploy : TenantScopedEntityBase { }
 
-// Legacy tenant-scoped placeholders. Licensing moved to InstallationLicense and
-// InstallationLicenseEvent in the v2.4 licensing tables; retain these until a later contract release.
-[Obsolete("Legacy tenant-scoped shell. Use InstallationLicense.")]
-public class License : TenantScopedEntityBase { }
-[Obsolete("Legacy tenant-scoped shell. Use InstallationLicenseEvent.")]
-public class LicenseEntitlement : TenantScopedEntityBase { }
-[Obsolete("Legacy tenant-scoped shell. Use InstallationLicense.")]
-public class LicenseActivation : TenantScopedEntityBase { }
-[Obsolete("Legacy tenant-scoped shell. Use InstallationLicenseEvent.")]
-public class LicenseUsage : TenantScopedEntityBase { }
-[Obsolete("Legacy tenant-scoped shell. Use InstallationLicenseEvent.")]
-public class LicenseEvent : TenantScopedEntityBase { }
-
 public sealed class InstallationLicense : EntityBase
 {
     public int SingletonKey { get; set; } = 1;

@@ -50,7 +50,7 @@ public sealed class DomainListCommand : AsyncCommand<DomainListSettings>
         {
             try
             {
-                _authHelper.AssertPermission(tenant.Id, settings.UserId.Value, "domain.read");
+                _authHelper.AssertPermission(tenant.Id, settings.UserId.Value, "domain.view");
             }
             catch (Exception)
             {
