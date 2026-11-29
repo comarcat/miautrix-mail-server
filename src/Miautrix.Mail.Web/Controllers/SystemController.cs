@@ -16,12 +16,17 @@ public sealed class SystemController : ControllerBase
 {
     private readonly IAdminService _adminService;
     private readonly IRequestContextAccessor _context;
+    private readonly ReleaseInfo _releaseInfo;
 
-    public SystemController(IAdminService adminService, IRequestContextAccessor context)
+    public SystemController(IAdminService adminService, IRequestContextAccessor context, ReleaseInfo releaseInfo)
     {
         _adminService = adminService;
         _context = context;
+        _releaseInfo = releaseInfo;
     }
+
+    [HttpGet("version")]
+    public IResult GetVersion() => Results.Json(new ApiResponse<VersionDto>(_releaseInfo.Value), ApiJson.Options);
 
     [HttpGet("dashboard-summary")]
     [ProducesResponseType(typeof(ApiResponse<DashboardSummaryDto>), StatusCodes.Status200OK)]
@@ -48,7 +53,7 @@ public sealed class SystemController : ControllerBase
             cancellationToken);
 
         return Results.Json(
-            new ApiResponse<SystemInfoDto>(info),
+            new ApiResponse<SystemInfoDto>(info with { Version = _releaseInfo.Value.Version }),
             ApiJson.Options,
             statusCode: StatusCodes.Status200OK);
     }
@@ -85,3 +90,4 @@ public sealed class SystemController : ControllerBase
 }
 
 public sealed record BackupActionResult(bool Success, string Message);
+public sealed record VersionDto(string Version, string ReleaseId, string GitSha, string BuiltAtUtc);

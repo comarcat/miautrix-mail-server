@@ -19,6 +19,7 @@ public sealed class SessionAuthenticationTests(WebApplicationFactory<Miautrix.Ma
     [Theory]
     [InlineData("/api/v1/auth/me")]
     [InlineData("/api/v1/system/info")]
+    [InlineData("/api/v1/system/version")]
     [InlineData("/api/v1/mailboxes")]
     [InlineData("/api/v1/users")]
     public async Task Protected_route_categories_reject_missing_token(string path)

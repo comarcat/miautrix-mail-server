@@ -33,6 +33,8 @@ import {
   RuleWrite,
   RuleSimulationResult,
   AliasItem,
+  ReportSummary,
+  IdentityStatus,
 } from '../types';
 
 const guidPattern =
@@ -726,6 +728,29 @@ export class AdminApiClient {
 
   async getSystemInfo(): Promise<ApiResponse<SystemInfo>> {
     return this.request<ApiResponse<SystemInfo>>('/system/info');
+  }
+
+  async getReportSummary(range: string): Promise<ApiResponse<ReportSummary>> {
+    return this.request<ApiResponse<ReportSummary>>(`/admin/reports/summary?range=${encodeURIComponent(range)}`);
+  }
+
+  async getIdentityStatus(): Promise<ApiResponse<IdentityStatus>> {
+    return this.request<ApiResponse<IdentityStatus>>('/admin/identity/status');
+  }
+
+  async downloadReport(range: string, format: 'csv' | 'json'): Promise<void> {
+    const path = `/admin/reports/export?range=${encodeURIComponent(range)}&format=${format}`;
+    const headers: Record<string, string> = { Accept: format === 'csv' ? 'text/csv' : 'application/json' };
+    if (this.token) headers.Authorization = `Bearer ${this.token}`;
+    const response = await this.fetchWithRefresh(`${this.baseUrl}${path}`, { headers });
+    if (!response.ok) throw new Error(`API error (${response.status}): ${response.statusText}`);
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `mail-report-${range}.${format}`;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   async getSecuritySettings(): Promise<ApiResponse<SecuritySettings>> {

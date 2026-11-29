@@ -321,7 +321,7 @@ export interface TransportDashboardMetric {
   failed_attempts24h: number;
   total_attempts24h: number;
   retry_attempts24h: number;
-  delivery_success_rate24h: number;
+  delivery_success_rate24h: number | null;
   last_delivery_attempt_at?: string | null;
   last_delivery_response_code?: number | null;
   last_delivery_error?: string | null;
@@ -343,14 +343,46 @@ export interface DashboardSummary {
 }
 
 export interface SystemInfo {
-  version: string;
-  runtime: string;
-  database_status: string;
+  version: string | null;
+  runtime: string | null;
   uptime_seconds: number;
-  storage_used_bytes: number;
-  storage_total_bytes: number;
-  active_workers: number;
-  os_version: string;
+  os: string | null;
+  cpu_cores: number | null;
+}
+
+export interface ReportDay {
+  day: string;
+  inbound: number;
+  outbound: number;
+  delivered: number;
+  bounced: number;
+  rejected: number;
+  spam: number;
+}
+
+export interface ReportSummary {
+  range: string;
+  from: string;
+  to: string;
+  totals: {
+    inbound: number;
+    outbound: number;
+    delivered: number;
+    deferred: number;
+    bounced: number;
+    rejected: number;
+    spam: number;
+    quarantined: number;
+  };
+  series: ReportDay[];
+}
+
+export interface IdentityStatus {
+  local_accounts: number;
+  mfa_enforced_domains: number;
+  users_with_mfa: number;
+  app_passwords: number;
+  external_providers: 'not_available';
 }
 
 export interface SecuritySettings {

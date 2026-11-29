@@ -69,6 +69,8 @@ public interface IAdminService
     // System
     Task<DashboardSummaryDto> GetDashboardSummaryAsync(Guid tenantId, Guid userId, CancellationToken ct = default);
     Task<SystemInfoDto> GetSystemInfoAsync(Guid tenantId, Guid userId, CancellationToken ct = default);
+    Task<ReportSummaryDto> GetReportSummaryAsync(Guid tenantId, Guid userId, string range, CancellationToken ct = default);
+    Task<IdentityStatusDto> GetIdentityStatusAsync(Guid tenantId, Guid userId, CancellationToken ct = default);
     Task<IReadOnlyList<BackupJobDto>> GetBackupJobsAsync(Guid tenantId, Guid userId, CancellationToken ct = default);
     Task<BackupJobDto> CreateBackupAsync(Guid tenantId, Guid userId, CancellationToken ct = default);
     Task<IReadOnlyList<TenantDto>> ListTenantsAsync(Guid tenantId, Guid userId, CancellationToken ct = default);

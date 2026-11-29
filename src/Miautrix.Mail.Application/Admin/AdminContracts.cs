@@ -228,7 +228,7 @@ public sealed record TransportDashboardMetricDto(
     int FailedAttempts24h,
     int TotalAttempts24h,
     int RetryAttempts24h,
-    double DeliverySuccessRate24h,
+    double? DeliverySuccessRate24h,
     DateTimeOffset? LastDeliveryAttemptAt,
     int? LastDeliveryResponseCode,
     string? LastDeliveryError);
@@ -246,14 +246,29 @@ public sealed record DashboardSummaryDto(
     IReadOnlyList<TransportDashboardMetricDto> TransportBreakdown);
 
 public sealed record SystemInfoDto(
-    string Version,
-    string Runtime,
-    string DatabaseStatus,
+    string? Version,
     long UptimeSeconds,
-    long StorageUsedBytes,
-    long StorageTotalBytes,
-    int ActiveWorkers,
-    string OsVersion);
+    string? Os,
+    string? Runtime,
+    int? CpuCores);
+
+public sealed record ReportDayDto(string Day, int Inbound, int Outbound, int Delivered, int Bounced, int Rejected, int Spam);
+public sealed record ReportTotalsDto(int Inbound, int Outbound, int Delivered, int Deferred, int Bounced, int Rejected, int Spam, int Quarantined);
+public sealed record ReportSummaryDto(string Range, DateTimeOffset From, DateTimeOffset To, ReportTotalsDto Totals, IReadOnlyList<ReportDayDto> Series);
+public sealed record IdentityStatusDto(int LocalAccounts, int MfaEnforcedDomains, int UsersWithMfa, int AppPasswords, string ExternalProviders);
+
+public interface IRejectionStats
+{
+    Task<int> CountAsync(Guid tenantId, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default);
+    Task<IReadOnlyDictionary<DateOnly, int>> CountByDayAsync(Guid tenantId, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default);
+}
+
+public sealed class EmptyRejectionStats : IRejectionStats
+{
+    public Task<int> CountAsync(Guid tenantId, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default) => Task.FromResult(0);
+    public Task<IReadOnlyDictionary<DateOnly, int>> CountByDayAsync(Guid tenantId, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyDictionary<DateOnly, int>>(new Dictionary<DateOnly, int>());
+}
 
 public sealed record BackupJobDto(
     Guid Id,
