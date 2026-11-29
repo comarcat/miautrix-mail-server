@@ -56,6 +56,13 @@ Cleanup runs only after a successful verification marker. `cleanup --keep 2` ret
 - **After deploy:** run `messages reparse --tenant all` (dry run first) with `.env` loaded in a subshell; see `docs/HANDOFF-v2.1.md` and TROUBLESHOOTING §18.
 - **Before switching a domain to `direct`:** outbound port 25 reachable, PTR matches the EHLO name, SPF includes the server IP, DKIM TXT published (TROUBLESHOOTING §17).
 
+## v2.5 upgrade notes
+
+- **Migrations:** four forward-only migrations (`V25_Contract_LegacyLicenses`, `V25_Permissions_Domain`, `V25_MailRejectionEvents`, `V25_Folders_Origin`), so deploy with `-RunMigrations`. There are no new `.env` settings.
+- **Release metadata:** `RELEASE.json` now carries `version`, which the admin footer shows through `GET /api/v1/system/version`.
+- **nginx (one-time):** apply `docs/nginx-static-cache-snippet.md` so `index.html` is never cached. Otherwise browsers can keep the previous admin or webmail after a deploy.
+- **Smoke test:** pass `-ExpectedReleaseId <id>` to check that the deployed version matches.
+
 ## v2.4 upgrade notes
 
 - **Four idempotent migrations:** deploy with `-RunMigrations`.

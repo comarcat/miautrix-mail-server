@@ -1,6 +1,6 @@
 # Plan — Miautrix Mail Server v2.5
 
-**Status:** draft for owner approval, 2026-11-28. v2.4 is deployed (main `d9e3ef2`), licence active.
+**Status:** implemented and verified on `v25-integration` (2026-11-29). It awaits owner review; see `docs/HANDOFF-v2.5.md`.
 **Theme:** fixes and admin control. Outbound rules move to **v2.6**; IMAP4rev2 stays in **v3**.
 
 ## Owner decisions (2026-11-28)

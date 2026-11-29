@@ -2,6 +2,58 @@
 
 All notable changes to this project are documented here.
 
+## [2.5.0] - 2026-11-29
+
+Four idempotent migrations: deploy with `-RunMigrations`. There are no new `.env` settings.
+
+`V25_Contract_LegacyLicenses` drops the legacy tenant-scoped licence tables, which v2.4 no longer used. Handoff, with the owner steps (including a one-time nginx cache change): `docs/HANDOFF-v2.5.md`.
+
+### Added
+- **Admin → Spam & Bounces** (admin and owner only, behind a danger warning):
+  - **Spam & quarantine:** release (counts as approved) or delete permanently;
+  - **Hard bounces:** retry once or delete;
+  - **Rejected:** a log of SMTP/webhook rejections (who, when, why, reply code), with CSV export, kept 90 days (`V25_MailRejectionEvents`).
+
+  Every action needs confirmation and is audited.
+- **Admin → Shared Mailboxes → Folders:** move a custom folder, with its messages, to a user's mailbox (dry-run first), or delete it after typing its name. It uses the same service as the `folders shared-custom` CLI.
+- **Version:**
+  - the software version is shown at the bottom of the admin menu (`GET /api/v1/system/version`, from the deployed `RELEASE.json`);
+  - admin and webmail show a "New version available — Reload" banner after an update.
+- **Real data on Reports, Identity, System and Dashboard:**
+  - Reports have real counts for 24h/7d/30d/90d, a daily series and a real CSV/JSON export;
+  - Identity shows the real local accounts, MFA policy and app passwords, with SSO/SCIM "not available in this version";
+  - System shows the real version, uptime, OS, runtime and CPU cores, or "Unknown".
+
+### Changed
+- **No browser pop-ups:** webmail and admin use in-app dialogs for every confirmation and prompt, and tests forbid `prompt`/`confirm`/`alert`.
+- **Converted users:** when a deleted user's address becomes a shared mailbox, their personal folders are kept as folders of that shared mailbox (`folders.origin = converted_user`, migration `V25_Folders_Origin`). Creating new custom folders on shared mailboxes is still refused.
+- **Webmail shared mailboxes:** custom folders on a shared mailbox are shown read-only ("Ask an admin to move or delete this folder").
+- **Dashboard:**
+  - the delivery success rate shows "—" when there were no attempts;
+  - "Delivered 24h" counts only real deliveries.
+- **Permissions:**
+  - `V25_Permissions_Domain` makes sure existing tenants hold every permission the seeder grants owner and admin;
+  - new tests fail if a checked permission is missing from the catalogue or from the migrations.
+
+### Fixed
+- **Rule Designer and Aliases screens** now follow the admin's blue theme: several style classes were undefined.
+- **Webmail personal folders:**
+  - create, rename, move, delete and dropping messages work on your own mailbox, even while a shared mailbox is open;
+  - folders survive a reload and appear in IMAP.
+- **Domain MFA settings** checked a permission no role had (`system.manage`); now `domain.manage`.
+- **CLI `domain list --user`** checked `domain.read`; now `domain.view`.
+- **Admin System screen** no longer shows invented values (`1.0.0-rtm`, `Debian 12`, CPU count as "workers").
+- **Reports, Identity and Dashboard** no longer show invented numbers.
+- **`deploy-release.ps1 -LocalTest`** no longer fails on a hard-coded v2.0.0 release id. `RELEASE.json` now includes `version`.
+- **Smoke test** checks `/api/v1/system/version`, with an optional `-ExpectedReleaseId`.
+
+### Moved out
+- **v2.6:**
+  - outbound rules;
+  - Android access over the Cloudflare-only transport (recommendation first);
+  - a "Block sender domain" shortcut from the Rejected log.
+- **v3:** IMAP4rev2.
+
 ## [2.4.0] - 2026-11-28
 
 Five idempotent migrations: deploy with `-RunMigrations`. Two new optional `.env` settings, validated at boot:
