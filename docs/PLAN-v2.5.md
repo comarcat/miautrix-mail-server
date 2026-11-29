@@ -18,11 +18,11 @@
 ## Work packages
 
 ### WP1 — Admin theme CSS: Rule Designer and Aliases (S)
-- **Problem:** the Rule Designer (list, editor, flow view, test panel, warnings) and the Aliases screen plus the mailbox aliases section do not follow the admin light/dark themes; they were built with their own colours.
-- **Fix:** use only the existing theme variables and shared component classes, with no hard-coded colours. Check both themes and the narrow layout.
+- **Problem:** the Rule Designer (list, editor, flow view, test panel, warnings) and the Aliases screen plus the mailbox aliases section do not follow the admin's single blue theme (`admin.css` variables); they were built with their own colours.
+- **Fix:** use only the existing theme variables and shared component classes, with no hard-coded colours. Check the narrow layout too.
 - **Tests:**
   - a vitest guard fails on hex/rgb literals in those components;
-  - screenshots in both themes go into the PR notes.
+  - screenshots go into the PR notes.
 
 ### WP2 — Version at the bottom of the admin menu (S)
 - **API:** `GET /api/v1/system/version`, available to any signed-in admin user.
