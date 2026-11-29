@@ -441,6 +441,19 @@ public class QuarantineItem : TenantScopedEntityBase
     public DateTimeOffset? TrainedAt { get; set; }
     public bool IsDelivered { get; set; }
 }
+
+public class MailRejectionEvent : TenantScopedEntityBase
+{
+    public DateTimeOffset OccurredAt { get; set; } = DateTimeOffset.UtcNow;
+    public string Stage { get; set; } = "data";
+    public string Reason { get; set; } = "other";
+    public int ReplyCode { get; set; }
+    public string? RemoteIp { get; set; }
+    public string? MailFrom { get; set; }
+    public string? RcptTo { get; set; }
+    public Guid? RuleId { get; set; }
+    public string? RuleName { get; set; }
+}
 public class DkimKey : TenantScopedEntityBase
 {
     public string Selector { get; set; } = string.Empty;

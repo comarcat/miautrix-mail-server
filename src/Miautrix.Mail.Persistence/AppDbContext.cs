@@ -56,6 +56,7 @@ public class AppDbContext : DbContext
     public DbSet<SpamVerdict> SpamVerdicts => Set<SpamVerdict>();
     public DbSet<MalwareVerdict> MalwareVerdicts => Set<MalwareVerdict>();
     public DbSet<QuarantineItem> Quarantine => Set<QuarantineItem>();
+    public DbSet<MailRejectionEvent> MailRejectionEvents => Set<MailRejectionEvent>();
     public DbSet<DkimKey> DkimKeys => Set<DkimKey>();
     public DbSet<DomainDnsSetting> DomainDnsSettings => Set<DomainDnsSetting>();
 
@@ -599,6 +600,23 @@ public class AppDbContext : DbContext
             entity.Property(e => e.ReleasedAt).HasColumnName("released_at");
             entity.Property(e => e.TrainedAt).HasColumnName("trained_at");
             entity.Property(e => e.IsDelivered).HasColumnName("is_delivered");
+        });
+
+        modelBuilder.Entity<MailRejectionEvent>(entity =>
+        {
+            entity.ToTable("mail_rejection_events");
+            entity.Property(e => e.OccurredAt).HasColumnName("occurred_at");
+            entity.Property(e => e.Stage).HasColumnName("stage").IsRequired();
+            entity.Property(e => e.Reason).HasColumnName("reason").IsRequired();
+            entity.Property(e => e.ReplyCode).HasColumnName("reply_code");
+            entity.Property(e => e.RemoteIp).HasColumnName("remote_ip");
+            entity.Property(e => e.MailFrom).HasColumnName("mail_from");
+            entity.Property(e => e.RcptTo).HasColumnName("rcpt_to");
+            entity.Property(e => e.RuleId).HasColumnName("rule_id");
+            entity.Property(e => e.RuleName).HasColumnName("rule_name");
+            entity.HasIndex(e => new { e.TenantId, e.OccurredAt })
+                .HasDatabaseName("idx_mail_rejection_events_tenant_occurred")
+                .IsDescending(false, true);
         });
 
         ConfigureTenantScoped<DkimKey>(modelBuilder, "dkim_keys");

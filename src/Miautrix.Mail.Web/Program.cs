@@ -56,7 +56,7 @@ public class Program
             throw new InvalidOperationException("MIAUTRIX_DB_CONNECTION environment variable is required.");
         }
 
-        builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+        builder.Services.AddDbContextFactory<AppDbContext>(options => options.UseNpgsql(connectionString));
         builder.Services.AddSingleton(licensingOptions);
         builder.Services.AddRateLimiter(options => options.AddPolicy("discovery", context =>
             RateLimitPartition.GetFixedWindowLimiter(DiscoveryClientKey.From(context), _ => new FixedWindowRateLimiterOptions
@@ -143,6 +143,7 @@ public class Program
         builder.Services.AddScoped<ILicensingApiClient, LicensingApiClient>();
         builder.Services.AddScoped<ILicenseService, LicenseService>();
         builder.Services.AddHostedService<LicenseCheckinHostedService>();
+        builder.Services.AddHostedService<MailRejectionRetentionService>();
         builder.Services.AddScoped<MailFlowEngine>();
         builder.Services.AddScoped<IMailFlowEngine>(sp => sp.GetRequiredService<MailFlowEngine>());
 

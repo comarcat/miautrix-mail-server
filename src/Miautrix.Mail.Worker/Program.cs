@@ -130,8 +130,8 @@ var host = Host.CreateDefaultBuilder(args)
     .ConfigureServices(services =>
     {
         // Database
-        services.AddDbContext<AppDbContext>(options =>
-            options.UseNpgsql(connectionString), ServiceLifetime.Scoped);
+        services.AddDbContextFactory<AppDbContext>(options =>
+            options.UseNpgsql(connectionString));
         services.AddDataProtection().SetApplicationName("Miautrix.Mail").PersistKeysToFileSystem(new DirectoryInfo(keyRingPath));
         services.AddSingleton(licensingOptions);
         services.AddSingleton<ISecurityEventSink, InMemorySecurityEventSink>();
