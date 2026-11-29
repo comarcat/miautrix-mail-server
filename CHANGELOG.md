@@ -4,7 +4,7 @@ All notable changes to this project are documented here.
 
 ## [2.4.0] - 2026-11-28
 
-Four idempotent migrations: deploy with `-RunMigrations`. Two new optional `.env` settings, validated at boot:
+Five idempotent migrations: deploy with `-RunMigrations`. Two new optional `.env` settings, validated at boot:
 - `MIAUTRIX_LICENSING_URL` (default `https://licensing-api.miautrix.tech`);
 - `MIAUTRIX_LICENSE_COMMUNITY_MAX_USERS` (default `5`).
 

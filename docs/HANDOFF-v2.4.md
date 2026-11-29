@@ -22,7 +22,7 @@ Moved out of v2.4 by owner decision: admin "honesty" fixes for Reports, Identity
 
 ## Deploy
 
-- **Four forward-only, idempotent migrations:** deploy **with `-RunMigrations`**.
+- **Five forward-only, idempotent migrations** (the fifth, `V24_Permissions_LicenseAlias`, grants the new `license.manage` and `alias.*` permissions to existing owner and admin roles): deploy **with `-RunMigrations`**.
 - **New optional `.env` settings,** both validated at boot:
   - `MIAUTRIX_LICENSING_URL`, default `https://licensing-api.miautrix.tech`;
   - `MIAUTRIX_LICENSE_COMMUNITY_MAX_USERS`, default `5`.
