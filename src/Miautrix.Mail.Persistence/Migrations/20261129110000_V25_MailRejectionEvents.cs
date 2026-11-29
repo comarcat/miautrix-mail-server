@@ -40,11 +40,6 @@ namespace Miautrix.Mail.Persistence.Migrations;
                 });
 
             migrationBuilder.CreateIndex(
-                name: "idx_license_events_tenant_id",
-                table: "mail_rejection_events",
-                column: "tenant_id");
-
-            migrationBuilder.CreateIndex(
                 name: "idx_mail_rejection_events_tenant_occurred",
                 table: "mail_rejection_events",
                 columns: new[] { "tenant_id", "occurred_at" },

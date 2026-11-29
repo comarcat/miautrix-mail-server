@@ -19,6 +19,11 @@ import {
   DeleteMailboxRequest,
   DeleteMailboxResult,
   QuarantineItem,
+  MailReviewHeldItem,
+  MailReviewHeldDetail,
+  MailReviewBounce,
+  MailReviewRejection,
+  MailReviewActionResult,
   AuditLogItem,
   MailFlowRuleItem,
   DashboardSummary,
@@ -585,6 +590,98 @@ export class AdminApiClient {
     return this.request<void>(`/quarantine/${id}`, {
       method: 'DELETE',
     });
+  }
+
+  async acknowledgeMailReview(): Promise<void> {
+    await this.request<void>('/admin/mail-review/ack', { method: 'POST' });
+  }
+
+  async getMailReviewHeld(params: { status?: string; from?: string; to?: string;
+    q?: string; page?: number; pageSize?: number } = {}) {
+    return this.request<ApiResponse<MailReviewHeldItem[]>>(
+      `/admin/mail-review/held${this.mailReviewQuery(params)}`,
+    );
+  }
+
+  async getMailReviewHeldDetail(id: string) {
+    return this.request<ApiResponse<MailReviewHeldDetail>>(
+      `/admin/mail-review/held/${id}`,
+    );
+  }
+
+  async releaseMailReviewHeld(id: string) {
+    return this.request<void>(`/admin/mail-review/held/${id}/release`, {
+      method: 'POST',
+    });
+  }
+
+  async releaseMailReviewMany(ids: string[]) {
+    return this.request<ApiResponse<MailReviewActionResult[]>>(
+      '/admin/mail-review/held/release', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }),
+      },
+    );
+  }
+
+  async deleteMailReviewHeld(id: string) {
+    return this.request<void>(`/admin/mail-review/held/${id}`, { method: 'DELETE' });
+  }
+
+  async deleteMailReviewMany(ids: string[], confirm: string) {
+    return this.request<ApiResponse<MailReviewActionResult[]>>(
+      '/admin/mail-review/held/delete', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids, confirm }),
+      },
+    );
+  }
+
+  async getMailReviewBounces(params: { from?: string; to?: string; q?: string;
+    page?: number; pageSize?: number } = {}) {
+    return this.request<ApiResponse<MailReviewBounce[]>>(
+      `/admin/mail-review/bounces${this.mailReviewQuery(params)}`,
+    );
+  }
+
+  async retryMailReviewBounce(id: string) {
+    return this.request<void>(`/admin/mail-review/bounces/${id}/retry`, { method: 'POST' });
+  }
+
+  async deleteMailReviewBounce(id: string) {
+    return this.request<void>(`/admin/mail-review/bounces/${id}`, { method: 'DELETE' });
+  }
+
+  async getMailReviewRejections(params: { from?: string; to?: string; reason?: string;
+    sender_domain?: string; page?: number; pageSize?: number } = {}) {
+    return this.request<ApiResponse<MailReviewRejection[]>>(
+      `/admin/mail-review/rejections${this.mailReviewQuery(params)}`,
+    );
+  }
+
+  async exportMailReviewRejections(params: { from?: string; to?: string;
+    reason?: string; sender_domain?: string } = {}): Promise<Blob> {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value) query.set(key, value);
+    });
+    const response = await this.fetchWithRefresh(
+      `${this.baseUrl}/admin/mail-review/rejections/export?${query}`,
+      { headers: { Authorization: `Bearer ${this.token}` } },
+    );
+    if (!response.ok) throw new Error(`Export failed (${response.status})`);
+    return response.blob();
+  }
+
+  private mailReviewQuery(params: Record<string, string | number | undefined>): string {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== '') {
+        query.set(key === 'pageSize' ? 'page_size' : key, String(value));
+      }
+    });
+    const encoded = query.toString();
+    return encoded ? `?${encoded}` : '';
   }
 
   // Audit Logs

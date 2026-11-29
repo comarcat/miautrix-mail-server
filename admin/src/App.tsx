@@ -13,6 +13,7 @@ import { SecurityScreen } from './components/SecurityScreen';
 import { AntiSpamScreen } from './components/AntiSpamScreen';
 import { AntiMalwareScreen } from './components/AntiMalwareScreen';
 import { QuarantineScreen } from './components/QuarantineScreen';
+import { SpamBouncesScreen } from './components/SpamBouncesScreen';
 import { LogsScreen } from './components/LogsScreen';
 import { ReportsScreen } from './components/ReportsScreen';
 import { BackupScreen } from './components/BackupScreen';
@@ -35,6 +36,7 @@ export const App: React.FC = () => {
   const [domains, setDomains] = useState<string[]>([]);
   const [selectedDomain, setSelectedDomain] = useState<string>(ALL_DOMAINS);
   const [editingRule, setEditingRule] = useState<MailFlowRuleItem | null>(null);
+  const [permissions, setPermissions] = useState<string[]>([]);
 
   const loadDomains = React.useCallback(async () => {
     try {
@@ -63,6 +65,7 @@ export const App: React.FC = () => {
         if (res.data?.email) {
           setCurrentUserEmail(res.data.email);
         }
+        setPermissions((res.data as any)?.permissions ?? []);
         setMustChangePassword(readMustChangePassword(res.data));
         setIsAuthenticated(true);
         loadDomains();
@@ -136,6 +139,8 @@ export const App: React.FC = () => {
         return <AntiMalwareScreen selectedDomain={selectedDomain} />;
       case 'quarantine':
         return <QuarantineScreen domainFilter={selectedDomain} />;
+      case 'mail-review':
+        return <SpamBouncesScreen onBack={() => setActiveScreen('dashboard')} />;
       case 'logs':
         return <LogsScreen />;
       case 'reports':
@@ -181,6 +186,7 @@ export const App: React.FC = () => {
                 (res.data as any)?.mustChangePassword
               ),
             );
+            setPermissions((res.data as any)?.permissions ?? []);
             setIsAuthenticated(true);
             loadDomains();
           } catch {
@@ -221,6 +227,7 @@ export const App: React.FC = () => {
       domains={domains}
       selectedDomain={selectedDomain}
       onDomainChange={setSelectedDomain}
+      permissions={permissions}
     >
       {renderScreen()}
     </Layout>

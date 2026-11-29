@@ -24,9 +24,7 @@ public sealed class MailRejectionRetentionService : BackgroundService
             {
                 await using var scope = _scopeFactory.CreateAsyncScope();
                 var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-                var cutoff = DateTimeOffset.UtcNow.AddDays(-90);
-                await db.MailRejectionEvents.Where(item => item.OccurredAt < cutoff)
-                    .ExecuteDeleteAsync(stoppingToken);
+                await DeleteExpiredAsync(db, DateTimeOffset.UtcNow.AddDays(-90), stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -38,4 +36,8 @@ public sealed class MailRejectionRetentionService : BackgroundService
             }
         }
     }
+
+    public static Task<int> DeleteExpiredAsync(AppDbContext db, DateTimeOffset cutoff,
+        CancellationToken ct = default) => db.MailRejectionEvents
+        .Where(item => item.OccurredAt < cutoff).ExecuteDeleteAsync(ct);
 }

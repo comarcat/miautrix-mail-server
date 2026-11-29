@@ -56,7 +56,7 @@ public class Program
             throw new InvalidOperationException("MIAUTRIX_DB_CONNECTION environment variable is required.");
         }
 
-        builder.Services.AddDbContextFactory<AppDbContext>(options => options.UseNpgsql(connectionString));
+        builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
         builder.Services.AddSingleton(licensingOptions);
         builder.Services.AddRateLimiter(options => options.AddPolicy("discovery", context =>
             RateLimitPartition.GetFixedWindowLimiter(DiscoveryClientKey.From(context), _ => new FixedWindowRateLimiterOptions
@@ -137,6 +137,8 @@ public class Program
         builder.Services.AddScoped<SieveScriptService>();
         builder.Services.AddScoped<IAuthService, AuthService>();
         builder.Services.AddScoped<IAdminService, AdminService>();
+        builder.Services.AddScoped<MailReviewService>();
+        builder.Services.AddScoped<IRejectionStats, RejectionStats>();
         builder.Services.AddScoped<ILicenseQuotaService, LicenseQuotaEnforcer>();
         builder.Services.AddSingleton<IHardwareFingerprintProvider, LinuxHardwareFingerprintProvider>();
         builder.Services.AddSingleton<ILicensePublicKeyProvider, EmbeddedLicensePublicKeyProvider>();

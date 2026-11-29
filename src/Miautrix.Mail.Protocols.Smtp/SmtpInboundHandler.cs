@@ -7,14 +7,19 @@ using Miautrix.Mail.MailFlow;
 using Miautrix.Mail.Application.Mail.Mime;
 using Miautrix.Mail.Application.Mail;
 using Miautrix.Mail.Persistence;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Miautrix.Mail.Protocols.Smtp;
 
 public interface ISmtpInboundHandler
 {
     SmtpResponse HandleRcptTo(string recipientAddress, out Guid tenantId);
-    Task<(SmtpResponse Response, Guid TenantId)> HandleRcptToAsync(string recipientAddress, CancellationToken cancellationToken = default);
+    Task<(SmtpResponse Response, Guid TenantId)> HandleRcptToAsync(string recipientAddress,
+        CancellationToken cancellationToken = default);
+    Task<(SmtpResponse Response, Guid TenantId)> HandleRcptToWithContextAsync(
+        string recipientAddress, string? sender, string? remoteIp,
+        CancellationToken cancellationToken = default, string stage = "rcpt") =>
+        HandleRcptToAsync(recipientAddress, cancellationToken);
 
     Task<(SmtpResponse Response, SmtpQueueItem? QueueItem)> HandleDataAsync(
         Guid tenantId,
@@ -40,7 +45,7 @@ public sealed class SmtpInboundHandler : ISmtpInboundHandler
     private readonly IMailFlowEngine? _mailFlowEngine;
     private readonly IMimeMessageParser? _mimeParser;
     private readonly IRecipientResolver? _recipientResolver;
-    private readonly IDbContextFactory<AppDbContext>? _dbFactory;
+    private readonly IServiceScopeFactory? _scopeFactory;
 
     public SmtpInboundHandler(
         ISmtpDomainValidator domainValidator,
@@ -51,7 +56,7 @@ public sealed class SmtpInboundHandler : ISmtpInboundHandler
         IMailFlowEngine? mailFlowEngine = null,
         IMimeMessageParser? mimeParser = null,
         IRecipientResolver? recipientResolver = null,
-        IDbContextFactory<AppDbContext>? dbFactory = null)
+        IServiceScopeFactory? scopeFactory = null)
     {
         _domainValidator = domainValidator;
         _queueManager = queueManager;
@@ -61,10 +66,16 @@ public sealed class SmtpInboundHandler : ISmtpInboundHandler
         _mailFlowEngine = mailFlowEngine;
         _mimeParser = mimeParser;
         _recipientResolver = recipientResolver;
-        _dbFactory = dbFactory;
+        _scopeFactory = scopeFactory;
     }
 
-    public async Task<(SmtpResponse Response, Guid TenantId)> HandleRcptToAsync(string recipientAddress, CancellationToken cancellationToken = default)
+    public Task<(SmtpResponse Response, Guid TenantId)> HandleRcptToAsync(
+        string recipientAddress, CancellationToken cancellationToken = default) =>
+        HandleRcptToWithContextAsync(recipientAddress, null, null, cancellationToken);
+
+    public async Task<(SmtpResponse Response, Guid TenantId)> HandleRcptToWithContextAsync(
+        string recipientAddress, string? sender, string? remoteIp,
+        CancellationToken cancellationToken = default, string stage = "rcpt")
     {
         if (!_domainValidator.IsDomainLocal(recipientAddress, out var tenantId))
         {
@@ -75,8 +86,8 @@ public sealed class SmtpInboundHandler : ISmtpInboundHandler
         var resolved = await _recipientResolver.ResolveAsync(tenantId, recipientAddress, cancellationToken);
         if (resolved.Kind == RecipientResolutionKind.Unknown)
         {
-            _ = RecordRejectionAsync(tenantId, "rcpt", "unknown_recipient", 550,
-                null, recipientAddress, null);
+            _ = RecordRejectionAsync(tenantId, stage, "unknown_recipient", 550,
+                sender, recipientAddress, remoteIp);
             return (SmtpResponse.InvalidRecipient, tenantId);
         }
         return (SmtpResponse.Ok, tenantId);
@@ -196,8 +207,13 @@ public sealed class SmtpInboundHandler : ISmtpInboundHandler
                     AuthResult(authResults, "spf"), AuthResult(authResults, "dkim"), AuthResult(authResults, "dmarc"), clientIp?.ToString() ?? string.Empty), cancellationToken);
                 if (result.Reject is { } reject)
                 {
-                    _ = RecordRejectionAsync(tenantId, Stage(path), "rule", reject.SmtpCode,
-                        sender, recipient, clientIp?.ToString(), result.Rules.FirstOrDefault(trace => trace.Matched)?.RuleName);
+                    var rejectRule = result.Rules.FirstOrDefault(trace => trace.Matched);
+                    var rejectionReason = rejectRule?.RuleName.StartsWith(
+                        "Block sender domain:", StringComparison.OrdinalIgnoreCase) == true
+                        ? "block_rule" : "rule";
+                    _ = RecordRejectionAsync(tenantId, Stage(path), rejectionReason,
+                        reject.SmtpCode, sender, recipient, clientIp?.ToString(),
+                        rejectRule?.RuleName, rejectRule?.RuleId);
                     return (new SmtpResponse(reject.SmtpCode, reject.EnhancedCode, reject.Message), null);
                 }
             }
@@ -226,12 +242,14 @@ public sealed class SmtpInboundHandler : ISmtpInboundHandler
         path == InboundMailPath.CloudflareWebhook ? "webhook" : "data";
 
     private async Task RecordRejectionAsync(Guid tenantId, string stage, string reason, int code,
-        string? sender, string? recipient, string? remoteIp, string? ruleName = null)
+        string? sender, string? recipient, string? remoteIp, string? ruleName = null,
+        Guid? ruleId = null)
     {
-        if (_dbFactory is null || tenantId == Guid.Empty) return;
+        if (_scopeFactory is null || tenantId == Guid.Empty) return;
         try
         {
-            await using var db = await _dbFactory.CreateDbContextAsync();
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             db.MailRejectionEvents.Add(new MailRejectionEvent
             {
                 TenantId = tenantId,
@@ -242,6 +260,7 @@ public sealed class SmtpInboundHandler : ISmtpInboundHandler
                 RemoteIp = remoteIp,
                 MailFrom = sender,
                 RcptTo = recipient,
+                RuleId = ruleId,
                 RuleName = ruleName
             });
             await db.SaveChangesAsync();

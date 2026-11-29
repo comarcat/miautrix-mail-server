@@ -131,7 +131,8 @@ public sealed class InboundController : ControllerBase
                 "inbound_relay_denied", "Relay access denied.");
         }
 
-        var (recipientResponse, resolvedTenantId) = await _inboundHandler.HandleRcptToAsync(envelopeTo, cancellationToken);
+        var (recipientResponse, resolvedTenantId) = await _inboundHandler.HandleRcptToWithContextAsync(
+            envelopeTo, envelopeFrom, ClientIp(), cancellationToken, "webhook");
         if (!recipientResponse.IsSuccess || resolvedTenantId != tenantId)
             return Results.Text(recipientResponse.ToSmtpString(), statusCode: recipientResponse.Code, contentType: "text/plain");
 
