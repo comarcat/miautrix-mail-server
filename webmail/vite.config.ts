@@ -1,9 +1,19 @@
 /// <reference types="vitest" />
-import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vitest/config';
+import { execSync } from 'node:child_process';
+
+const buildId = process.env.VITE_BUILD_ID ?? (() => {
+  try {
+    return execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim();
+  } catch {
+    return 'dev';
+  }
+})();
 
 export default defineConfig({
   plugins: [react()],
+  define: { 'import.meta.env.VITE_BUILD_ID': JSON.stringify(buildId) },
   test: {
     globals: true,
     environment: 'jsdom',

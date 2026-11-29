@@ -33,6 +33,10 @@ public sealed record CreateFolderRequest(
 public sealed record UpdateFolderParentRequest(
     Guid? ParentId);
 
+public sealed record RenameFolderRequest(string Name);
+
+public sealed record MoveMessageToMailboxRequest(Guid TargetMailboxId, Guid TargetFolderId);
+
 public sealed record MessageSummaryDto(
     Guid Id,
     Guid MailboxId,

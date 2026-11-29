@@ -26,7 +26,7 @@ export function ConfirmDialog({
   useEffect(() => {
     if (!open) return;
     setValue(input?.initialValue ?? '');
-    (input ? inputRef.current : cancelRef.current)?.focus();
+    ((input || requireText) ? inputRef.current : cancelRef.current)?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onCancel();
       if (event.key === 'Enter' && valid) {
@@ -34,7 +34,7 @@ export function ConfirmDialog({
         void onConfirm(input || requireText ? value : undefined);
       }
       if (event.key === 'Tab') {
-        const first = inputRef.current ?? cancelRef.current;
+        const first = (input || requireText) ? inputRef.current : cancelRef.current;
         const last = document.getElementById(`${titleId}-confirm`);
         if (event.shiftKey && document.activeElement === first) {
           event.preventDefault();

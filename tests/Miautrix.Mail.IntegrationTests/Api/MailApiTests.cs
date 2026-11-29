@@ -133,6 +133,12 @@ public sealed class MailApiTests : IClassFixture<WebApplicationFactory<Miautrix.
         try
         {
             using var client = _factory.CreateClient();
+            using (var provision = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/mailboxes/{mailboxId}/folders"))
+            {
+                global::Miautrix.Mail.IntegrationTests.TestSessionHelper.Attach(provision, tenantId, userId);
+                using var provisionResponse = await client.SendAsync(provision);
+                Assert.Equal(HttpStatusCode.OK, provisionResponse.StatusCode);
+            }
             async Task<HttpResponseMessage> Create(Guid targetMailboxId, string name, Guid? parent = null)
             {
                 var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/mailboxes/{targetMailboxId}/folders")
@@ -150,11 +156,114 @@ public sealed class MailApiTests : IClassFixture<WebApplicationFactory<Miautrix.
             using var rootJson = JsonDocument.Parse(rootBody);
             var rootId = rootJson.RootElement.GetProperty("data").GetProperty("id").GetGuid();
 
+            var sharedMessageId = Guid.NewGuid();
+            await using (var seedSharedMessage = CreateContext())
+            {
+                seedSharedMessage.Messages.Add(new Message
+                {
+                    Id = sharedMessageId, TenantId = tenantId, MailboxId = sharedMailboxId,
+                    FolderId = legacySharedFolderId, Sender = "sender@example.test",
+                    Recipient = "shared-folders@testdomain.com", Subject = "Move from shared",
+                    Date = DateTimeOffset.UtcNow, ContentHash = Guid.NewGuid().ToString("N"),
+                    StoragePath = "test/shared-move", SizeBytes = 1, Uid = 11,
+                    CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+                });
+                await seedSharedMessage.SaveChangesAsync();
+            }
+            using (var moveFromShared = new HttpRequestMessage(HttpMethod.Post,
+                $"/api/v1/mailboxes/{sharedMailboxId}/messages/{sharedMessageId}/move-to-mailbox")
+            {
+                Content = new StringContent(JsonSerializer.Serialize(new
+                {
+                    target_mailbox_id = mailboxId,
+                    target_folder_id = rootId
+                }), Encoding.UTF8, "application/json")
+            })
+            {
+                moveFromShared.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+                global::Miautrix.Mail.IntegrationTests.TestSessionHelper.Attach(moveFromShared, tenantId, userId);
+                using var moveResponse = await client.SendAsync(moveFromShared);
+                Assert.Equal(HttpStatusCode.OK, moveResponse.StatusCode);
+            }
+
             using var nestedResponse = await Create(mailboxId, "Nested", rootId);
             Assert.Equal(HttpStatusCode.OK, nestedResponse.StatusCode);
             using var nestedJson = JsonDocument.Parse(await nestedResponse.Content.ReadAsStringAsync());
             var nestedId = nestedJson.RootElement.GetProperty("data").GetProperty("id").GetGuid();
             Assert.Equal(rootId, nestedJson.RootElement.GetProperty("data").GetProperty("parent_id").GetGuid());
+
+            using (var renameRequest = new HttpRequestMessage(HttpMethod.Patch, $"/api/v1/mailboxes/{mailboxId}/folders/{nestedId}/name")
+            {
+                Content = new StringContent(JsonSerializer.Serialize(new { name = "RenamedNested" }), Encoding.UTF8, "application/json")
+            })
+            {
+                renameRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+                global::Miautrix.Mail.IntegrationTests.TestSessionHelper.Attach(renameRequest, tenantId, userId);
+                using var renameResponse = await client.SendAsync(renameRequest);
+                Assert.Equal(HttpStatusCode.OK, renameResponse.StatusCode);
+            }
+
+            using (var moveRequest = new HttpRequestMessage(HttpMethod.Patch, $"/api/v1/mailboxes/{mailboxId}/folders/{nestedId}/parent")
+            {
+                Content = new StringContent(JsonSerializer.Serialize(new { parent_id = (Guid?)null }), Encoding.UTF8, "application/json")
+            })
+            {
+                moveRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+                global::Miautrix.Mail.IntegrationTests.TestSessionHelper.Attach(moveRequest, tenantId, userId);
+                using var moveResponse = await client.SendAsync(moveRequest);
+                Assert.Equal(HttpStatusCode.OK, moveResponse.StatusCode);
+            }
+
+            var emptyFolderResponse = await Create(mailboxId, "EmptyDelete");
+            using (emptyFolderResponse)
+            {
+                using var emptyJson = JsonDocument.Parse(await emptyFolderResponse.Content.ReadAsStringAsync());
+                var emptyId = emptyJson.RootElement.GetProperty("data").GetProperty("id").GetGuid();
+                using var deleteRequest = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/mailboxes/{mailboxId}/folders/{emptyId}");
+                deleteRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+                global::Miautrix.Mail.IntegrationTests.TestSessionHelper.Attach(deleteRequest, tenantId, userId);
+                using var deleteResponse = await client.SendAsync(deleteRequest);
+                Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
+            }
+
+            var populatedFolderResponse = await Create(mailboxId, "DeleteWithMessages");
+            using (populatedFolderResponse)
+            {
+                using var populatedJson = JsonDocument.Parse(await populatedFolderResponse.Content.ReadAsStringAsync());
+                var populatedId = populatedJson.RootElement.GetProperty("data").GetProperty("id").GetGuid();
+                var messageId = Guid.NewGuid();
+                Guid inboxId;
+                await using (var seed = CreateContext())
+                {
+                    inboxId = await seed.Folders.Where(folder => folder.TenantId == tenantId && folder.MailboxId == mailboxId && folder.Role == "inbox")
+                        .Select(folder => folder.Id).SingleAsync();
+                    seed.Messages.Add(new Message
+                    {
+                        Id = messageId, TenantId = tenantId, MailboxId = mailboxId, FolderId = inboxId,
+                        Sender = "sender@example.test", Recipient = "folders-test@testdomain.com", Subject = "Folder delete",
+                        Date = DateTimeOffset.UtcNow, ContentHash = Guid.NewGuid().ToString("N"), StoragePath = "test/folder-delete",
+                        SizeBytes = 1, Uid = 1, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+                    });
+                    await seed.SaveChangesAsync();
+                }
+                using (var moveMessage = new HttpRequestMessage(HttpMethod.Post,
+                    $"/api/v1/mailboxes/{mailboxId}/messages/{messageId}/move")
+                {
+                    Content = new StringContent(JsonSerializer.Serialize(new { target_folder_id = populatedId }),
+                        Encoding.UTF8, "application/json")
+                })
+                {
+                    moveMessage.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+                    global::Miautrix.Mail.IntegrationTests.TestSessionHelper.Attach(moveMessage, tenantId, userId);
+                    using var moveResponse = await client.SendAsync(moveMessage);
+                    Assert.Equal(HttpStatusCode.OK, moveResponse.StatusCode);
+                }
+                using var deleteRequest = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/mailboxes/{mailboxId}/folders/{populatedId}");
+                deleteRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+                global::Miautrix.Mail.IntegrationTests.TestSessionHelper.Attach(deleteRequest, tenantId, userId);
+                using var deleteResponse = await client.SendAsync(deleteRequest);
+                Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
+            }
 
             using var duplicateResponse = await Create(mailboxId, "Projects");
             Assert.Equal(HttpStatusCode.BadRequest, duplicateResponse.StatusCode);
@@ -172,13 +281,23 @@ public sealed class MailApiTests : IClassFixture<WebApplicationFactory<Miautrix.
             using var parentResponse = await client.SendAsync(parentRequest);
             Assert.Equal(HttpStatusCode.BadRequest, parentResponse.StatusCode);
 
+            using var sharedDelete = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/mailboxes/{sharedMailboxId}/folders/{legacySharedFolderId}");
+            sharedDelete.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+            global::Miautrix.Mail.IntegrationTests.TestSessionHelper.Attach(sharedDelete, tenantId, userId);
+            using var sharedDeleteResponse = await client.SendAsync(sharedDelete);
+            Assert.Equal(HttpStatusCode.BadRequest, sharedDeleteResponse.StatusCode);
+
             using var listRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/mailboxes/{mailboxId}/folders");
             global::Miautrix.Mail.IntegrationTests.TestSessionHelper.Attach(listRequest, tenantId, userId);
             using var listResponse = await client.SendAsync(listRequest);
             Assert.Equal(HttpStatusCode.OK, listResponse.StatusCode);
             using var listJson = JsonDocument.Parse(await listResponse.Content.ReadAsStringAsync());
-            Assert.Contains(listJson.RootElement.GetProperty("data").EnumerateArray(), item => item.GetProperty("id").GetGuid() == rootId);
-            Assert.Contains(listJson.RootElement.GetProperty("data").EnumerateArray(), item => item.GetProperty("id").GetGuid() == nestedId);
+            var foldersAfterReload = listJson.RootElement.GetProperty("data").EnumerateArray().ToArray();
+            Assert.Contains(foldersAfterReload, item => item.GetProperty("id").GetGuid() == rootId);
+            var reloadedNested = Assert.Single(foldersAfterReload, item => item.GetProperty("id").GetGuid() == nestedId);
+            Assert.Equal("RenamedNested", reloadedNested.GetProperty("name").GetString());
+            Assert.True(!reloadedNested.TryGetProperty("parent_id", out var parentId)
+                || parentId.ValueKind == JsonValueKind.Null);
         }
         finally
         {

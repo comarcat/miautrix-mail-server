@@ -958,6 +958,14 @@ h3 { font-size: 26px; line-height: 1.12; letter-spacing: -0.26px; }
   overflow: hidden;
 }
 
+.wm-confirm-dialog { width: min(480px, 100%); }
+.wm-confirm-dialog-body { display: grid; gap: 16px; padding: 18px; color: var(--neutral-body); }
+.wm-confirm-dialog-body label { display: grid; gap: 6px; color: var(--neutral-label); }
+.wm-confirm-dialog-body input { width: 100%; padding: 10px; border: 1px solid var(--neutral-border); border-radius: 5px; font: inherit; }
+.wm-confirm-dialog .wm-modal-footer { justify-content: flex-end; }
+.wm-confirm-dialog .danger { color: var(--surface-card); background: var(--accent-ruby); border-color: var(--accent-ruby); }
+.wm-folder-readonly-hint { padding: 0 16px 6px 42px; color: var(--neutral-body); font-size: 11px; }
+
 .wm-modal-header,
 .wm-modal-footer {
   display: flex;

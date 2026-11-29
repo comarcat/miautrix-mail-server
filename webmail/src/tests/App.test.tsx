@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import App from '../App';
 import { webmailClient } from '../components/WebmailApiClient';
@@ -168,28 +168,69 @@ describe('Webmail SPA UI Flow', () => {
       expect(readingPane.textContent).toContain('To: alex.vance@miautrix.org');
     });
 
+    it('shows the reload banner when the API build id differs and checks again on focus', async () => {
+      const versionSpy = vi.spyOn(webmailClient, 'getSystemVersion').mockResolvedValue({
+        data: { version: '2.5.0', release_id: 'new', git_sha: 'different-build-id', built_at_utc: '' },
+      });
+      render(<App />);
+      await screen.findByRole('status');
+      expect(screen.getByText('A new version is available')).toBeInTheDocument();
+      fireEvent(window, new Event('focus'));
+      await waitFor(() => expect(versionSpy).toHaveBeenCalledTimes(2));
+    });
+
     it('creates personal folders in the primary mailbox while a shared mailbox is open', async () => {
+      const primaryFolders: any[] = [
+        { id: 'pi', name: 'Inbox', role: 'inbox' }, { id: 'ps', name: 'Sent', role: 'sent' },
+        { id: 'pd', name: 'Drafts', role: 'drafts' }, { id: 'pa', name: 'Archive', role: 'archive' },
+        { id: 'pj', name: 'Junk', role: 'junk' }, { id: 'pt', name: 'Trash', role: 'trash' },
+      ];
       vi.spyOn(webmailClient, 'getMailboxes').mockResolvedValue({ data: [
         { id: 'primary', address: 'alex.vance@miautrix.org', kind: 'user' } as any,
         { id: 'sales', address: 'sales@miautrix.org', kind: 'shared', accessLevel: 'write' } as any,
       ] });
       vi.spyOn(webmailClient, 'getFolders').mockImplementation(async (mailboxId) => ({ data: mailboxId === 'primary'
-        ? [
-          { id: 'pi', name: 'Inbox', role: 'inbox' }, { id: 'ps', name: 'Sent', role: 'sent' },
-          { id: 'pd', name: 'Drafts', role: 'drafts' }, { id: 'pa', name: 'Archive', role: 'archive' },
-          { id: 'pj', name: 'Junk', role: 'junk' }, { id: 'pt', name: 'Trash', role: 'trash' },
-        ]
+        ? [...primaryFolders]
         : [ { id: 'si', name: 'Inbox', role: 'inbox' }, { id: 'sc', name: 'Shared custom', role: 'custom' } ] } as any));
-      const createFolder = vi.spyOn(webmailClient, 'createFolder').mockResolvedValue({ data: {} as any });
+      const createFolder = vi.spyOn(webmailClient, 'createFolder').mockImplementation(async (_mailboxId, name, parentId) => {
+        primaryFolders.push({ id: 'personal-created', name, role: 'custom', parentId, mailboxId: 'primary' });
+        return { data: {} as any };
+      });
+      const renameFolder = vi.spyOn(webmailClient, 'renameFolder').mockResolvedValue({ data: {} as any });
+      const deleteFolder = vi.spyOn(webmailClient, 'deleteFolder').mockResolvedValue(undefined);
+      const moveMessageToMailbox = vi.spyOn(webmailClient, 'moveMessageToMailbox').mockResolvedValue(undefined);
       render(<App />);
       await waitFor(() => expect(screen.getByRole('navigation', { name: /main navigation/i })).toBeInTheDocument());
       const inboxLinks = screen.getAllByRole('link', { name: /Inbox/ });
       fireEvent.click(inboxLinks[inboxLinks.length - 1]);
+      fireEvent.contextMenu(screen.getByRole('link', { name: /Shared custom/ }));
+      expect(screen.queryByRole('dialog', { name: /personal folder/i })).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: '+' }));
       expect(screen.getByRole('dialog', { name: /create personal folder/i })).toBeInTheDocument();
       fireEvent.change(screen.getByLabelText(/folder name/i), { target: { value: 'System Notifications' } });
       fireEvent.click(screen.getByRole('button', { name: 'Create' }));
       await waitFor(() => expect(createFolder).toHaveBeenCalledWith('primary', 'System Notifications', null));
+      const personalFolder = await screen.findByRole('link', { name: /System Notifications/ });
+      const transfer = {
+        setData: vi.fn(),
+        getData: (type: string) => type === 'text/plain' ? 'shared-message' : '',
+        effectAllowed: 'move',
+      };
+      fireEvent.dragStart(document.querySelector('.msg-item')!, { dataTransfer: transfer });
+      fireEvent.drop(personalFolder, { dataTransfer: transfer });
+      await waitFor(() => expect(moveMessageToMailbox).toHaveBeenCalledWith(
+        'sales', 'shared-message', 'primary', 'personal-created',
+      ));
+      fireEvent.contextMenu(personalFolder);
+      fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+      await waitFor(() => expect(renameFolder).toHaveBeenCalledWith('primary', 'personal-created', 'System Notifications'));
+      fireEvent.contextMenu(screen.getByRole('link', { name: /System Notifications/ }));
+      const folderDialog = screen.getByRole('dialog', { name: /move personal folder/i });
+      fireEvent.click(within(folderDialog).getByRole('button', { name: 'Delete' }));
+      await screen.findByRole('dialog', { name: 'Delete folder' });
+      expect(screen.getByRole('button', { name: 'Confirm' })).toHaveClass('danger');
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+      await waitFor(() => expect(deleteFolder).toHaveBeenCalledWith('primary', 'personal-created'));
       createFolder.mockRejectedValueOnce(new Error('Duplicate folder name'));
       fireEvent.click(screen.getByRole('button', { name: '+' }));
       fireEvent.change(screen.getByLabelText(/folder name/i), { target: { value: 'System Notifications' } });
@@ -199,7 +240,8 @@ describe('Webmail SPA UI Flow', () => {
       const text = sidebar.textContent ?? '';
       expect(text.indexOf('Inbox')).toBeLessThan(text.indexOf('Personal Folders'));
       expect(text.indexOf('Personal Folders')).toBeLessThan(text.indexOf('Shared Mailboxes'));
-      expect(text).not.toContain('Shared custom');
+      expect(text).toContain('Shared custom');
+      expect(text).toContain('Ask an admin to move or delete this folder');
     });
 
     it('navigates to Compose view when New Message is clicked', async () => {

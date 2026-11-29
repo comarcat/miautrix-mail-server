@@ -300,6 +300,11 @@ export class WebmailApiClient {
     return this.normalizeArray<Mailbox>(res);
   }
 
+  async getSystemVersion(): Promise<{ data: { version: string; release_id: string; git_sha: string; built_at_utc: string } }> {
+    const res = await this.request<any>('/system/version');
+    return res;
+  }
+
   async getMessages(mailboxId: string, folderId: string, params: { search?: string; limit?: number; cursor?: string } = {}): Promise<{ data: EmailMessage[] }> {
     const query = new URLSearchParams();
     query.set('folder_id', folderId);
@@ -411,6 +416,19 @@ export class WebmailApiClient {
     return { data: true };
   }
 
+  async moveMessageToMailbox(
+    mailboxId: string,
+    messageId: string,
+    targetMailboxId: string,
+    targetFolderId: string,
+  ): Promise<void> {
+    await this.request<any>(`/mailboxes/${mailboxId}/messages/${messageId}/move-to-mailbox`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ target_mailbox_id: targetMailboxId, target_folder_id: targetFolderId }),
+    });
+  }
+
   async deleteMessage(mailboxId: string, messageId: string, permanent: boolean = false): Promise<{ data: boolean }> {
     const url = `/mailboxes/${mailboxId}/messages/${messageId}?permanent=${permanent ? 'true' : 'false'}`;
     await this.request<any>(url, {
@@ -441,6 +459,15 @@ export class WebmailApiClient {
       body: JSON.stringify({ parent_id: parentId }),
     });
 
+    return { data: res?.data ?? res };
+  }
+
+  async renameFolder(mailboxId: string, folderId: string, name: string): Promise<{ data: Mailbox }> {
+    const res = await this.request<any>(`/mailboxes/${mailboxId}/folders/${folderId}/name`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
     return { data: res?.data ?? res };
   }
 
