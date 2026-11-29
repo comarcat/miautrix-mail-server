@@ -34,6 +34,9 @@ public interface IAdminService
     Task<IReadOnlyList<SharedMailboxDto>> ListSharedMailboxesAsync(Guid tenantId, Guid userId, CancellationToken ct = default);
     Task<SharedMailboxDto?> GetSharedMailboxAsync(Guid tenantId, Guid userId, Guid mailboxId, CancellationToken ct = default);
     Task<SharedMailboxDto> UpdateSharedMailboxDelegatesAsync(Guid tenantId, Guid userId, Guid mailboxId, IReadOnlyList<MailboxDelegateRequest> delegates, CancellationToken ct = default);
+    Task<IReadOnlyList<SharedFolderDto>?> ListSharedFoldersAsync(Guid tenantId, Guid userId, Guid mailboxId, CancellationToken ct = default);
+    Task<SharedFolderMoveResult?> MoveSharedFolderAsync(Guid tenantId, Guid userId, Guid mailboxId, Guid folderId, MoveSharedFolderRequest request, CancellationToken ct = default);
+    Task<bool> DeleteSharedFolderAsync(Guid tenantId, Guid userId, Guid mailboxId, Guid folderId, string confirmName, CancellationToken ct = default);
     Task<ResetPasswordResult?> ResetPasswordAsync(Guid tenantId, Guid userId, Guid targetUserId, ResetPasswordRequest request, CancellationToken ct = default);
     Task<bool> DeleteUserAsync(Guid tenantId, Guid userId, Guid targetUserId, CancellationToken ct = default);
 

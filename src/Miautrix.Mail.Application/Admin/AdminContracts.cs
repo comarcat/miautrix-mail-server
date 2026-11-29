@@ -116,6 +116,11 @@ public sealed record CreateSharedMailboxRequest(
     long? QuotaBytes = 10737418240,
     IReadOnlyList<MailboxDelegateRequest>? Delegates = null);
 
+public sealed record SharedFolderDto(Guid Id, Guid MailboxId, string Name, string Path,
+    int MessageCount, string? Origin, Guid? ParentId);
+public sealed record MoveSharedFolderRequest(Guid TargetMailboxId, bool DryRun);
+public sealed record SharedFolderMoveResult(int FolderCount, int MessageCount, bool DryRun);
+
 public sealed record CreateUserRequest(
     string Email,
     string Name,

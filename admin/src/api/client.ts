@@ -12,6 +12,7 @@ import {
   ResetPasswordRequest,
   ResetPasswordResult,
   SharedMailbox,
+  SharedFolderItem,
   CreateSharedMailboxRequest,
   MailboxDelegateRequest,
   OrphanMailboxItem,
@@ -483,6 +484,23 @@ export class AdminApiClient {
         body: JSON.stringify({ delegates }),
       },
     );
+  }
+
+  async getSharedFolders(mailboxId: string): Promise<ApiResponse<SharedFolderItem[]>> {
+    return this.request<ApiResponse<SharedFolderItem[]>>(`/admin/shared-mailboxes/${mailboxId}/folders`);
+  }
+
+  async moveSharedFolder(mailboxId: string, folderId: string, targetMailboxId: string, dryRun: boolean) {
+    return this.request<ApiResponse<{ folder_count: number; message_count: number; dry_run: boolean }>>(
+      `/admin/shared-mailboxes/${mailboxId}/folders/${folderId}/move`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target_mailbox_id: targetMailboxId, dry_run: dryRun }),
+      },
+    );
+  }
+
+  async deleteSharedFolder(mailboxId: string, folderId: string, confirmName: string): Promise<void> {
+    return this.request<void>(`/admin/shared-mailboxes/${mailboxId}/folders/${folderId}?confirm_name=${encodeURIComponent(confirmName)}`, { method: 'DELETE' });
   }
 
   // Orphan mailboxes

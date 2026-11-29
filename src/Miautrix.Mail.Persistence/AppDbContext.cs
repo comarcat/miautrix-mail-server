@@ -257,6 +257,7 @@ public class AppDbContext : DbContext
             entity.Property(e => e.MailboxId).HasColumnName("mailbox_id");
             entity.Property(e => e.Name).HasColumnName("name").IsRequired();
             entity.Property(e => e.Role).HasColumnName("role").IsRequired();
+            entity.Property(e => e.Origin).HasColumnName("origin");
             entity.Property(e => e.ParentId).HasColumnName("parent_id");
             entity.Property(e => e.UidNext).HasColumnName("uid_next");
             entity.Property(e => e.UidValidity).HasColumnName("uid_validity").HasDefaultValueSql("nextval('imap_uid_validity_seq')").ValueGeneratedOnAdd();

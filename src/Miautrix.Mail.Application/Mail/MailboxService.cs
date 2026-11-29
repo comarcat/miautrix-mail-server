@@ -133,6 +133,9 @@ public sealed class MailboxService : IMailboxService
 
         _auth.AssertMailboxAccess(tenantId, userId, mailbox, requireWrite: true);
 
+        if (mailbox?.Kind == "shared")
+            throw new InvalidOperationException("Ask an admin to move or delete this folder.");
+
         var folder = await _db.Folders
             .FirstOrDefaultAsync(f => f.TenantId == tenantId && f.MailboxId == mailboxId && f.Id == folderId, cancellationToken);
 
