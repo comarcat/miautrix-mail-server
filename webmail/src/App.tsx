@@ -55,6 +55,7 @@ export const App: React.FC = () => {
   const [currentUserRoles, setCurrentUserRoles] = useState<string[]>([]);
   const [mustChangePassword, setMustChangePassword] = useState<boolean>(false);
   const [mobileConfigDownloadError, setMobileConfigDownloadError] = useState<string | null>(null);
+  const [newVersionAvailable, setNewVersionAvailable] = useState(false);
 
   const [activeTab, setActiveTab] = useState<'inbox' | 'compose' | 'contacts' | 'calendar' | 'rules'>('inbox');
   const [messages, setMessages] = useState<EmailMessage[]>([]);
@@ -85,6 +86,29 @@ export const App: React.FC = () => {
     const username = currentUserEmail?.trim();
     document.title = username ? `Miautrix WebMail - ${username}` : 'Miautrix WebMail - ';
   }, [currentUserEmail]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const checkVersion = async () => {
+      try {
+        const response = await webmailClient.getSystemVersion();
+        const bundleId = import.meta.env.VITE_BUILD_ID ?? 'dev';
+        const apiId = response.data.git_sha;
+        setNewVersionAvailable(
+          bundleId !== 'dev' && apiId !== 'dev' && !apiId.startsWith(bundleId),
+        );
+      } catch {
+        // Version checks are advisory and should not interrupt webmail use.
+      }
+    };
+    void checkVersion();
+    const interval = window.setInterval(checkVersion, 10 * 60 * 1000);
+    window.addEventListener('focus', checkVersion);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', checkVersion);
+    };
+  }, [isAuthenticated]);
 
 
   const loadAppData = async (userEmail: string = currentUserEmail) => {
@@ -343,8 +367,28 @@ export const App: React.FC = () => {
     await refreshFoldersForMailbox(selectedMailboxAccount);
   };
 
-  const handleMoveMessage = async (messageId: string, targetFolderId: string) => {
+  const handleMoveMessage = async (
+    messageId: string,
+    targetFolderId: string,
+    targetMailboxId?: string,
+  ) => {
     if (!selectedMailboxAccount || !canWriteMailbox(selectedMailboxAccount)) return;
+
+    if (targetMailboxId && targetMailboxId !== selectedMailboxAccount) {
+      if (!canWriteMailbox(targetMailboxId)) return;
+      await webmailClient.moveMessageToMailbox(
+        selectedMailboxAccount,
+        messageId,
+        targetMailboxId,
+        targetFolderId,
+      );
+      await refreshMessagesForFolder(activeFolderId, { mailboxId: selectedMailboxAccount });
+      await Promise.all([
+        refreshFoldersForMailbox(selectedMailboxAccount),
+        refreshFoldersForMailbox(targetMailboxId),
+      ]);
+      return;
+    }
 
     const sourceFolderId = activeFolderId;
     await webmailClient.moveMessage(selectedMailboxAccount, messageId, targetFolderId);
@@ -543,6 +587,19 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleRenameFolder = async (folderId: string, name: string) => {
+    const mailboxId = getPrimaryMailboxId();
+    if (!mailboxId) return;
+    setFolderError(null);
+    try {
+      await webmailClient.renameFolder(mailboxId, folderId, name);
+      await refreshFoldersForMailbox(mailboxId);
+    } catch (err: any) {
+      setFolderError(err?.message ?? 'Folder rename failed.');
+      throw err;
+    }
+  };
+
   const handleDeleteFolder = async (folderId: string) => {
     const mailboxId = getPrimaryMailboxId();
     if (!mailboxId) return;
@@ -664,6 +721,10 @@ export const App: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', minHeight: 0, overflow: 'hidden' }}>
+      {newVersionAvailable && <div className="sanitization-banner" role="status">
+        <span>A new version is available</span>
+        <button type="button" onClick={() => window.location.reload()}>Reload</button>
+      </div>}
       {/* Top Universal App Bar */}
       <header className="wm-header">
         <nav className="wm-tabs" aria-label="Main Navigation">
@@ -745,6 +806,7 @@ export const App: React.FC = () => {
             onMoveMessage={handleMoveMessage}
             onCreateFolder={handleCreateFolder}
             onMoveFolder={handleMoveFolder}
+            onRenameFolder={handleRenameFolder}
             onDeleteFolder={handleDeleteFolder}
             folderError={folderError}
             canManagePersonalFolders={Boolean(mailboxAccounts.find((account) => account.kind === 'user'))}

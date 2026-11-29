@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { Contact, MailSignature } from '../types';
 import { ContactPickerDialog } from './ContactPickerDialog';
 import { webmailClient } from './WebmailApiClient';
+import { ConfirmDialog } from './common/ConfirmDialog';
 
 interface ComposerAccount { id: string; mailboxId?: string; address: string; name?: string }
 export interface ComposeInitialState {
@@ -65,6 +66,8 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
   const [isUploadingAttachments, setIsUploadingAttachments] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadGeneration, setUploadGeneration] = useState(0);
+  const [linkDialogOpen, setLinkDialogOpen] = useState(false);
+  const [linkUrl, setLinkUrl] = useState('');
 
   const pendingAttachmentsRef = useRef<File[]>([]);
 
@@ -14359,8 +14362,8 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
         </button>
         <button type="button" className="wm-tool-btn" title="Link" onMouseDown={(event) => {
           event.preventDefault();
-          const url = window.prompt('Link URL:');
-          if (url) command('createLink', url);
+          setLinkUrl('https://');
+          setLinkDialogOpen(true);
         }}>
           <img src="/images/icons/webmail/link.png" alt="Link" />
         </button>
@@ -14562,6 +14565,10 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
         )}
       </div>
       <div style={{ padding: '10px 18px', background: 'var(--surface-canvas)', borderTop: '1px solid var(--neutral-border)', fontSize: 13, color: 'var(--neutral-body)' }}>Status: {status}. Autosaves every 30 seconds.</div>
+      <ConfirmDialog open={linkDialogOpen} title="Insert link" message="Enter the link URL."
+        input={{ label: 'Link URL', initialValue: linkUrl }} confirmLabel="Insert"
+        onConfirm={(value) => { if (value) command('createLink', value); setLinkDialogOpen(false); }}
+        onCancel={() => setLinkDialogOpen(false)} />
     </div></div>
   </div>;
 };

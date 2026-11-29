@@ -144,6 +144,26 @@ public sealed class MessageController : ControllerBase
             statusCode: StatusCodes.Status200OK);
     }
 
+    [HttpPost("{messageId:guid}/move-to-mailbox")]
+    public async Task<IResult> MoveToMailbox(
+        Guid mailboxId,
+        Guid messageId,
+        [FromBody] MoveMessageToMailboxRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var movedUid = await _messageService.MoveMessageToMailboxAsync(
+            _context.CurrentTenantId,
+            _context.CurrentUserId,
+            mailboxId,
+            messageId,
+            request.TargetMailboxId,
+            request.TargetFolderId,
+            cancellationToken);
+        if (movedUid is null)
+            return ApiResults.Error(HttpContext, StatusCodes.Status404NotFound, "move_failed", "Message or target folder not found.");
+        return Results.Json(new { success = true, uid = movedUid.Value }, ApiJson.Options);
+    }
+
     [HttpDelete("{messageId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ApiError), StatusCodes.Status404NotFound)]

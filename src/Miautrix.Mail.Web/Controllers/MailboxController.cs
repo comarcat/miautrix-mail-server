@@ -154,6 +154,23 @@ public sealed class MailboxController : ControllerBase
             statusCode: StatusCodes.Status200OK);
     }
 
+    [HttpPatch("{mailboxId:guid}/folders/{folderId:guid}/name")]
+    public async Task<IResult> RenameFolder(
+        Guid mailboxId,
+        Guid folderId,
+        [FromBody] RenameFolderRequest request,
+        CancellationToken cancellationToken)
+    {
+        var folder = await _mailboxService.RenameFolderAsync(
+            _context.CurrentTenantId,
+            _context.CurrentUserId,
+            mailboxId,
+            folderId,
+            request.Name,
+            cancellationToken);
+        return Results.Json(new ApiResponse<FolderDto>(folder), ApiJson.Options);
+    }
+
     [HttpDelete("{mailboxId:guid}/folders/{folderId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ApiError), StatusCodes.Status404NotFound)]

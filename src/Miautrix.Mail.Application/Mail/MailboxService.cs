@@ -133,6 +133,9 @@ public sealed class MailboxService : IMailboxService
 
         _auth.AssertMailboxAccess(tenantId, userId, mailbox, requireWrite: true);
 
+        if (mailbox?.Kind == "shared")
+            throw new InvalidOperationException("Shared mailbox folders can only be managed by an administrator.");
+
         var folder = await _db.Folders
             .FirstOrDefaultAsync(f => f.TenantId == tenantId && f.MailboxId == mailboxId && f.Id == folderId, cancellationToken);
 
@@ -141,8 +144,8 @@ public sealed class MailboxService : IMailboxService
             return false;
         }
 
-        // Built-in folders are protected; custom folders can be removed in
-        // personal and delegated mailboxes after the authorization check.
+        // Built-in folders are protected; custom folders can be removed only
+        // from the caller's personal mailbox.
         if (!string.Equals(folder.Role, "custom", StringComparison.OrdinalIgnoreCase))
         {
             return false;

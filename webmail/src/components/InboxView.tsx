@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import type { Mailbox, SharedMailboxGroup, EmailMessage } from '../types';
 import { SanitizedMessageBody } from './SanitizedMessageBody';
 import { webmailClient } from './WebmailApiClient';
+import { ConfirmDialog } from './common/ConfirmDialog';
 
 
 const clampSnippet = (text: string, max = 120) => {
@@ -78,9 +79,10 @@ interface InboxViewProps {
   onDeleteMessage: (messageId: string, permanent?: boolean) => void;
   onArchiveSelected: (messageId: string) => void;
   onJunkSelected: (messageId: string) => void;
-  onMoveMessage: (messageId: string, targetFolderId: string) => void;
+  onMoveMessage: (messageId: string, targetFolderId: string, targetMailboxId?: string) => void;
   onCreateFolder: (name: string, parentId?: string | null) => Promise<void>;
   onMoveFolder: (folderId: string, parentId: string | null) => Promise<void>;
+  onRenameFolder: (folderId: string, name: string) => Promise<void>;
   onDeleteFolder: (folderId: string) => Promise<void>;
   folderError?: string | null;
   canManagePersonalFolders: boolean;
@@ -211,6 +213,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
   onMoveMessage,
   onCreateFolder,
   onMoveFolder,
+  onRenameFolder,
   onDeleteFolder,
   folderError,
   canManagePersonalFolders,
@@ -250,6 +253,12 @@ export const InboxView: React.FC<InboxViewProps> = ({
   const [folderDialogFolderId, setFolderDialogFolderId] = useState<string | null>(null);
   const [newFolderName, setNewFolderName] = useState('');
   const [newFolderParentId, setNewFolderParentId] = useState('');
+  const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null);
+  const showInfoDialog = (title: string, message: string) => setConfirmState({
+    title,
+    message,
+    onConfirm: () => setConfirmState(null),
+  });
   const [collapsedSharedMailboxIds, setCollapsedSharedMailboxIds] = useState<string[]>([]);
 
   const contextMenuRef = React.useRef<HTMLDivElement | null>(null);
@@ -603,10 +612,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
       ? `Delete this folder and ALL messages inside?${maybeCount != null ? ` (${maybeCount} messages)` : ''}`
       : 'Delete this folder?';
 
-    const confirmed = window.confirm(label);
-    if (!confirmed) return;
-
-    await onDeleteFolder(folderId);
+    setConfirmState({ title: 'Delete folder', message: label, onConfirm: () => {
+      setConfirmState(null);
+      void onDeleteFolder(folderId);
+    } });
   };
 
   const renderCustomFolderLinks = (folders: Mailbox[], mailboxId: string, parentId: string | null = null, level = 0): React.ReactNode =>
@@ -630,7 +639,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
             onContextMenu={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              if (!canWriteCurrentMailbox) return;
+              if (!canManagePersonalFolders) return;
 
               setFolderDialogFolderId(folder.id);
               setNewFolderName(folder.name);
@@ -655,20 +664,24 @@ export const InboxView: React.FC<InboxViewProps> = ({
               e.currentTarget.classList.remove('drag-over');
 
               const movedFolderId = e.dataTransfer.getData('application/x-miautrix-folder-id');
-              if (!movedFolderId) return;
+              if (movedFolderId) {
+                const targetId = (e.currentTarget as HTMLElement).closest('[data-folder-id]')?.getAttribute('data-folder-id');
+                const parentId = targetId ?? folder.id;
 
-              const targetId = (e.currentTarget as HTMLElement).closest('[data-folder-id]')?.getAttribute('data-folder-id');
-              const parentId = targetId ?? folder.id;
+                if (movedFolderId === parentId) {
+                  showInfoDialog('Cannot move folder', 'Folder cannot be moved inside itself.');
+                  return;
+                }
 
-              if (movedFolderId === parentId) {
-                alert('Folder cannot be moved inside itself.');
+                onMoveFolder(movedFolderId, parentId).catch((err) => {
+                  console.error('Failed to move folder', { folderId: movedFolderId, parentId, err });
+                  showInfoDialog('Folder move failed', `Failed to move folder: ${err?.message ?? String(err)}`);
+                });
                 return;
               }
 
-              onMoveFolder(movedFolderId, parentId).catch((err) => {
-                console.error('Failed to move folder', { folderId: movedFolderId, parentId, err });
-                alert(`Failed to move folder: ${err?.message ?? String(err)}`);
-              });
+              const messageId = e.dataTransfer.getData('text/plain');
+              if (messageId) onMoveMessage(messageId, folder.id, mailboxId);
             }}
           >
             <div className="wm-nav-icon" style={{ paddingLeft: `${20 + level * 14}px` }}>
@@ -849,7 +862,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                     const movedFolderId = e.dataTransfer.getData('application/x-miautrix-folder-id');
                     if (movedFolderId) {
                       if (movedFolderId === mb.id) {
-                        alert('Folder cannot be moved inside itself.');
+                        showInfoDialog('Cannot move folder', 'Folder cannot be moved inside itself.');
                         return;
                       }
 
@@ -859,7 +872,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                           parentId: mb.id,
                           err,
                         });
-                        alert(`Failed to move folder: ${err?.message ?? String(err)}`);
+                        showInfoDialog('Folder move failed', `Failed to move folder: ${err?.message ?? String(err)}`);
                       });
                       return;
                     }
@@ -900,7 +913,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
               </button>
             </div>
 
-            {renderCustomFolderLinks(mailboxes, currentMailboxId)}
+            {renderCustomFolderLinks(mailboxes, mailboxes[0]?.mailboxId ?? currentMailboxId)}
             {folderError && !folderDialogOpen && <div role="alert" className="wm-folder-error">{folderError}</div>}
             {folderDialogOpen && (
               <div className="wm-dialog-backdrop" role="presentation">
@@ -916,7 +929,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                   }
                 }}>
                   <h2 id="folder-dialog-title">{folderDialogFolderId ? 'Move personal folder' : 'Create personal folder'}</h2>
-                  {!folderDialogFolderId && <label>Folder name<input autoFocus value={newFolderName} onChange={(event) => setNewFolderName(event.target.value)} /></label>}
+                  <label>Folder name<input autoFocus value={newFolderName} onChange={(event) => setNewFolderName(event.target.value)} /></label>
                   <label>Parent folder
                     <select value={newFolderParentId} onChange={(event) => setNewFolderParentId(event.target.value)}>
                       <option value="">Top level</option>
@@ -927,8 +940,14 @@ export const InboxView: React.FC<InboxViewProps> = ({
                   {folderError && <div role="alert" className="wm-folder-error">{folderError}</div>}
                   <div className="wm-folder-dialog-actions">
                     {folderDialogFolderId && <button type="button" className="btn btn-ghost" onClick={() => { void deleteFolderWithConfirm(folderDialogFolderId); setFolderDialogOpen(false); }}>Delete</button>}
+                    {folderDialogFolderId && <button type="button" className="btn btn-secondary" onClick={async () => {
+                      try {
+                        await onRenameFolder(folderDialogFolderId, newFolderName.trim());
+                        setFolderDialogOpen(false);
+                      } catch { /* The server message is rendered in the sidebar error area. */ }
+                    }} disabled={!newFolderName.trim()}>Rename</button>}
                     <button type="button" className="btn btn-secondary" onClick={() => setFolderDialogOpen(false)}>Cancel</button>
-                    <button type="submit" className="btn btn-primary" disabled={!folderDialogFolderId && !newFolderName.trim()}>{folderDialogFolderId ? 'Move' : 'Create'}</button>
+                    <button type="submit" className="btn btn-primary" disabled={!newFolderName.trim()}>{folderDialogFolderId ? 'Move' : 'Create'}</button>
                   </div>
                 </form>
               </div>
@@ -982,6 +1001,20 @@ export const InboxView: React.FC<InboxViewProps> = ({
                             </div>
                             {folder.unreadEmails > 0 && <span className="badge">{folder.unreadEmails}</span>}
                           </a>
+                        ))}
+                        {group.folders.filter((folder) => folder.role === 'custom').map((folder) => (
+                          <React.Fragment key={folder.id}>
+                            <a className={`wm-nav-item ${currentMailboxId === group.account.id && currentFolderId === folder.id ? 'active' : ''}`}
+                              href={`#${folder.id}`} onClick={(event) => {
+                                event.preventDefault();
+                                onFolderChange(group.account.id, folder.id);
+                              }}>
+                              <div className="wm-nav-icon"><img src="/images/icons/webmail/inbox.png" alt="" />
+                                <span>{folder.name}</span></div>
+                              {folder.unreadEmails > 0 && <span className="badge">{folder.unreadEmails}</span>}
+                            </a>
+                            <div className="wm-folder-readonly-hint">Ask an admin to move or delete this folder</div>
+                          </React.Fragment>
                         ))}
                       </>
                     )}
@@ -1551,10 +1584,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
             role="menuitem"
             onClick={() => {
               setContextMenu(null);
-              const confirmed = window.confirm(
-                'Permanently delete this message? This cannot be undone.',
-              );
-              if (confirmed) onDeleteMessages(actionTargetIds(contextMenu.messageId), true);
+              setConfirmState({ title: 'Delete permanently', message: 'Permanently delete this message? This cannot be undone.', onConfirm: () => {
+                setConfirmState(null);
+                void onDeleteMessages(actionTargetIds(contextMenu.messageId), true);
+              } });
             }}
           >
             Delete Permanently
@@ -1637,6 +1670,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
           </div>
         </div>
       )}
+      <ConfirmDialog open={Boolean(confirmState)} title={confirmState?.title ?? ''}
+        message={confirmState?.message ?? ''} tone={confirmState?.title.startsWith('Delete') ? 'danger' : 'default'}
+        confirmLabel={confirmState?.title.startsWith('Cannot') || confirmState?.title.endsWith('failed') ? 'OK' : 'Confirm'}
+        onConfirm={() => confirmState?.onConfirm()} onCancel={() => setConfirmState(null)} />
     </div>
   );
 };
