@@ -9,7 +9,10 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Miautrix.Mail.Domain;
+using Miautrix.Mail.Application.Mail;
 using Miautrix.Mail.Persistence;
+using Miautrix.Mail.Protocols.Imap;
+using Miautrix.Mail.Security;
 using Miautrix.Mail.Storage;
 using Miautrix.Mail.Web;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -200,6 +203,162 @@ public sealed class MailboxAdminApiTests : IClassFixture<WebApplicationFactory<M
         finally
         {
             await CleanupTenantAsync(tenant.TenantId);
+        }
+    }
+
+    [Fact]
+    public async Task Converted_user_folders_remain_readable_and_admin_can_move_and_delete_them()
+    {
+        var tenant = await SeedTenantAsync();
+        var otherTenant = await SeedTenantAsync();
+        var deletedUserId = await SeedUserAsync(tenant, "former@" + DomainName, "Former User");
+        var delegateUserId = await SeedUserAsync(tenant, "delegate@" + DomainName, "Delegate");
+        await SeedMemberMembershipAsync(tenant, delegateUserId);
+        var sourceMailboxId = Guid.NewGuid();
+        var delegateMailboxId = Guid.NewGuid();
+        var rootFolderId = Guid.NewGuid();
+        var childFolderId = Guid.NewGuid();
+        var foreignSharedMailboxId = Guid.NewGuid();
+
+        try
+        {
+            await SeedMailboxAsync(tenant, sourceMailboxId, "former@" + DomainName, "user", "Former User");
+            await SeedMailboxAsync(otherTenant, foreignSharedMailboxId, "foreign@" + DomainName, "shared", "Foreign");
+            await SeedMailboxAsync(tenant, delegateMailboxId, "delegate@" + DomainName, "user", "Delegate");
+            var inboxId = await SeedFolderAsync(tenant, sourceMailboxId, "INBOX");
+            await SeedCustomFolderAsync(tenant, sourceMailboxId, rootFolderId, "Projects");
+            await SeedCustomFolderAsync(tenant, sourceMailboxId, childFolderId, "2026", rootFolderId);
+            var convertedMessageId = await SeedMessageAsync(tenant, sourceMailboxId, childFolderId,
+                "converted-user-folder-message");
+
+            using (var deleteUser = BuildRequest(tenant, HttpMethod.Delete, $"/api/v1/users/{deletedUserId}"))
+            using (var response = await _factory.CreateClient().SendAsync(deleteUser))
+                Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+            var conversion = await SendAsync(tenant, HttpMethod.Post, $"/api/v1/mailboxes/{sourceMailboxId}/assign",
+                new { address = "projects@" + DomainName, name = "Projects", delegates = new[] {
+                    new { user_id = delegateUserId, access_level = "write" } } });
+            Assert.Equal(HttpStatusCode.OK, conversion.StatusCode);
+
+            await using (var context = CreateContext())
+            {
+                var storedFolders = await context.Folders.Where(folder => folder.MailboxId == sourceMailboxId
+                    && folder.Role == "custom").ToDictionaryAsync(folder => folder.Id);
+                Assert.Equal(rootFolderId, storedFolders[childFolderId].ParentId);
+                Assert.Equal("converted_user", storedFolders[rootFolderId].Origin);
+                Assert.Equal("converted_user", storedFolders[childFolderId].Origin);
+                Assert.True(await context.Messages.AnyAsync(message => message.MailboxId == sourceMailboxId
+                    && message.FolderId == childFolderId));
+                Assert.True(await context.Folders.AnyAsync(folder => folder.Id == inboxId && folder.Origin == null));
+            }
+
+            using (var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/mailboxes/{sourceMailboxId}/messages"))
+            {
+                TestSessionHelper.Attach(request, tenant.TenantId, delegateUserId);
+                using var response = await _factory.CreateClient().SendAsync(request);
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                Assert.Contains(convertedMessageId.ToString(), await response.Content.ReadAsStringAsync());
+            }
+
+            using (var scope = _factory.Services.CreateScope())
+            {
+                var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var auth = scope.ServiceProvider.GetRequiredService<ITenantAuthorizationHelper>();
+                var mailboxService = scope.ServiceProvider.GetRequiredService<IMailboxService>();
+                var imap = new ImapSession(context, Storage, new TestImapAuthenticator(
+                    tenant.TenantId, delegateMailboxId, delegateUserId), auth, mailboxService);
+                Assert.Equal("OK", (await imap.ExecuteCommandAsync("a001 LOGIN delegate secret")).Status);
+                var listed = await imap.ExecuteCommandAsync("a002 LIST \"\" \"*\"");
+                var output = string.Join("\n", listed.ResponseSegments.Select(segment => Encoding.UTF8.GetString(segment.Bytes)));
+                Assert.Equal("OK", listed.Status);
+                Assert.Contains($"Shared/projects@{DomainName}/Projects/2026", output, StringComparison.OrdinalIgnoreCase);
+                var create = await imap.ExecuteCommandAsync($"a003 CREATE Shared/projects@{DomainName}/NewFolder");
+                Assert.Equal("NO", create.Status);
+            }
+
+            using (var createFolder = new HttpRequestMessage(HttpMethod.Post,
+                $"/api/v1/mailboxes/{sourceMailboxId}/folders"))
+            {
+                createFolder.Content = new StringContent(JsonSerializer.Serialize(new { name = "NewFolder" }),
+                    Encoding.UTF8, "application/json");
+                createFolder.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+                TestSessionHelper.Attach(createFolder, tenant.TenantId, delegateUserId);
+            using (var response = await _factory.CreateClient().SendAsync(createFolder))
+                    Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            }
+
+            var folders = await GetJsonAsync(tenant, $"/api/v1/admin/shared-mailboxes/{sourceMailboxId}/folders");
+            Assert.Contains(folders.GetProperty("data").EnumerateArray(), folder =>
+                folder.GetProperty("path").GetString() == "Projects/2026");
+            var preview = await SendAsync(tenant, HttpMethod.Post,
+                $"/api/v1/admin/shared-mailboxes/{sourceMailboxId}/folders/{rootFolderId}/move",
+                new { target_mailbox_id = delegateMailboxId, dry_run = true });
+            Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+            await using (var context = CreateContext())
+                Assert.True(await context.Folders.AnyAsync(folder => folder.Id == rootFolderId
+                    && folder.MailboxId == sourceMailboxId));
+
+            var move = await SendAsync(tenant, HttpMethod.Post,
+                $"/api/v1/admin/shared-mailboxes/{sourceMailboxId}/folders/{rootFolderId}/move",
+                new { target_mailbox_id = delegateMailboxId, dry_run = false });
+            Assert.Equal(HttpStatusCode.OK, move.StatusCode);
+            await using (var context = CreateContext())
+            {
+                Assert.True(await context.Folders.AnyAsync(folder => folder.Id == childFolderId
+                    && folder.MailboxId == delegateMailboxId && folder.Origin == "converted_user"));
+                Assert.True(await context.Messages.AnyAsync(message => message.FolderId == childFolderId
+                    && message.MailboxId == delegateMailboxId));
+                Assert.True(await context.AuditLogs.AnyAsync(audit => audit.TenantId == tenant.TenantId
+                    && audit.Action == "shared_folder.moved"));
+            }
+
+            var emptyFolderId = await SeedCustomFolderAsync(tenant, sourceMailboxId, Guid.NewGuid(), "Empty");
+            using (var wrongName = new HttpRequestMessage(HttpMethod.Delete,
+                $"/api/v1/admin/shared-mailboxes/{sourceMailboxId}/folders/{emptyFolderId}?confirm_name=Wrong"))
+            {
+                wrongName.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+                TestSessionHelper.Attach(wrongName, tenant.TenantId, tenant.AdminUserId);
+                using var response = await _factory.CreateClient().SendAsync(wrongName);
+                Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            }
+            await SeedMessageAsync(tenant, sourceMailboxId, emptyFolderId, "shared-folder-delete-message");
+
+            using (var crossTenant = new HttpRequestMessage(HttpMethod.Get,
+                $"/api/v1/admin/shared-mailboxes/{foreignSharedMailboxId}/folders"))
+            {
+                TestSessionHelper.Attach(crossTenant, tenant.TenantId, tenant.AdminUserId);
+                using var response = await _factory.CreateClient().SendAsync(crossTenant);
+                Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            }
+
+            using (var memberRequest = new HttpRequestMessage(HttpMethod.Get,
+                $"/api/v1/admin/shared-mailboxes/{sourceMailboxId}/folders"))
+            {
+                TestSessionHelper.Attach(memberRequest, tenant.TenantId, delegateUserId);
+                using var response = await _factory.CreateClient().SendAsync(memberRequest);
+                Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            }
+
+            using (var delete = new HttpRequestMessage(HttpMethod.Delete,
+                $"/api/v1/admin/shared-mailboxes/{sourceMailboxId}/folders/{emptyFolderId}?confirm_name=Empty"))
+            {
+                delete.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+                TestSessionHelper.Attach(delete, tenant.TenantId, tenant.AdminUserId);
+                using var response = await _factory.CreateClient().SendAsync(delete);
+                Assert.True(response.StatusCode == HttpStatusCode.NoContent,
+                    await response.Content.ReadAsStringAsync());
+            }
+            await using (var context = CreateContext())
+            {
+                Assert.True(await context.AuditLogs.AnyAsync(audit => audit.TenantId == tenant.TenantId
+                    && audit.Action == "shared_folder.deleted"));
+                Assert.False(await context.Messages.AnyAsync(message => message.FolderId == emptyFolderId));
+            }
+        }
+        finally
+        {
+            await CleanupTenantAsync(tenant.TenantId);
+            await CleanupTenantAsync(otherTenant.TenantId);
         }
     }
 
@@ -587,6 +746,18 @@ public sealed class MailboxAdminApiTests : IClassFixture<WebApplicationFactory<M
         return id;
     }
 
+    private static async Task SeedMemberMembershipAsync(TenantScope tenant, Guid userId)
+    {
+        var now = DateTimeOffset.UtcNow;
+        await using var context = CreateContext();
+        var role = new Role { Id = Guid.NewGuid(), TenantId = tenant.TenantId,
+            Code = "member", Name = "Member", CreatedAt = now, UpdatedAt = now };
+        context.Roles.Add(role);
+        context.Memberships.Add(new Membership { Id = Guid.NewGuid(), TenantId = tenant.TenantId,
+            UserId = userId, RoleId = role.Id, CreatedAt = now, UpdatedAt = now });
+        await context.SaveChangesAsync();
+    }
+
     private static async Task<Guid> SeedMailboxAsync(TenantScope tenant, Guid mailboxId, string address, string kind, string name)
     {
         var now = DateTimeOffset.UtcNow;
@@ -615,6 +786,25 @@ public sealed class MailboxAdminApiTests : IClassFixture<WebApplicationFactory<M
         });
         await context.SaveChangesAsync();
         return id;
+    }
+
+    private static async Task<Guid> SeedCustomFolderAsync(TenantScope tenant, Guid mailboxId,
+        Guid folderId, string name, Guid? parentId = null)
+    {
+        var now = DateTimeOffset.UtcNow;
+        await using var context = CreateContext();
+        context.Folders.Add(new Folder { Id = folderId, TenantId = tenant.TenantId,
+            MailboxId = mailboxId, Name = name, Role = "custom", ParentId = parentId,
+            UidNext = 1, UidValidity = 1, CreatedAt = now, UpdatedAt = now });
+        await context.SaveChangesAsync();
+        return folderId;
+    }
+
+    private sealed class TestImapAuthenticator(Guid tenantId, Guid mailboxId, Guid userId) : IImapAuthenticator
+    {
+        public Task<ImapAuthenticationResult> AuthenticateAsync(string username, string password,
+            CancellationToken cancellationToken = default) => Task.FromResult(
+                new ImapAuthenticationResult(true, tenantId, mailboxId, userId));
     }
 
     private static async Task<Guid> SeedMessageAsync(

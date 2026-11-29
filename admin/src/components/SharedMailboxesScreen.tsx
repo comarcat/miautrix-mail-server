@@ -358,9 +358,14 @@ export const SharedMailboxesScreen: React.FC<SharedMailboxesScreenProps> = ({
                       <td>{folder.name}</td><td>{folder.path}</td><td>{folder.message_count}</td>
                       <td>{folder.origin || '—'}</td>
                       <td>
-                        <button className="btn btn-secondary btn-sm" disabled={!folderTarget} onClick={() => void previewMove(folder)}>Preview move</button>{' '}
+                        <button className="btn btn-secondary btn-sm" disabled={!folderTarget}
+                          onClick={() => void previewMove(folder)}>Preview move</button>{' '}
                         <button className="btn btn-secondary btn-sm" onClick={() => setPendingDelete(folder)}>Delete</button>
-                        {movePreview?.folderId === folder.id && <span role="status"> Preview: {movePreview.folders} folders, {movePreview.messages} messages</span>}
+                        {movePreview?.folderId === folder.id && (
+                          <span role="status">
+                            Preview: {movePreview.folders} folders, {movePreview.messages} messages
+                          </span>
+                        )}
                       </td>
                     </tr>
                   ))}</tbody>
@@ -432,7 +437,7 @@ export const SharedMailboxesScreen: React.FC<SharedMailboxesScreenProps> = ({
         </div>
       )}
       <ConfirmDialog open={pendingDelete !== null} title="Delete shared folder"
-        message={`Delete ${pendingDelete?.path ?? ''}? Only empty folders without child folders can be deleted.`}
+        message={`Delete ${pendingDelete?.path ?? ''} and its messages? Child folders must be moved or deleted first.`}
         confirmLabel="Delete" tone="danger" requireText={pendingDelete?.name}
         onCancel={() => setPendingDelete(null)} onConfirm={() => void confirmDelete()} />
       <ConfirmDialog open={pendingMove !== null} title="Move shared folder"

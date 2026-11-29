@@ -49,6 +49,7 @@ public sealed class AdminService : IAdminService
     private readonly ICloudflareTransport _cloudflareTransport;
     private readonly ISessionManager _sessionManager;
     private readonly ILicenseQuotaService? _licenseQuotaService;
+    private readonly SharedCustomFolderService _sharedCustomFolderService;
     private readonly LockoutOptions _lockoutOptions;
     private readonly LookupClient _dnsClient = new LookupClient();
 
@@ -64,7 +65,8 @@ public sealed class AdminService : IAdminService
         LockoutOptions lockoutOptions,
         ISmtpQueueManager smtpQueueManager,
         IMimeMessageParser? mimeParser = null,
-        ILicenseQuotaService? licenseQuotaService = null)
+        ILicenseQuotaService? licenseQuotaService = null,
+        SharedCustomFolderService? sharedCustomFolderService = null)
     {
         _db = db;
         _auth = auth;
@@ -78,6 +80,8 @@ public sealed class AdminService : IAdminService
         _smtpQueueManager = smtpQueueManager;
         _mimeParser = mimeParser;
         _licenseQuotaService = licenseQuotaService;
+        _sharedCustomFolderService = sharedCustomFolderService
+            ?? new SharedCustomFolderService(db, auth, mailboxArchiveService);
     }
 
     public async Task<IReadOnlyList<AliasDto>> ListAliasesAsync(Guid tenantId, Guid userId, Guid? domainId, Guid? mailboxId, CancellationToken ct = default)
@@ -992,74 +996,14 @@ public sealed class AdminService : IAdminService
         return await BuildSharedMailboxDtoAsync(tenantId, mailbox, ct);
     }
 
-    public async Task<IReadOnlyList<SharedFolderDto>?> ListSharedFoldersAsync(Guid tenantId, Guid userId, Guid mailboxId, CancellationToken ct = default)
-    {
-        _auth.AssertPermission(tenantId, userId, "mailbox.update");
-        var mailbox = await _db.Mailboxes.FirstOrDefaultAsync(m => m.TenantId == tenantId && m.Id == mailboxId, ct);
-        mailbox = _auth.AuthorizeAccess(tenantId, userId, mailbox, "mailbox.update");
-        if (mailbox.Kind != "shared") return null;
-        var folders = await _db.Folders.AsNoTracking().Where(f => f.TenantId == tenantId && f.MailboxId == mailboxId && f.Role == "custom").ToListAsync(ct);
-        var paths = new Dictionary<Guid, string>();
-        string Path(Folder folder)
-        {
-            if (paths.TryGetValue(folder.Id, out var path)) return path;
-            path = folder.ParentId.HasValue && folders.FirstOrDefault(parent => parent.Id == folder.ParentId.Value) is { } parentFolder
-                ? Path(parentFolder) + "/" + folder.Name : folder.Name;
-            paths[folder.Id] = path;
-            return path;
-        }
-        var counts = await _db.Messages.Where(m => m.TenantId == tenantId && m.MailboxId == mailboxId)
-            .GroupBy(m => m.FolderId).Select(g => new { FolderId = g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.FolderId, x => x.Count, ct);
-        return folders.OrderBy(f => Path(f)).Select(f => new SharedFolderDto(f.Id, f.MailboxId, f.Name, Path(f), counts.GetValueOrDefault(f.Id), f.Origin, f.ParentId)).ToList();
-    }
+    public Task<IReadOnlyList<SharedFolderDto>?> ListSharedFoldersAsync(Guid tenantId, Guid userId, Guid mailboxId, CancellationToken ct = default) =>
+        _sharedCustomFolderService.ListForAdminAsync(tenantId, userId, mailboxId, ct);
 
-    public async Task<SharedFolderMoveResult?> MoveSharedFolderAsync(Guid tenantId, Guid userId, Guid mailboxId, Guid folderId, MoveSharedFolderRequest request, CancellationToken ct = default)
-    {
-        _auth.AssertPermission(tenantId, userId, "mailbox.update");
-        var source = await _db.Mailboxes.FirstOrDefaultAsync(m => m.TenantId == tenantId && m.Id == mailboxId, ct);
-        source = _auth.AuthorizeAccess(tenantId, userId, source, "mailbox.update");
-        if (source.Kind != "shared") return null;
-        var root = await _db.Folders.FirstOrDefaultAsync(f => f.TenantId == tenantId && f.MailboxId == mailboxId && f.Id == folderId && f.Role == "custom", ct);
-        if (root is null) return null;
-        var target = await _db.Mailboxes.FirstOrDefaultAsync(m => m.TenantId == tenantId && m.Id == request.TargetMailboxId && m.Kind == "user", ct);
-        if (target is null) return null;
-        var all = await _db.Folders.Where(f => f.TenantId == tenantId && f.MailboxId == mailboxId && f.Role == "custom").ToListAsync(ct);
-        var moving = new HashSet<Guid> { root.Id };
-        var changed = true;
-        while (changed) { changed = false; foreach (var child in all.Where(f => f.ParentId.HasValue && moving.Contains(f.ParentId.Value))) changed |= moving.Add(child.Id); }
-        var movedFolders = all.Where(f => moving.Contains(f.Id)).ToList();
-        var conflicts = await _db.Folders.AnyAsync(f => f.TenantId == tenantId && f.MailboxId == target.Id && f.Role == "custom" && f.ParentId == null && f.Name.ToLower() == root.Name.ToLower(), ct);
-        if (conflicts) throw new InvalidOperationException("Target mailbox already has a folder with the same name at the destination.");
-        var messages = await _db.Messages.Where(m => m.TenantId == tenantId && m.MailboxId == mailboxId && moving.Contains(m.FolderId)).ToListAsync(ct);
-        if (!request.DryRun)
-        {
-            await using var transaction = await _db.Database.BeginTransactionAsync(ct);
-            foreach (var folder in movedFolders) { if (folder.Id == root.Id) folder.ParentId = null; folder.MailboxId = target.Id; }
-            foreach (var message in messages) message.MailboxId = target.Id;
-            var now = DateTimeOffset.UtcNow;
-            _db.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), TenantId = tenantId, ActorId = userId, Action = "shared_folder.moved", TargetType = "folder", TargetId = root.Id, DetailsJson = JsonSerializer.Serialize(new { sourceMailboxId = source.Id, targetMailboxId = target.Id, folders = movedFolders.Count, messages = messages.Count }), CreatedAt = now, UpdatedAt = now });
-            await _db.SaveChangesAsync(ct);
-            await transaction.CommitAsync(ct);
-        }
-        return new SharedFolderMoveResult(movedFolders.Count, messages.Count, request.DryRun);
-    }
+    public Task<SharedFolderMoveResult?> MoveSharedFolderAsync(Guid tenantId, Guid userId, Guid mailboxId, Guid folderId, MoveSharedFolderRequest request, CancellationToken ct = default) =>
+        _sharedCustomFolderService.MoveForAdminAsync(tenantId, userId, mailboxId, folderId, request, ct);
 
-    public async Task<bool> DeleteSharedFolderAsync(Guid tenantId, Guid userId, Guid mailboxId, Guid folderId, string confirmName, CancellationToken ct = default)
-    {
-        _auth.AssertPermission(tenantId, userId, "mailbox.update");
-        var mailbox = await _db.Mailboxes.FirstOrDefaultAsync(m => m.TenantId == tenantId && m.Id == mailboxId, ct);
-        mailbox = _auth.AuthorizeAccess(tenantId, userId, mailbox, "mailbox.update");
-        if (mailbox.Kind != "shared") return false;
-        var folder = await _db.Folders.FirstOrDefaultAsync(f => f.TenantId == tenantId && f.MailboxId == mailboxId && f.Id == folderId && f.Role == "custom", ct);
-        if (folder is null) return false;
-        if (!string.Equals(folder.Name, confirmName?.Trim(), StringComparison.Ordinal)) throw new InvalidOperationException("Confirmation name does not match the folder name.");
-        if (await _db.Messages.AnyAsync(m => m.TenantId == tenantId && m.FolderId == folderId, ct) || await _db.Folders.AnyAsync(f => f.TenantId == tenantId && f.ParentId == folderId, ct)) throw new InvalidOperationException("Folder must be empty and have no child folders.");
-        var now = DateTimeOffset.UtcNow;
-        _db.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), TenantId = tenantId, ActorId = userId, Action = "shared_folder.deleted", TargetType = "folder", TargetId = folderId, DetailsJson = JsonSerializer.Serialize(new { mailboxId, folder.Name }), CreatedAt = now, UpdatedAt = now });
-        _db.Folders.Remove(folder);
-        await _db.SaveChangesAsync(ct);
-        return true;
-    }
+    public Task<bool> DeleteSharedFolderAsync(Guid tenantId, Guid userId, Guid mailboxId, Guid folderId, string confirmName, CancellationToken ct = default) =>
+        _sharedCustomFolderService.DeleteForAdminAsync(tenantId, userId, mailboxId, folderId, confirmName, ct);
 
     public async Task<DeleteMailboxResult> DeleteMailboxAsync(Guid tenantId, Guid userId, Guid mailboxId, DeleteMailboxRequest request, CancellationToken ct = default)
     {
