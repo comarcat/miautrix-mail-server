@@ -39,6 +39,7 @@
     <ProjectReference Include="..\..\src\Miautrix.Mail.Protocols.Imap\Miautrix.Mail.Protocols.Imap.csproj" />
     <ProjectReference Include="..\..\src\Miautrix.Mail.Protocols.Sieve\Miautrix.Mail.Protocols.Sieve.csproj" />
     <ProjectReference Include="..\..\src\Miautrix.Mail.Licensing\Miautrix.Mail.Licensing.csproj" />
+    <ProjectReference Include="..\..\src\Miautrix.Mail.Web\Miautrix.Mail.Web.csproj" />
   </ItemGroup>
 
 </Project>

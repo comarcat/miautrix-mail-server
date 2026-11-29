@@ -19,7 +19,7 @@ interface DashboardStats {
   failedAttempts24h: number;
   totalAttempts24h: number;
   retryAttempts24h: number;
-  deliverySuccessRate24h: number;
+  deliverySuccessRate24h: number | null;
   lastDeliveryAttemptAt?: string | null;
   lastDeliveryResponseCode?: number | null;
   lastDeliveryError?: string | null;
@@ -33,9 +33,9 @@ export const DashboardScreen: React.FC = () => {
     delivered24h: 0,
     quarantined24h: 0,
     spamBlocked24h: 0,
-    systemHealth: 'Healthy',
+    systemHealth: 'Unknown',
     uptimeSeconds: 0,
-    tenantCount: 1,
+    tenantCount: 0,
 
     outboundDelivered24h: 0,
     outboundDeliveredTotal: 0,
@@ -43,7 +43,7 @@ export const DashboardScreen: React.FC = () => {
     failedAttempts24h: 0,
     totalAttempts24h: 0,
     retryAttempts24h: 0,
-    deliverySuccessRate24h: 100,
+    deliverySuccessRate24h: null,
     lastDeliveryAttemptAt: null,
     lastDeliveryResponseCode: null,
     lastDeliveryError: null,
@@ -71,7 +71,7 @@ export const DashboardScreen: React.FC = () => {
             spamBlocked24h: d.spam_blocked24h ?? 0,
             systemHealth: d.system_health ?? 'Healthy',
             uptimeSeconds: d.uptime_seconds ?? 0,
-            tenantCount: d.tenant_count ?? 1,
+            tenantCount: d.tenant_count ?? 0,
 
             outboundDelivered24h: all?.outbound_delivered24h ?? 0,
             outboundDeliveredTotal: all?.outbound_delivered_total ?? 0,
@@ -79,7 +79,7 @@ export const DashboardScreen: React.FC = () => {
             failedAttempts24h: all?.failed_attempts24h ?? 0,
             totalAttempts24h: all?.total_attempts24h ?? 0,
             retryAttempts24h: all?.retry_attempts24h ?? 0,
-            deliverySuccessRate24h: all?.delivery_success_rate24h ?? 100,
+            deliverySuccessRate24h: all?.delivery_success_rate24h ?? null,
             lastDeliveryAttemptAt: all?.last_delivery_attempt_at ?? null,
             lastDeliveryResponseCode: all?.last_delivery_response_code ?? null,
             lastDeliveryError: all?.last_delivery_error ?? null,
@@ -135,16 +135,7 @@ export const DashboardScreen: React.FC = () => {
         <div className="card flex-2">
           <h3 className="card-title">Mail Flow Throughput</h3>
           <p className="card-subtitle">Inbound & Outbound message volume over the last 24 hours</p>
-          <div className="chart-placeholder">
-            <div className="bar-group">
-              {[45, 60, 75, 90, 85, 95, 110, 140, 130, 120, 100, 80].map((h, i) => (
-                <div key={i} className="bar-track">
-                  <div className="bar-fill" style={{ height: `${(h / 140) * 100}%` }} title={`Hour ${i * 2}:00 - ${h} msg/m`} />
-                  <span className="bar-label">{i * 2}h</span>
-                </div>
-              ))}
-            </div>
-          </div>
+          <p className="cell-dim">No data yet</p>
         </div>
 
         <div className="card flex-1">
@@ -161,7 +152,11 @@ export const DashboardScreen: React.FC = () => {
             </div>
             <div className="status-item">
               <span className="status-item-label">Outbound delivery success rate</span>
-              <span className="badge badge-neutral">{Math.round((stats.deliverySuccessRate24h ?? 0) * 10) / 10}%</span>
+              <span className="badge badge-neutral">
+                {stats.deliverySuccessRate24h === null
+                  ? '—'
+                  : `${Math.round(stats.deliverySuccessRate24h * 10) / 10}%`}
+              </span>
             </div>
             <div className="status-item">
               <span className="status-item-label">Active Tenants</span>

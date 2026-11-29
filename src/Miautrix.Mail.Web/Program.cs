@@ -40,6 +40,7 @@ public class Program
     public static void Main(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
+        builder.Services.AddSingleton(new ReleaseInfo(builder.Environment.ContentRootPath));
         if (!builder.Environment.IsDevelopment())
         {
             // Per-query SQL text is noise in production; EF warnings and errors still log (v2.2.1).

@@ -51,6 +51,7 @@ public sealed class AdminService : IAdminService
     private readonly ILicenseQuotaService? _licenseQuotaService;
     private readonly SharedCustomFolderService _sharedCustomFolderService;
     private readonly LockoutOptions _lockoutOptions;
+    private readonly IRejectionStats _rejectionStats;
     private readonly LookupClient _dnsClient = new LookupClient();
 
     public AdminService(
@@ -66,7 +67,8 @@ public sealed class AdminService : IAdminService
         ISmtpQueueManager smtpQueueManager,
         IMimeMessageParser? mimeParser = null,
         ILicenseQuotaService? licenseQuotaService = null,
-        SharedCustomFolderService? sharedCustomFolderService = null)
+        SharedCustomFolderService? sharedCustomFolderService = null,
+        IRejectionStats? rejectionStats = null)
     {
         _db = db;
         _auth = auth;
@@ -76,6 +78,7 @@ public sealed class AdminService : IAdminService
         _mailboxArchiveService = mailboxArchiveService;
         _cloudflareTransport = cloudflareTransport;
         _sessionManager = sessionManager;
+        _rejectionStats = rejectionStats ?? new EmptyRejectionStats();
         _lockoutOptions = lockoutOptions;
         _smtpQueueManager = smtpQueueManager;
         _mimeParser = mimeParser;
@@ -1855,8 +1858,7 @@ public sealed class AdminService : IAdminService
 
         var since24h = DateTimeOffset.UtcNow.AddHours(-24);
 
-        // Delivered24h (existing card): mailbox-level delivery volume.
-        var delivered = await _db.Messages.CountAsync(m => m.TenantId == tenantId && m.CreatedAt >= since24h, ct);
+        var delivered = await _db.SmtpQueue.CountAsync(q => q.TenantId == tenantId && q.Status == "Delivered" && q.LastAttemptAt >= since24h, ct);
 
         var quarantined = await _db.Quarantine.CountAsync(q => q.TenantId == tenantId && q.QuarantinedAt >= since24h, ct);
         var spamBlocked = await _db.SpamVerdicts.CountAsync(s => s.TenantId == tenantId && s.IsSpam && s.CreatedAt >= since24h, ct);
@@ -1875,8 +1877,8 @@ public sealed class AdminService : IAdminService
         var failedAttempts24h = await attempts24hBase.CountAsync(a => !a.Success, ct);
         var totalAttempts24h = successfulAttempts24h + failedAttempts24h;
 
-        var deliverySuccessRate24h = totalAttempts24h == 0
-            ? 100d
+        double? deliverySuccessRate24h = totalAttempts24h == 0
+            ? null
             : Math.Round(successfulAttempts24h * 100d / totalAttempts24h, 1);
 
         var retryAttempts24h = await attempts24hBase.CountAsync(a =>
@@ -1984,7 +1986,7 @@ public sealed class AdminService : IAdminService
                 FailedAttempts24h: 0,
                 TotalAttempts24h: 0,
                 RetryAttempts24h: 0,
-                DeliverySuccessRate24h: 100d,
+                DeliverySuccessRate24h: null,
                 LastDeliveryAttemptAt: null,
                 LastDeliveryResponseCode: null,
                 LastDeliveryError: null);
@@ -2058,7 +2060,7 @@ public sealed class AdminService : IAdminService
             metric = metric with
             {
                 DeliverySuccessRate24h = metric.TotalAttempts24h == 0
-                    ? 100d
+                    ? null
                     : Math.Round(metric.SuccessfulAttempts24h * 100d / metric.TotalAttempts24h, 1)
             };
             result.Add(metric);
@@ -2068,40 +2070,73 @@ public sealed class AdminService : IAdminService
         return result;
     }
 
+    public async Task<ReportSummaryDto> GetReportSummaryAsync(Guid tenantId, Guid userId, string range, CancellationToken ct = default)
+    {
+        _auth.AssertPermission(tenantId, userId, "audit.view");
+        var now = DateTimeOffset.UtcNow;
+        var days = range switch
+        {
+            "24h" => 1,
+            "7d" => 7,
+            "30d" => 30,
+            "90d" => 90,
+            _ => throw new ArgumentException("Unsupported report range.", nameof(range))
+        };
+        var from = now.AddDays(-days);
+        var queue = _db.SmtpQueue.AsNoTracking().Where(q => q.TenantId == tenantId && q.CreatedAt >= from && q.CreatedAt <= now);
+        var inbound = await queue.CountAsync(q => q.Direction == QueueDirection.Inbound, ct);
+        var outbound = await queue.CountAsync(q => q.Direction == QueueDirection.Outbound, ct);
+        var delivered = await queue.CountAsync(q => q.Status == "Delivered", ct);
+        var deferred = await queue.CountAsync(q => q.Status == "Pending" && q.Attempts > 0, ct);
+        var bounced = await queue.CountAsync(q => q.Direction == QueueDirection.Outbound && (q.Status == "Failed" || q.Status == "DeadLetter"), ct);
+        var rejected = await _rejectionStats.CountAsync(tenantId, from, now, ct);
+        var spam = await _db.SpamVerdicts.CountAsync(s => s.TenantId == tenantId && s.IsSpam && s.CreatedAt >= from && s.CreatedAt <= now, ct);
+        var quarantined = await _db.Quarantine.CountAsync(q => q.TenantId == tenantId && q.QuarantinedAt >= from && q.QuarantinedAt <= now, ct);
+        var rejectionDays = await _rejectionStats.CountByDayAsync(tenantId, from, now, ct);
+        var queueRows = await queue.Select(q => new { q.CreatedAt, q.Direction, q.Status }).ToListAsync(ct);
+        var spamRows = await _db.SpamVerdicts.AsNoTracking().Where(s => s.TenantId == tenantId && s.IsSpam && s.CreatedAt >= from && s.CreatedAt <= now)
+            .Select(s => s.CreatedAt).ToListAsync(ct);
+        var firstDay = DateOnly.FromDateTime(from.UtcDateTime);
+        var lastDay = DateOnly.FromDateTime(now.UtcDateTime);
+        var seriesDayCount = lastDay.DayNumber - firstDay.DayNumber + 1;
+        var series = Enumerable.Range(0, seriesDayCount).Select(firstDay.AddDays)
+            .Select(day =>
+            {
+                var rows = queueRows.Where(row => DateOnly.FromDateTime(row.CreatedAt.UtcDateTime) == day).ToArray();
+                return new ReportDayDto(day.ToString("yyyy-MM-dd"),
+                    rows.Count(row => row.Direction == QueueDirection.Inbound),
+                    rows.Count(row => row.Direction == QueueDirection.Outbound),
+                    rows.Count(row => row.Status == "Delivered"),
+                    rows.Count(row => row.Direction == QueueDirection.Outbound && (row.Status == "Failed" || row.Status == "DeadLetter")),
+                    rejectionDays.TryGetValue(day, out var count) ? count : 0,
+                    spamRows.Count(created => DateOnly.FromDateTime(created.UtcDateTime) == day));
+            }).ToArray();
+        return new ReportSummaryDto(range, from, now,
+            new ReportTotalsDto(inbound, outbound, delivered, deferred, bounced, rejected, spam, quarantined), series);
+    }
+
+    public async Task<IdentityStatusDto> GetIdentityStatusAsync(Guid tenantId, Guid userId, CancellationToken ct = default)
+    {
+        _auth.AssertPermission(tenantId, userId, "system.view");
+        var accounts = await _db.Users.CountAsync(user => user.TenantId == tenantId, ct);
+        var enforced = await _db.Domains.CountAsync(domain => domain.TenantId == tenantId && domain.MfaEnforced, ct);
+        var passwords = await _db.ApplicationPasswords.CountAsync(password => password.TenantId == tenantId, ct);
+        return new IdentityStatusDto(accounts, enforced, null, passwords, "not_available");
+    }
+
     public async Task<SystemInfoDto> GetSystemInfoAsync(Guid tenantId, Guid userId, CancellationToken ct = default)
     {
         _auth.AssertPermission(tenantId, userId, "system.view");
 
-        var canConnect = await _db.Database.CanConnectAsync(ct);
         var uptimeSeconds = (long)(DateTimeOffset.UtcNow - ProcessStartedAt).TotalSeconds;
-        var version = typeof(AdminService).Assembly.GetName().Version?.ToString() ?? "unknown";
-
-        long storageUsedBytes = 0;
-        long storageTotalBytes = 0;
-        try
-        {
-            var drive = DriveInfo.GetDrives().FirstOrDefault(d => d.IsReady && d.RootDirectory.FullName == "/")
-                ?? DriveInfo.GetDrives().FirstOrDefault(d => d.IsReady);
-            if (drive is not null)
-            {
-                storageTotalBytes = drive.TotalSize;
-                storageUsedBytes = drive.TotalSize - drive.AvailableFreeSpace;
-            }
-        }
-        catch (IOException)
-        {
-            // Storage telemetry is best-effort; leave zeros if the volume can't be queried.
-        }
+        var version = "dev";
 
         return new SystemInfoDto(
             Version: version,
-            Runtime: $".NET {Environment.Version}",
-            DatabaseStatus: canConnect ? "Connected (PostgreSQL)" : "Unreachable",
             UptimeSeconds: uptimeSeconds,
-            StorageUsedBytes: storageUsedBytes,
-            StorageTotalBytes: storageTotalBytes,
-            ActiveWorkers: Environment.ProcessorCount,
-            OsVersion: RuntimeInformation.OSDescription);
+            Os: RuntimeInformation.OSDescription,
+            Runtime: $".NET {Environment.Version}",
+            CpuCores: Environment.ProcessorCount);
     }
 
     public async Task<IReadOnlyList<BackupJobDto>> GetBackupJobsAsync(Guid tenantId, Guid userId, CancellationToken ct = default)
