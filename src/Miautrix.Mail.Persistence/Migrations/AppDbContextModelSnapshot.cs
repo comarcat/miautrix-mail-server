@@ -1096,6 +1096,55 @@ namespace Miautrix.Mail.Persistence.Migrations
                     b.ToTable("mail_flow_rule_traces", (string)null);
                 });
 
+            modelBuilder.Entity("Miautrix.Mail.Domain.MailRejectionEvent", b =>
+                {
+                    b.HasBaseType("Miautrix.Mail.Domain.TenantScopedEntityBase");
+
+                    b.Property<string>("MailFrom")
+                        .HasColumnType("text")
+                        .HasColumnName("mail_from");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("RcptTo")
+                        .HasColumnType("text")
+                        .HasColumnName("rcpt_to");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("RemoteIp")
+                        .HasColumnType("text")
+                        .HasColumnName("remote_ip");
+
+                    b.Property<int>("ReplyCode")
+                        .HasColumnType("integer")
+                        .HasColumnName("reply_code");
+
+                    b.Property<Guid?>("RuleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rule_id");
+
+                    b.Property<string>("RuleName")
+                        .HasColumnType("text")
+                        .HasColumnName("rule_name");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("stage");
+
+                    b.HasIndex("TenantId", "OccurredAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("idx_mail_rejection_events_tenant_occurred");
+
+                    b.ToTable("mail_rejection_events", (string)null);
+                });
+
             modelBuilder.Entity("Miautrix.Mail.Domain.MailSignature", b =>
                 {
                     b.HasBaseType("Miautrix.Mail.Domain.TenantScopedEntityBase");

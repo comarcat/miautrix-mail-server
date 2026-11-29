@@ -237,6 +237,52 @@ export interface QuarantineItem {
   released_at?: string;
 }
 
+export interface MailReviewHeldItem {
+  id: string;
+  sender: string;
+  recipient: string;
+  subject?: string | null;
+  reason: string;
+  score: number;
+  quarantined_at: string;
+  status: string;
+}
+
+export interface MailReviewHeldDetail {
+  headers: Record<string, string>;
+  preview: string;
+  attachments: { name?: string | null; size: number; type: string }[];
+}
+
+export interface MailReviewBounce {
+  id: string;
+  sender: string;
+  recipient: string;
+  subject?: string | null;
+  attempts: number;
+  last_error?: string | null;
+  last_response_code?: number | null;
+  last_attempt_at?: string | null;
+}
+
+export interface MailReviewRejection {
+  id: string;
+  occurred_at: string;
+  stage: string;
+  reason: string;
+  reply_code: number;
+  remote_ip?: string | null;
+  mail_from?: string | null;
+  rcpt_to?: string | null;
+  rule_name?: string | null;
+}
+
+export interface MailReviewActionResult {
+  id: string;
+  success: boolean;
+  error?: string | null;
+}
+
 // Audit Types
 export interface AuditLogItem {
   id: string;

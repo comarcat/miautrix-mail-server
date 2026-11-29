@@ -137,12 +137,15 @@ public class Program
         builder.Services.AddScoped<SieveScriptService>();
         builder.Services.AddScoped<IAuthService, AuthService>();
         builder.Services.AddScoped<IAdminService, AdminService>();
+        builder.Services.AddScoped<MailReviewService>();
+        builder.Services.AddScoped<IRejectionStats, RejectionStats>();
         builder.Services.AddScoped<ILicenseQuotaService, LicenseQuotaEnforcer>();
         builder.Services.AddSingleton<IHardwareFingerprintProvider, LinuxHardwareFingerprintProvider>();
         builder.Services.AddSingleton<ILicensePublicKeyProvider, EmbeddedLicensePublicKeyProvider>();
         builder.Services.AddScoped<ILicensingApiClient, LicensingApiClient>();
         builder.Services.AddScoped<ILicenseService, LicenseService>();
         builder.Services.AddHostedService<LicenseCheckinHostedService>();
+        builder.Services.AddHostedService<MailRejectionRetentionService>();
         builder.Services.AddScoped<MailFlowEngine>();
         builder.Services.AddScoped<IMailFlowEngine>(sp => sp.GetRequiredService<MailFlowEngine>());
 

@@ -16,6 +16,7 @@ export type ScreenId =
   | 'anti-malware'
   | 'queue'
   | 'quarantine'
+  | 'mail-review'
   | 'logs'
   | 'reports'
   | 'backup'
@@ -44,6 +45,7 @@ export const MENU_ITEMS: MenuItem[] = [
   { id: 'anti-spam', label: 'Anti-Spam', icon: 'ban', group: 'Protection' },
   { id: 'anti-malware', label: 'Anti-Malware', icon: 'bug', group: 'Protection' },
   { id: 'quarantine', label: 'Quarantine', icon: 'archive', group: 'Protection' },
+  { id: 'mail-review', label: 'Spam & Bounces', icon: 'archive', group: 'Protection' },
   { id: 'logs', label: 'Logs', icon: 'file-text', group: 'Observability' },
   { id: 'reports', label: 'Reports', icon: 'bar-chart', group: 'Observability' },
   { id: 'backup', label: 'Backup', icon: 'database', group: 'Platform' },
@@ -98,6 +100,7 @@ interface LayoutProps {
   domains?: string[];
   selectedDomain?: string;
   onDomainChange?: (domain: string) => void;
+  permissions?: string[];
 }
 
 export const Layout: React.FC<LayoutProps> = ({
@@ -109,8 +112,11 @@ export const Layout: React.FC<LayoutProps> = ({
   domains = [],
   selectedDomain = ALL_DOMAINS,
   onDomainChange,
+  permissions = [],
 }) => {
-  const groups = Array.from(new Set(MENU_ITEMS.map((i) => i.group)));
+  const visibleItems = MENU_ITEMS.filter((item) => item.id !== 'mail-review' ||
+    permissions.includes('quarantine.view'));
+  const groups = Array.from(new Set(visibleItems.map((i) => i.group)));
   const [version, setVersion] = useState<SystemVersion | null>(null);
 
   useEffect(() => {
@@ -137,7 +143,7 @@ export const Layout: React.FC<LayoutProps> = ({
           {groups.map((group) => (
             <div key={group} className="nav-group">
               <div className="nav-group-label">{group}</div>
-              {MENU_ITEMS.filter((i) => i.group === group).map((item) => (
+              {visibleItems.filter((i) => i.group === group).map((item) => (
                 <button
                   key={item.id}
                   className={`nav-item ${activeScreen === item.id ? 'nav-item-active' : ''}`}

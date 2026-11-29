@@ -6,13 +6,20 @@ using Microsoft.Extensions.Logging;
 using Miautrix.Mail.MailFlow;
 using Miautrix.Mail.Application.Mail.Mime;
 using Miautrix.Mail.Application.Mail;
+using Miautrix.Mail.Persistence;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Miautrix.Mail.Protocols.Smtp;
 
 public interface ISmtpInboundHandler
 {
     SmtpResponse HandleRcptTo(string recipientAddress, out Guid tenantId);
-    Task<(SmtpResponse Response, Guid TenantId)> HandleRcptToAsync(string recipientAddress, CancellationToken cancellationToken = default);
+    Task<(SmtpResponse Response, Guid TenantId)> HandleRcptToAsync(string recipientAddress,
+        CancellationToken cancellationToken = default);
+    Task<(SmtpResponse Response, Guid TenantId)> HandleRcptToWithContextAsync(
+        string recipientAddress, string? sender, string? remoteIp,
+        CancellationToken cancellationToken = default, string stage = "rcpt") =>
+        HandleRcptToAsync(recipientAddress, cancellationToken);
 
     Task<(SmtpResponse Response, SmtpQueueItem? QueueItem)> HandleDataAsync(
         Guid tenantId,
@@ -38,6 +45,7 @@ public sealed class SmtpInboundHandler : ISmtpInboundHandler
     private readonly IMailFlowEngine? _mailFlowEngine;
     private readonly IMimeMessageParser? _mimeParser;
     private readonly IRecipientResolver? _recipientResolver;
+    private readonly IServiceScopeFactory? _scopeFactory;
 
     public SmtpInboundHandler(
         ISmtpDomainValidator domainValidator,
@@ -47,7 +55,8 @@ public sealed class SmtpInboundHandler : ISmtpInboundHandler
         ILogger<SmtpInboundHandler>? logger = null,
         IMailFlowEngine? mailFlowEngine = null,
         IMimeMessageParser? mimeParser = null,
-        IRecipientResolver? recipientResolver = null)
+        IRecipientResolver? recipientResolver = null,
+        IServiceScopeFactory? scopeFactory = null)
     {
         _domainValidator = domainValidator;
         _queueManager = queueManager;
@@ -57,9 +66,16 @@ public sealed class SmtpInboundHandler : ISmtpInboundHandler
         _mailFlowEngine = mailFlowEngine;
         _mimeParser = mimeParser;
         _recipientResolver = recipientResolver;
+        _scopeFactory = scopeFactory;
     }
 
-    public async Task<(SmtpResponse Response, Guid TenantId)> HandleRcptToAsync(string recipientAddress, CancellationToken cancellationToken = default)
+    public Task<(SmtpResponse Response, Guid TenantId)> HandleRcptToAsync(
+        string recipientAddress, CancellationToken cancellationToken = default) =>
+        HandleRcptToWithContextAsync(recipientAddress, null, null, cancellationToken);
+
+    public async Task<(SmtpResponse Response, Guid TenantId)> HandleRcptToWithContextAsync(
+        string recipientAddress, string? sender, string? remoteIp,
+        CancellationToken cancellationToken = default, string stage = "rcpt")
     {
         if (!_domainValidator.IsDomainLocal(recipientAddress, out var tenantId))
         {
@@ -68,7 +84,13 @@ public sealed class SmtpInboundHandler : ISmtpInboundHandler
         }
         if (_recipientResolver is null) return (SmtpResponse.Ok, tenantId);
         var resolved = await _recipientResolver.ResolveAsync(tenantId, recipientAddress, cancellationToken);
-        return (resolved.Kind == RecipientResolutionKind.Unknown ? SmtpResponse.InvalidRecipient : SmtpResponse.Ok, tenantId);
+        if (resolved.Kind == RecipientResolutionKind.Unknown)
+        {
+            _ = RecordRejectionAsync(tenantId, stage, "unknown_recipient", 550,
+                sender, recipientAddress, remoteIp);
+            return (SmtpResponse.InvalidRecipient, tenantId);
+        }
+        return (SmtpResponse.Ok, tenantId);
     }
 
     // Kept for direct protocol callers; SMTP listener uses the async resolver above.
@@ -126,7 +148,11 @@ public sealed class SmtpInboundHandler : ISmtpInboundHandler
             var temporaryError = auth.Spf.Result == "temperror" || auth.Dmarc.Result == "temperror" || auth.Dkim.Any(item => item.Result == "temperror");
             if (_authenticationOptions?.Mode == AuthenticationMode.Enforce && !temporaryError &&
                 auth.Dmarc.Result == "fail" && auth.Dmarc.Disposition == "reject")
+            {
+                _ = RecordRejectionAsync(tenantId, Stage(path), "antispam", 550,
+                    sender, recipient, clientIp?.ToString());
                 return (new SmtpResponse(550, "5.7.1", "Message rejected by DMARC policy"), null);
+            }
 
             var separator = rawMessage.IndexOf("\r\n\r\n", StringComparison.Ordinal);
             var headerEnd = separator >= 0 ? separator : rawMessage.IndexOf("\n\n", StringComparison.Ordinal);
@@ -180,7 +206,16 @@ public sealed class SmtpInboundHandler : ISmtpInboundHandler
                     System.Text.Encoding.UTF8.GetByteCount(rawMessage), parsed?.Attachments.Select(attachment => new RuleAttachmentSample(attachment.FileName ?? string.Empty, attachment.ContentType)).ToList() ?? [], 0,
                     AuthResult(authResults, "spf"), AuthResult(authResults, "dkim"), AuthResult(authResults, "dmarc"), clientIp?.ToString() ?? string.Empty), cancellationToken);
                 if (result.Reject is { } reject)
+                {
+                    var rejectRule = result.Rules.FirstOrDefault(trace => trace.Matched);
+                    var rejectionReason = rejectRule?.RuleName.StartsWith(
+                        "Block sender domain:", StringComparison.OrdinalIgnoreCase) == true
+                        ? "block_rule" : "rule";
+                    _ = RecordRejectionAsync(tenantId, Stage(path), rejectionReason,
+                        reject.SmtpCode, sender, recipient, clientIp?.ToString(),
+                        rejectRule?.RuleName, rejectRule?.RuleId);
                     return (new SmtpResponse(reject.SmtpCode, reject.EnhancedCode, reject.Message), null);
+                }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
             catch (Exception ex)
@@ -201,5 +236,38 @@ public sealed class SmtpInboundHandler : ISmtpInboundHandler
             sourceIp: clientIp?.ToString());
 
         return (SmtpResponse.Queued, queueItem);
+    }
+
+    private static string Stage(InboundMailPath path) =>
+        path == InboundMailPath.CloudflareWebhook ? "webhook" : "data";
+
+    private async Task RecordRejectionAsync(Guid tenantId, string stage, string reason, int code,
+        string? sender, string? recipient, string? remoteIp, string? ruleName = null,
+        Guid? ruleId = null)
+    {
+        if (_scopeFactory is null || tenantId == Guid.Empty) return;
+        try
+        {
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.MailRejectionEvents.Add(new MailRejectionEvent
+            {
+                TenantId = tenantId,
+                OccurredAt = DateTimeOffset.UtcNow,
+                Stage = stage,
+                Reason = reason,
+                ReplyCode = code,
+                RemoteIp = remoteIp,
+                MailFrom = sender,
+                RcptTo = recipient,
+                RuleId = ruleId,
+                RuleName = ruleName
+            });
+            await db.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning(ex, "Could not record an inbound mail rejection event.");
+        }
     }
 }
