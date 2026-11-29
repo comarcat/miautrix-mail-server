@@ -71,11 +71,6 @@ public class AppDbContext : DbContext
     public DbSet<Deploy> Deploys => Set<Deploy>();
 
     #pragma warning disable CS0618 // Legacy empty shell sets retained for backwards compatibility.
-    public DbSet<License> Licenses => Set<License>();
-    public DbSet<LicenseEntitlement> LicenseEntitlements => Set<LicenseEntitlement>();
-    public DbSet<LicenseActivation> LicenseActivations => Set<LicenseActivation>();
-    public DbSet<LicenseUsage> LicenseUsages => Set<LicenseUsage>();
-    public DbSet<LicenseEvent> LicenseEvents => Set<LicenseEvent>();
     #pragma warning restore CS0618
     public DbSet<InstallationLicense> InstallationLicenses => Set<InstallationLicense>();
     public DbSet<InstallationLicenseEvent> InstallationLicenseEvents => Set<InstallationLicenseEvent>();
@@ -639,14 +634,8 @@ public class AppDbContext : DbContext
         ConfigureTenantScoped<JobDeadLetter>(modelBuilder, "job_dead_letters");
         ConfigureTenantScoped<IdempotencyKey>(modelBuilder, "idempotency_keys");
         ConfigureTenantScoped<Deploy>(modelBuilder, "deploys");
-
-        #pragma warning disable CS0618 // Legacy shells are intentionally still mapped to their existing tables.
-        ConfigureTenantScoped<License>(modelBuilder, "licenses");
-        ConfigureTenantScoped<LicenseEntitlement>(modelBuilder, "license_entitlements");
-        ConfigureTenantScoped<LicenseActivation>(modelBuilder, "license_activations");
-        ConfigureTenantScoped<LicenseUsage>(modelBuilder, "license_usage");
-        ConfigureTenantScoped<LicenseEvent>(modelBuilder, "license_events");
-        #pragma warning restore CS0618
+        modelBuilder.Entity<Deploy>().HasIndex(e => e.TenantId)
+            .HasDatabaseName("idx_license_events_tenant_id");
 
         modelBuilder.Entity<InstallationLicense>(entity =>
         {

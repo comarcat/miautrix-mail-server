@@ -231,14 +231,15 @@ cmd_stage() {
   runtimeconfig_check "$upload/worker" || die 'Worker runtimeconfig must target net10.0'
   runtimeconfig_check "$upload/cli" || die 'CLI runtimeconfig must target net10.0'
   [[ ! -e "$target" ]] || die "release already exists: $target"
-  local metadata_id metadata_sha metadata_built
+  local metadata_id metadata_version metadata_sha metadata_built
   metadata_id=$(sed -nE 's/.*"id"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' "$upload/RELEASE.json" 2>/dev/null | head -n1 || true)
+  metadata_version=$(sed -nE 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' "$upload/RELEASE.json" 2>/dev/null | head -n1 || true)
   metadata_sha=$(sed -nE 's/.*"gitSha"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' "$upload/RELEASE.json" 2>/dev/null | head -n1 || true)
   metadata_built=$(sed -nE 's/.*"builtAtUtc"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' "$upload/RELEASE.json" 2>/dev/null | head -n1 || true)
-  [[ "$metadata_id" == "$release" && -n "$metadata_sha" && -n "$metadata_built" ]] || die 'payload RELEASE.json is missing or mismatched'
+  [[ "$metadata_id" == "$release" && -n "$metadata_version" && -n "$metadata_sha" && -n "$metadata_built" ]] || die 'payload RELEASE.json is missing or mismatched'
   mkdir -p "$RELEASES"; mv "$upload" "$target"; [[ "$TEST_MODE" == 1 ]] || chown -R www-data:www-data "$target"
   chmod +x "$target/app/Miautrix.Mail.Web" "$target/worker/Miautrix.Mail.Worker" "$target/cli/Miautrix.Mail.Cli"
-  printf '{"id":"%s","gitSha":"%s","builtAtUtc":"%s","tfm":"net10.0"}\n' "$release" "$metadata_sha" "$metadata_built" > "$target/RELEASE.json"
+  printf '{"id":"%s","version":"%s","gitSha":"%s","builtAtUtc":"%s"}\n' "$release" "$metadata_version" "$metadata_sha" "$metadata_built" > "$target/RELEASE.json"
   [[ "$TEST_MODE" == 1 ]] || chown www-data:www-data "$target/RELEASE.json"; summary "staged $release at $target"
 }
 

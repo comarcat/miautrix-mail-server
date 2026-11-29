@@ -21,6 +21,9 @@ Optional mailbox credentials for API, IMAP and SMTP authenticated checks.
 .PARAMETER TotpCode
 Optional TOTP code when the account requires MFA.
 
+.PARAMETER ExpectedReleaseId
+Optional release ID expected from GET /api/v1/system/version.
+
 .PARAMETER SendTestTo
 Optional recipient address. Sends exactly one plain text test message.
 
@@ -41,6 +44,7 @@ param(
     [ValidateRange(1,120)][int]$TimeoutSeconds = 10,
     [PSCredential]$Credential,
     [string]$TotpCode,
+    [string]$ExpectedReleaseId,
     [switch]$SkipCertificateCheck,
     [switch]$Json,
     [string]$SendTestTo,
@@ -55,6 +59,10 @@ $ErrorActionPreference = 'Stop'
 
 if ($PSVersionTable.PSVersion.Major -lt 7) {
     [Console]::Error.WriteLine('PowerShell 7 or later is required.')
+    exit 2
+}
+if ($ExpectedReleaseId -and -not $Credential) {
+    [Console]::Error.WriteLine('-ExpectedReleaseId requires -Credential to verify the authenticated version response.')
     exit 2
 }
 
@@ -435,7 +443,7 @@ function Invoke-HttpRequest {
 }
 
 function Test-HttpsRoutes {
-    foreach ($route in @(@('/api/v1/auth/me', 'API auth'), @('/', 'Webmail root'), @('/admin/', 'Admin'))) {
+    foreach ($route in @(@('/api/v1/auth/me', 'API auth'), @('/api/v1/system/version', 'API version'), @('/', 'Webmail root'), @('/admin/', 'Admin'))) {
         Invoke-Check "HTTPS $($route[1])" {
             $response = Invoke-HttpRequest $script:HostName $route[0]
             $code = [int]$response.StatusCode
@@ -444,6 +452,7 @@ function Test-HttpsRoutes {
                 if ($code -eq 200) { throw 'Unauthenticated /auth/me returned 200.' }
                 throw "Expected 401; received HTTP $code."
             }
+            if ($route[0] -eq '/api/v1/system/version' -and $code -notin @(200, 401)) { throw "HTTP $code." }
             if ($route[0] -ne '/api/v1/auth/me' -and ($code -lt 200 -or $code -ge 400)) { throw "HTTP $code." }
             if (-not $hsts) { throw 'Strict-Transport-Security header is absent.' }
             $status = if ($script:IgnoreCertificateErrors) { 'WARN' } else { 'PASS' }
@@ -490,6 +499,13 @@ function Test-ApiCredentials {
         if (-not $script:ApiToken -or -not $script:RefreshToken) { throw 'API login response omitted tokens.' }
         $me = Invoke-HttpRequest $script:HostName '/api/v1/auth/me' 'GET' $null $script:ApiToken
         if ([int]$me.StatusCode -ne 200) { throw 'Authenticated /auth/me did not return 200.' }
+        $versionResponse = Invoke-HttpRequest $script:HostName '/api/v1/system/version' 'GET' $null $script:ApiToken
+        if ([int]$versionResponse.StatusCode -ne 200) { throw 'Authenticated system version endpoint did not return 200.' }
+        $versionData = $versionResponse.Content.ReadAsStringAsync().GetAwaiter().GetResult() | ConvertFrom-Json
+        if ($ExpectedReleaseId -and $versionData.data.release_id -ne $ExpectedReleaseId) {
+            throw "Expected release '$ExpectedReleaseId'; received '$($versionData.data.release_id)'."
+        }
+        Add-Result 'Authenticated API version' 'PASS' "release_id=$($versionData.data.release_id); version=$($versionData.data.version)." 0
         $logout = Invoke-HttpRequest $script:HostName '/api/v1/auth/logout' 'POST' @{} $script:ApiToken
         if ([int]$logout.StatusCode -ne 204) { throw 'API logout did not return 204.' }
         $after = Invoke-HttpRequest $script:HostName '/api/v1/auth/me' 'GET' $null $script:ApiToken

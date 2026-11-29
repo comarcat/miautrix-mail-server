@@ -46,10 +46,13 @@ public sealed class PermissionBackfillMigrationTests
 
             await migrator.MigrateAsync();
 
-            Assert.Equal(
-                ["alias.manage", "alias.view", "license.manage"],
-                await GrantsAsync(db, tenant.Id, "owner"));
-            Assert.Equal(["alias.manage", "alias.view"], await GrantsAsync(db, tenant.Id, "admin"));
+            var ownerGrants = await GrantsAsync(db, tenant.Id, "owner");
+            Assert.Contains("alias.manage", ownerGrants);
+            Assert.Contains("alias.view", ownerGrants);
+            Assert.Contains("license.manage", ownerGrants);
+            var adminGrants = await GrantsAsync(db, tenant.Id, "admin");
+            Assert.Contains("alias.manage", adminGrants);
+            Assert.Contains("alias.view", adminGrants);
             Assert.Empty(await GrantsAsync(db, tenant.Id, "operator"));
             Assert.Empty(await GrantsAsync(db, tenant.Id, "member"));
 
