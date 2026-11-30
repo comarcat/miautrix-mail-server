@@ -116,11 +116,10 @@ runtimeconfig_check() {
 }
 
 release_tfm() {
-  local id=$1 metadata="$RELEASES/$1/RELEASE.json" tfm
-  if [[ "$id" == legacy-* ]]; then tfm=$(tfm_of "$RELEASES/$id/app") || return 1
-  elif [[ -f "$metadata" ]]; then tfm=$(sed -nE 's/.*"tfm"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' "$metadata" | head -n1)
-  else tfm=$(tfm_of "$RELEASES/$id/app") || return 1
-  fi
+  local id=$1 metadata="$RELEASES/$1/RELEASE.json" tfm=
+  if [[ "$id" != legacy-* && -f "$metadata" ]]; then tfm=$(sed -nE 's/.*"tfm"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' "$metadata" | head -n1); fi
+  # Legacy releases, and RELEASE.json without "tfm" (first v2.5 stage), read the published runtimeconfig.
+  [[ -n "$tfm" ]] || tfm=$(tfm_of "$RELEASES/$id/app") || return 1
   [[ -n "$tfm" ]] || return 1
   printf '%s' "$tfm"
 }
@@ -239,7 +238,7 @@ cmd_stage() {
   [[ "$metadata_id" == "$release" && -n "$metadata_version" && -n "$metadata_sha" && -n "$metadata_built" ]] || die 'payload RELEASE.json is missing or mismatched'
   mkdir -p "$RELEASES"; mv "$upload" "$target"; [[ "$TEST_MODE" == 1 ]] || chown -R www-data:www-data "$target"
   chmod +x "$target/app/Miautrix.Mail.Web" "$target/worker/Miautrix.Mail.Worker" "$target/cli/Miautrix.Mail.Cli"
-  printf '{"id":"%s","version":"%s","gitSha":"%s","builtAtUtc":"%s"}\n' "$release" "$metadata_version" "$metadata_sha" "$metadata_built" > "$target/RELEASE.json"
+  printf '{"id":"%s","version":"%s","gitSha":"%s","builtAtUtc":"%s","tfm":"net10.0"}\n' "$release" "$metadata_version" "$metadata_sha" "$metadata_built" > "$target/RELEASE.json"
   [[ "$TEST_MODE" == 1 ]] || chown www-data:www-data "$target/RELEASE.json"; summary "staged $release at $target"
 }
 

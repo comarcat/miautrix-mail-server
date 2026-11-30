@@ -42,6 +42,8 @@ printf '{"id":"new","version":"2.5.0","gitSha":"fixture","builtAtUtc":"2026-11-2
 "$SCRIPT" stage --release-id new --upload "$TMP/upload/new"
 [[ -f "$MIAUTRIX_ROOT/releases/new/app/Miautrix.Mail.Web" ]]
 grep -q '"version":"2.5.0"' "$MIAUTRIX_ROOT/releases/new/RELEASE.json"
+# verify reads the TFM from the staged RELEASE.json (v2.5 deploy failed when stage dropped it).
+grep -q '"tfm":"net10.0"' "$MIAUTRIX_ROOT/releases/new/RELEASE.json"
 # Switch must atomically expose the new versioned directories as stable symlinks.
 "$SCRIPT" switch --release-id new
 [[ "$(link_value "$MIAUTRIX_ROOT/app")" == "$MIAUTRIX_ROOT/releases/new/app" ]]
@@ -142,6 +144,11 @@ rm -f "$MIAUTRIX_ROOT/releases/new/app/test.runtimeconfig.json"
 if "$SCRIPT" verify >/dev/null 2>&1; then echo 'verify unexpectedly accepted missing net10 runtimeconfig'; exit 1; fi
 "$SCRIPT" rollback
 [[ "$(cat "$MIAUTRIX_ROOT/releases/.current")" == legacy-net8.0-* ]]
+"$SCRIPT" verify
+# A RELEASE.json without "tfm" (written by the first v2.5 stage) falls back to the runtimeconfig.
+printf '{"id":"new","version":"2.5.0","gitSha":"fixture","builtAtUtc":"2026-11-24T00:00:00Z"}\n' > "$MIAUTRIX_ROOT/releases/new/RELEASE.json"
+printf '{"tfm":"net10.0"}\n' > "$MIAUTRIX_ROOT/releases/new/app/test.runtimeconfig.json"
+"$SCRIPT" switch --release-id new >/dev/null
 "$SCRIPT" verify
 # nginx-cache: patches the site and writes the map, is idempotent, and restores on nginx -t failure.
 export MIAUTRIX_NGINX_ETC="$TMP/nginx"
