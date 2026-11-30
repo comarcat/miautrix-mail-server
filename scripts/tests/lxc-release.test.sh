@@ -143,4 +143,36 @@ if "$SCRIPT" verify >/dev/null 2>&1; then echo 'verify unexpectedly accepted mis
 "$SCRIPT" rollback
 [[ "$(cat "$MIAUTRIX_ROOT/releases/.current")" == legacy-net8.0-* ]]
 "$SCRIPT" verify
+# nginx-cache: patches the site and writes the map, is idempotent, and restores on nginx -t failure.
+export MIAUTRIX_NGINX_ETC="$TMP/nginx"
+mkdir -p "$MIAUTRIX_NGINX_ETC"/{sites-available,sites-enabled,conf.d}
+site="$MIAUTRIX_NGINX_ETC/sites-available/miautrix-mail.conf"
+cat > "$site" <<'SITE'
+server {
+    listen 80;
+    location /admin/ {
+        alias /opt/miautrix-mail/admin/;
+        try_files $uri $uri/ /admin/index.html;
+    }
+    location / {
+        root /opt/miautrix-mail/webmail;
+        add_header X-Frame-Options DENY;
+        try_files $uri $uri/ /index.html;
+    }
+}
+SITE
+cp "$site" "$MIAUTRIX_NGINX_ETC/sites-enabled/miautrix-mail.conf"
+site="$MIAUTRIX_NGINX_ETC/sites-enabled/miautrix-mail.conf"
+original=$(cat "$site")
+check_output=$("$SCRIPT" nginx-cache --check)
+[[ "$check_output" == *'check only'* && "$(cat "$site")" == "$original" && ! -f "$MIAUTRIX_NGINX_ETC/conf.d/miautrix-cache-control.conf" ]]
+printf '#!/usr/bin/env bash\nexit 1\n' > "$TMP/bin/nginx"; chmod +x "$TMP/bin/nginx"
+if "$SCRIPT" nginx-cache >/dev/null 2>&1; then echo 'nginx-cache ignored a failing nginx -t'; exit 1; fi
+[[ "$(cat "$site")" == "$original" && ! -f "$MIAUTRIX_NGINX_ETC/conf.d/miautrix-cache-control.conf" ]]
+printf '#!/usr/bin/env bash\nexit 0\n' > "$TMP/bin/nginx"
+"$SCRIPT" nginx-cache >/dev/null
+[[ $(grep -c 'add_header Cache-Control $miautrix_cache_control always;' "$site") == 2 ]]
+grep -q 'immutable' "$MIAUTRIX_NGINX_ETC/conf.d/miautrix-cache-control.conf"
+patched=$(cat "$site")
+[[ "$("$SCRIPT" nginx-cache)" == *'already configured'* && "$(cat "$site")" == "$patched" ]]
 printf 'All lxc-release local tests passed.\n'

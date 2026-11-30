@@ -25,7 +25,7 @@ Mail blobs must live outside every release and deploy-managed directory. Both We
 
 ## Switch and verification
 
-The server-side `scripts/lxc-release.sh` performs preflight, backup, stage, switch, verify, rollback, cleanup, and status operations. Preflight checks server-local config/secret/data files against the upload and rejects path-valued environment settings that point into deploy-managed directories. Switching stops Worker then Web, moves legacy directories into a versioned `legacy-<tfm>-<timestamp>` release on the first conversion, atomically replaces each stable path with a temporary symlink, records the active ID before starting services, and tests nginx configuration before reloading nginx. Verification checks both services, ports 25/465/587/993, the configured Kestrel health URL, the runtimeconfig TFM of the active release (including legacy rollback targets), and the IMAPS greeting.
+The server-side `scripts/lxc-release.sh` performs preflight, backup, stage, switch, verify, rollback, cleanup, status, and nginx-cache (one-time SPA cache headers, `-ConfigureNginx`) operations. Preflight checks server-local config/secret/data files against the upload and rejects path-valued environment settings that point into deploy-managed directories. Switching stops Worker then Web, moves legacy directories into a versioned `legacy-<tfm>-<timestamp>` release on the first conversion, atomically replaces each stable path with a temporary symlink, records the active ID before starting services, and tests nginx configuration before reloading nginx. Verification checks both services, ports 25/465/587/993, the configured Kestrel health URL, the runtimeconfig TFM of the active release (including legacy rollback targets), and the IMAPS greeting.
 
 On a switch or verification failure the client attempts automatic rollback and exits non-zero; a staging failure only removes its partial release and never rolls back a healthy current release. The pre-switch custom-format dump remains in `/opt/miautrix-mail/backups/`; the server script prints its path and checksum. Do not delete the dump while investigating.
 
@@ -60,7 +60,7 @@ Cleanup runs only after a successful verification marker. `cleanup --keep 2` ret
 
 - **Migrations:** four forward-only migrations (`V25_Contract_LegacyLicenses`, `V25_Permissions_Domain`, `V25_MailRejectionEvents`, `V25_Folders_Origin`), so deploy with `-RunMigrations`. There are no new `.env` settings.
 - **Release metadata:** `RELEASE.json` now carries `version`, which the admin footer shows through `GET /api/v1/system/version`.
-- **nginx (one-time):** apply `docs/nginx-static-cache-snippet.md` so `index.html` is never cached. Otherwise browsers can keep the previous admin or webmail after a deploy.
+- **nginx (one-time):** run `scripts/deploy-release.ps1 -ConfigureNginx` (preview with `-DryRun`) so `index.html` is never cached; see `docs/nginx-static-cache-snippet.md`. Otherwise browsers can keep the previous admin or webmail after a deploy.
 - **Smoke test:** pass `-ExpectedReleaseId <id>` to check that the deployed version matches.
 
 ## v2.4 upgrade notes

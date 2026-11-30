@@ -370,7 +370,88 @@ cmd_status() {
   [[ -d "$BACKUPS" ]] && find "$BACKUPS" -maxdepth 1 -type f -exec du -sh {} + 2>/dev/null || true
 }
 
-usage() { printf 'Usage: %s {preflight|backup|stage|migrate|switch|verify|rollback|cleanup|status} [options]\n' "$0"; }
+# Cache headers for the SPAs: index.html is never cached, Vite hashed assets are immutable.
+# A map at http level picks the value by $uri (after try_files, so the SPA fallback counts as
+# index.html); an empty value makes nginx send no header, so /api/ responses are untouched.
+NGINX_ETC=${MIAUTRIX_NGINX_ETC:-/etc/nginx}
+NGINX_MAP="$NGINX_ETC/conf.d/miautrix-cache-control.conf"
+NGINX_LINE='add_header Cache-Control $miautrix_cache_control always;'
+nginx_site() {
+  local f found=()
+  if [[ -e "$NGINX_ETC/sites-enabled/miautrix-mail.conf" ]]; then realpath "$NGINX_ETC/sites-enabled/miautrix-mail.conf"; return 0; fi
+  while IFS= read -r f; do found+=("$(realpath "$f")"); done < <(grep -l '/opt/miautrix-mail/webmail' "$NGINX_ETC"/sites-enabled/* "$NGINX_ETC"/conf.d/*.conf 2>/dev/null || true)
+  [[ ${#found[@]} -eq 1 ]] || die "expected one nginx site serving /opt/miautrix-mail/webmail, found ${#found[@]}; pass --site FILE"
+  printf '%s' "${found[0]}"
+}
+nginx_map_text() {
+  cat <<'MAP'
+# Managed by Miautrix lxc-release.sh nginx-cache. Do not edit by hand.
+map $uri $miautrix_cache_control {
+    default "";
+    "~*^/(admin/)?assets/.+-[A-Za-z0-9_-]{8}\.(js|css|woff2?|png|svg|webp|jpg|ico)$" "public, max-age=31536000, immutable";
+    "~*\.html$" "no-cache, no-store, must-revalidate";
+    "~^/(admin/?)?$" "no-cache, no-store, must-revalidate";
+}
+MAP
+}
+# Adds the header line to every server block, and to every location that has its own add_header
+# (such locations do not inherit server-level add_header directives).
+nginx_patch_site() {
+  awk -v line="$NGINX_LINE" '
+    function braces(t,  o, c) { o = gsub(/\{/, "{", t); c = gsub(/\}/, "}", t); return o - c }
+    NR == FNR {
+      if (inloc == 0 && $0 ~ /^[[:space:]]*location[[:space:]].*\{/) { inloc = FNR; locdepth = depth }
+      else if (inloc && $0 ~ /^[[:space:]]*add_header[[:space:]]/) has[inloc] = 1
+      depth += braces($0)
+      if (inloc && depth <= locdepth) inloc = 0
+      next
+    }
+    {
+      print
+      if ($0 ~ /^[[:space:]]*server[[:space:]]*\{/ || has[FNR]) { match($0, /^[[:space:]]*/); print substr($0, 1, RLENGTH) "    " line; added++ }
+    }
+    END { if (!added) exit 3 }' "$1" "$1"
+}
+cmd_nginx_cache() {
+  local check=false site= stamp backup tmp created_map=false path header
+  while (($#)); do case $1 in --check) check=true; shift;; --site) [[ -n ${2:-} ]] || die '--site requires FILE'; site=$2; shift 2;; *) die 'nginx-cache accepts --check and --site FILE';; esac; done
+  need_root
+  command -v nginx >/dev/null 2>&1 || die 'nginx is not installed'
+  [[ -n "$site" ]] || site=$(nginx_site)
+  [[ -f "$site" ]] || die "nginx site not found: $site"
+  summary "nginx site: $site"
+  if grep -qF '$miautrix_cache_control' "$site" && [[ -f "$NGINX_MAP" ]] && diff -q <(nginx_map_text) "$NGINX_MAP" >/dev/null; then
+    summary 'nginx cache headers already configured; nothing to change'
+    return 0
+  fi
+  tmp=$(mktemp)
+  if grep -qF '$miautrix_cache_control' "$site"; then cp "$site" "$tmp"
+  elif ! nginx_patch_site "$site" > "$tmp"; then rm -f "$tmp"; die "no server block found in $site"; fi
+  if [[ "$check" == true ]]; then
+    summary "would write $NGINX_MAP:"; nginx_map_text
+    summary "would change $site:"; diff -u "$site" "$tmp" || true
+    rm -f "$tmp"; summary 'check only; nothing was changed'; return 0
+  fi
+  stamp=$(date -u +%Y%m%dT%H%M%SZ); mkdir -p "$BACKUPS"; backup="$BACKUPS/nginx-site-$stamp.conf"
+  cp -p "$site" "$backup"; summary "backup: $backup"
+  if [[ -f "$NGINX_MAP" ]]; then cp -p "$NGINX_MAP" "$backup.map"; else created_map=true; fi
+  mkdir -p "$(dirname "$NGINX_MAP")"; nginx_map_text > "$NGINX_MAP"
+  cat "$tmp" > "$site"; rm -f "$tmp"
+  if ! nginx -t; then
+    cp -p "$backup" "$site"
+    if [[ "$created_map" == true ]]; then rm -f "$NGINX_MAP"; else cp -p "$backup.map" "$NGINX_MAP"; fi
+    die 'nginx -t failed; the previous nginx configuration was restored and nginx was not reloaded'
+  fi
+  systemctl reload nginx
+  summary 'nginx reloaded with cache headers'
+  for path in / /admin/; do
+    header=$(curl -sI "http://127.0.0.1$path" 2>/dev/null | tr -d '\r' | grep -i '^cache-control:' || true)
+    if [[ "$header" == *no-cache* ]]; then summary "GET $path -> $header"
+    else printf 'WARNING: GET %s on 127.0.0.1 shows no no-cache header (got: %s); check curl -I https://<host>%s\n' "$path" "${header:-none}" "$path"; fi
+  done
+}
+
+usage() { printf 'Usage: %s {preflight|backup|stage|migrate|switch|verify|rollback|cleanup|status|nginx-cache} [options]\n' "$0"; }
 command=${1:-}; shift || true
 case "$command" in
   preflight) [[ ${1:-} == --release-id && -n ${2:-} ]] || die 'preflight requires --release-id'; release=$2; shift 2; upload=; while (($#)); do [[ $1 == --upload && -n ${2:-} ]] || die 'preflight accepts --upload DIR'; upload=$2; shift 2; done; cmd_preflight "$release" "$upload";;
@@ -382,5 +463,6 @@ case "$command" in
   rollback) if [[ ${1:-} == --restore-db ]]; then cmd_rollback true; elif [[ -z ${1:-} ]]; then cmd_rollback false; else die 'rollback accepts only --restore-db'; fi;;
   cleanup) cmd_cleanup "$@";;
   status) cmd_status;;
+  nginx-cache) cmd_nginx_cache "$@";;
   *) usage; exit 2;;
 esac

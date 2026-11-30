@@ -11,7 +11,8 @@ param(
     [switch]$Status,
     [switch]$SkipCleanup,
     [switch]$AllowDirty,
-    [switch]$LocalTest
+    [switch]$LocalTest,
+    [switch]$ConfigureNginx
 )
 $ErrorActionPreference = 'Stop'
 $Repo = Split-Path -Parent $PSScriptRoot
@@ -56,9 +57,11 @@ if ($LocalTest) {
 }
 $ReleaseId = Get-ReleaseId
 if ($ReleaseId -notmatch '^[A-Za-z0-9._-]+$') { throw 'Computed release ID contains unsupported characters.' }
-if ($Rollback -or $Status) {
+if ($ConfigureNginx -and ($Rollback -or $Status)) { throw '-ConfigureNginx cannot be combined with -Rollback or -Status.' }
+if ($Rollback -or $Status -or $ConfigureNginx) {
     if ($RestoreDatabase -and -not $Rollback) { throw '-RestoreDatabase requires -Rollback.' }
-    $Subcommand = if ($Rollback) { 'rollback' } else { 'status' }
+    # -ConfigureNginx only sets the nginx cache headers (one-time, idempotent); with -DryRun it shows the change without applying it.
+    $Subcommand = if ($Rollback) { 'rollback' } elseif ($ConfigureNginx) { if ($DryRun) { 'nginx-cache --check' } else { 'nginx-cache' } } else { 'status' }
     if ($RestoreDatabase) { $Subcommand += ' --restore-db' }
     $script = Join-Path $PSScriptRoot 'lxc-release.sh'
     $opts = @('-o','StrictHostKeyChecking=accept-new')

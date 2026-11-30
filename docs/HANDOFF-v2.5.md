@@ -45,8 +45,8 @@ scripts/deploy-release.ps1 -Status
 ## Owner steps
 
 1. **nginx cache (one-time, on the server).** This is why you saw the old v2.3 folder prompt after the v2.4 deploy.
-   - Apply the snippet in `docs/nginx-static-cache-snippet.md`: `index.html` becomes `no-cache` and hashed assets become immutable.
-   - Run `sudo nginx -t`, then `sudo systemctl reload nginx`.
+   - Run `scripts/deploy-release.ps1 -ConfigureNginx -DryRun` to preview, then `scripts/deploy-release.ps1 -ConfigureNginx`: `index.html` becomes `no-cache` and hashed assets become immutable.
+   - The script backs up the site, runs `nginx -t` (restoring on failure) and reloads nginx. Details: `docs/nginx-static-cache-snippet.md`.
    - Check `curl -I https://<host>/` and `curl -I https://<host>/admin/`.
 2. **After the deploy,** press **Ctrl+F5** once in admin and webmail. From then on, the reload banner handles updates.
 3. **"System Notifications" in sales@:** admin → Shared Mailboxes → sales@ → **Folders** → Move to your mailbox (preview first), or Delete.
