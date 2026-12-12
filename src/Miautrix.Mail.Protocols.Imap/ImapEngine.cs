@@ -539,6 +539,8 @@ public sealed partial class ImapSession
     {
         var names = args.Where(t => t.Kind is ImapTokenKind.Atom or ImapTokenKind.QuotedString).ToArray();
         if (names.Length < 2 || MailboxId is null || TenantId is null) return new ImapCommandResult(tag, "BAD", "STATUS requires mailbox and item list", Array.Empty<string>());
+        if (_mailboxService is not null && _userId is Guid statusUserId)
+            await _mailboxService.EnsureDefaultFoldersAsync(TenantId.Value, statusUserId, MailboxId.Value, ct);
         var name = names[0].Text;
         var folder = await FindFolderByPathAsync(name, ct);
         if (folder is null) return new ImapCommandResult(tag, "NO", "Mailbox does not exist", Array.Empty<string>());
@@ -1145,6 +1147,8 @@ public sealed partial class ImapSession
         }
         if (position + 1 >= arguments.Count || arguments[position].Kind is not (ImapTokenKind.Atom or ImapTokenKind.QuotedString) || arguments[position + 1].Kind is not (ImapTokenKind.Atom or ImapTokenKind.QuotedString))
             return new ImapCommandResult(tag, "BAD", "LIST requires reference and pattern", Array.Empty<string>());
+        if (_mailboxService is not null && TenantId is Guid listTenantId && _userId is Guid listUserId && MailboxId is Guid ownMailboxId)
+            await _mailboxService.EnsureDefaultFoldersAsync(listTenantId, listUserId, ownMailboxId, cancellationToken);
         var reference = DecodeMailboxPath(arguments[position++].Text);
         var pattern = DecodeMailboxPath(arguments[position++].Text);
         if (position < arguments.Count)
@@ -1187,8 +1191,9 @@ public sealed partial class ImapSession
             if (mailbox.Id == MailboxId.Value) mailboxPaths[mailbox.Id] = string.Empty;
             else if (mailbox.Kind.Equals("shared", StringComparison.OrdinalIgnoreCase)) mailboxPaths[mailbox.Id] = $"Shared/{mailbox.Address}";
         }
-        if (_mailboxService is null && await AuthorizeMailboxAsync(MailboxId.Value, write: false, cancellationToken))
-            mailboxPaths[MailboxId.Value] = string.Empty;
+        // Authentication already established access to this session's own mailbox.
+        // Listing APIs may omit it for ordinary users, but its folders must still be visible.
+        mailboxPaths[MailboxId.Value] = string.Empty;
         var folders = await _dbContext.Folders.Where(f => f.TenantId == TenantId && mailboxPaths.Keys.Contains(f.MailboxId)).OrderBy(f => f.Name).ToListAsync(cancellationToken);
         var subscriptions = await _dbContext.ImapFolderSubscriptions.AsNoTracking()
             .Where(s => s.TenantId == TenantId && s.UserId == _userId && !s.Subscribed)
@@ -1198,7 +1203,7 @@ public sealed partial class ImapSession
         {
             var names = new Stack<string>();
             var cursor = folder;
-            names.Push(cursor.Name);
+            names.Push(cursor.ParentId is null && cursor.Role.Equals("inbox", StringComparison.OrdinalIgnoreCase) ? "INBOX" : cursor.Name);
             while (cursor.ParentId is Guid parentId)
             {
                 cursor = folders.FirstOrDefault(f => f.Id == parentId)!;

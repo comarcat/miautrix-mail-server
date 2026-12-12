@@ -42,7 +42,6 @@ public sealed class ImapListenerRawSocketTests
         var userId = Guid.NewGuid();
         var secondUserId = Guid.NewGuid();
         var secondMailboxId = Guid.NewGuid();
-        var secondFolderId = Guid.NewGuid();
         var salesMailboxId = Guid.NewGuid();
         var salesInboxId = Guid.NewGuid();
         var salesTrashId = Guid.NewGuid();
@@ -91,7 +90,6 @@ public sealed class ImapListenerRawSocketTests
             seed.Domains.Add(new DomainEntity { Id = otherDomainId, TenantId = otherTenantId, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
             seed.Mailboxes.Add(new Mailbox { Id = otherMailboxId, TenantId = otherTenantId, DomainId = otherDomainId, Address = otherTenantAddress, Name = otherTenantAddress, Kind = "shared", CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
             seed.Folders.Add(new Folder { Id = folderId, TenantId = tenantId, MailboxId = mailboxId, Name = "INBOX", Role = "inbox", UidNext = 3, UidValidity = 9, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
-            seed.Folders.Add(new Folder { Id = secondFolderId, TenantId = tenantId, MailboxId = secondMailboxId, Name = "INBOX", Role = "inbox", UidNext = 1, UidValidity = 19, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
             seed.Folders.AddRange(
                 new Folder { Id = salesInboxId, TenantId = tenantId, MailboxId = salesMailboxId, Name = "INBOX", Role = "inbox", UidNext = 2, UidValidity = 21, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow },
                 new Folder { Id = salesTrashId, TenantId = tenantId, MailboxId = salesMailboxId, Name = "Trash", Role = "trash", UidNext = 1, UidValidity = 22, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow },
@@ -211,6 +209,9 @@ public sealed class ImapListenerRawSocketTests
             await SendAndReadAsync(tls, reader, "A2 LIST \"\" \"*\"", "A2", stopping.Token);
             var listPattern = await SendAndReadAsync(tls, reader, "A2b LIST \"\" \"IN%\"", "A2b", stopping.Token);
             Assert.Contains("INBOX", Encoding.UTF8.GetString(listPattern));
+            var firstLevelFolders = Encoding.UTF8.GetString(await SendAndReadAsync(tls, reader, "A2b1 LIST \"\" \"%\"", "A2b1", stopping.Token));
+            Assert.Contains("\"Projects\"", firstLevelFolders);
+            Assert.DoesNotContain("Projects/2026", firstLevelFolders);
             var hierarchy = await SendAndReadAsync(tls, reader, "A2bb LIST \"\" \"Projects\"", "A2bb", stopping.Token);
             Assert.Contains("\\HasChildren", Encoding.UTF8.GetString(hierarchy));
             var hierarchyChild = await SendAndReadAsync(tls, reader, "A2bc LIST \"\" \"Projects/%\"", "A2bc", stopping.Token);
@@ -703,6 +704,21 @@ public sealed class ImapListenerRawSocketTests
             var secondReader = new ImapConnectionReader(secondTls);
             await secondReader.ReadLineAsync(stopping.Token);
             Assert.Contains("OK", Encoding.UTF8.GetString(await SendAndReadAsync(secondTls, secondReader, $"B1 LOGIN {secondAddress} test-password", "B1", stopping.Token)));
+            var freshList = Encoding.UTF8.GetString(await SendAndReadAsync(secondTls, secondReader, "B1a LIST \"\" \"*\"", "B1a", stopping.Token));
+            Assert.Contains("* LIST (\\HasNoChildren) \"/\" \"INBOX\"", freshList);
+            foreach (var attribute in new[] { "\\Sent", "\\Drafts", "\\Trash", "\\Junk", "\\Archive" }) Assert.Contains(attribute, freshList);
+            Assert.Equal(1, freshList.Split("* LIST", StringSplitOptions.None).Count(line => line.Contains("\"INBOX\"", StringComparison.Ordinal)));
+            var firstLevel = Encoding.UTF8.GetString(await SendAndReadAsync(secondTls, secondReader, "B1b LIST \"\" \"%\"", "B1b", stopping.Token));
+            Assert.Contains("\"INBOX\"", firstLevel);
+            foreach (var pattern in new[] { "\"INBOX\"", "INBOX", "\"inbox\"", "\"Inbox\"" })
+            {
+                var exact = Encoding.UTF8.GetString(await SendAndReadAsync(secondTls, secondReader, $"B1c LIST \"\" {pattern}", "B1c", stopping.Token));
+                Assert.Equal(1, exact.Split("* LIST", StringSplitOptions.None).Count(line => line.Contains("\"INBOX\"", StringComparison.Ordinal)));
+            }
+            var freshLsub = Encoding.UTF8.GetString(await SendAndReadAsync(secondTls, secondReader, "B1d LSUB \"\" \"*\"", "B1d", stopping.Token));
+            Assert.Contains("\"INBOX\"", freshLsub);
+            Assert.Contains("OK", Encoding.UTF8.GetString(await SendAndReadAsync(secondTls, secondReader, "B1e EXAMINE INBOX", "B1e", stopping.Token)));
+            Assert.Contains("OK", Encoding.UTF8.GetString(await SendAndReadAsync(secondTls, secondReader, "B1f SELECT INBOX", "B1f", stopping.Token)));
             Assert.Contains("OK", Encoding.UTF8.GetString(await SendAndReadAsync(secondTls, secondReader, $"B2 SELECT Shared/{salesAddress}/INBOX", "B2", stopping.Token)));
             var concurrentMoveSource = Encoding.UTF8.GetBytes($"From: sender@test.invalid\r\nTo: {salesAddress}\r\nSubject: concurrent move\r\n\r\nbody");
             await tls.WriteAsync(Encoding.UTF8.GetBytes($"A9race APPEND Shared/{salesAddress}/INBOX {{{concurrentMoveSource.Length}+}}\r\n"), stopping.Token);
