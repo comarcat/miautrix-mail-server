@@ -95,7 +95,7 @@ export const App: React.FC = () => {
         const bundleId = import.meta.env.VITE_BUILD_ID ?? 'dev';
         const apiId = response.data.git_sha;
         setNewVersionAvailable(
-          bundleId !== 'dev' && apiId !== 'dev' && !apiId.startsWith(bundleId),
+          bundleId !== 'dev' && apiId !== 'dev' && !(apiId.toLowerCase().startsWith(bundleId.toLowerCase()) || bundleId.toLowerCase().startsWith(apiId.toLowerCase())),
         );
       } catch {
         // Version checks are advisory and should not interrupt webmail use.
