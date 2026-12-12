@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here.
 
+## [2.5.1] - 2026-12-12
+No migrations, no new `.env` settings. Handoff: `docs/HANDOFF-v2.5.1.md`.
+### Fixed
+- **IMAP LIST** <PLACEHOLDER-IMAP — the architect fills this>
+- Webmail reload banner now disappears after reloading (short vs full commit id).
+### Removed
+- Admin "A new version is available" banner.
+
 ## [2.5.0] - 2026-11-29
 
 Four idempotent migrations: deploy with `-RunMigrations`. There are no new `.env` settings.

@@ -6,6 +6,7 @@ import { webmailClient } from '../components/WebmailApiClient';
 describe('Webmail SPA UI Flow', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
     localStorage.clear();
   });
 
@@ -168,9 +169,20 @@ describe('Webmail SPA UI Flow', () => {
       expect(readingPane.textContent).toContain('To: alex.vance@miautrix.org');
     });
 
-    it('shows the reload banner when the API build id differs and checks again on focus', async () => {
+    it('does not show the reload banner when the short and full build ids match', async () => {
+      vi.stubEnv('VITE_BUILD_ID', 'AbC1234');
       const versionSpy = vi.spyOn(webmailClient, 'getSystemVersion').mockResolvedValue({
-        data: { version: '2.5.0', release_id: 'new', git_sha: 'different-build-id', built_at_utc: '' },
+        data: { version: '2.5.1', release_id: 'current', git_sha: 'abc1234def567890123456789012345678901234', built_at_utc: '' },
+      });
+      render(<App />);
+      await waitFor(() => expect(versionSpy).toHaveBeenCalled());
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+
+    it('shows the reload banner when the API build id differs and checks again on focus', async () => {
+      vi.stubEnv('VITE_BUILD_ID', 'abc1234');
+      const versionSpy = vi.spyOn(webmailClient, 'getSystemVersion').mockResolvedValue({
+        data: { version: '2.5.1', release_id: 'new', git_sha: 'def5678901234567890123456789012345678901', built_at_utc: '' },
       });
       render(<App />);
       await screen.findByRole('status');
@@ -178,7 +190,6 @@ describe('Webmail SPA UI Flow', () => {
       fireEvent(window, new Event('focus'));
       await waitFor(() => expect(versionSpy).toHaveBeenCalledTimes(2));
     });
-
     it('creates personal folders in the primary mailbox while a shared mailbox is open', async () => {
       const primaryFolders: any[] = [
         { id: 'pi', name: 'Inbox', role: 'inbox' }, { id: 'ps', name: 'Sent', role: 'sent' },
