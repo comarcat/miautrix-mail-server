@@ -54,6 +54,7 @@ public sealed partial class ImapSession
     private bool _imap4Rev2Enabled;
     private readonly HashSet<string> _enabledExtensions = new(StringComparer.OrdinalIgnoreCase);
     private string? _idleTag;
+    private bool _defaultFoldersProvisioningAttempted;
 
     public Guid? TenantId { get; private set; }
     public Guid? MailboxId { get; private set; }
@@ -539,8 +540,7 @@ public sealed partial class ImapSession
     {
         var names = args.Where(t => t.Kind is ImapTokenKind.Atom or ImapTokenKind.QuotedString).ToArray();
         if (names.Length < 2 || MailboxId is null || TenantId is null) return new ImapCommandResult(tag, "BAD", "STATUS requires mailbox and item list", Array.Empty<string>());
-        if (_mailboxService is not null && _userId is Guid statusUserId)
-            await _mailboxService.EnsureDefaultFoldersAsync(TenantId.Value, statusUserId, MailboxId.Value, ct);
+        await EnsureOwnDefaultFoldersOnceAsync(ct);
         var name = names[0].Text;
         var folder = await FindFolderByPathAsync(name, ct);
         if (folder is null) return new ImapCommandResult(tag, "NO", "Mailbox does not exist", Array.Empty<string>());
@@ -573,8 +573,35 @@ public sealed partial class ImapSession
         if (wanted.Contains("UNSEEN")) fields.Add($"UNSEEN {messages.Count(m => !m.IsRead && !m.Flags.Contains("\\Seen", StringComparison.OrdinalIgnoreCase))}");
         if (wanted.Contains("DELETED")) fields.Add($"DELETED {messages.Count(m => m.Flags.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains("\\Deleted", StringComparer.OrdinalIgnoreCase))}");
         if (wanted.Contains("SIZE")) fields.Add($"SIZE {messages.Sum(m => m.SizeBytes)}");
-        var escaped = name.Replace("\\", "\\\\").Replace("\"", "\\\"");
+        var statusName = CanonicalizeInboxPath(name, folder);
+        var escaped = statusName.Replace("\\", "\\\\").Replace("\"", "\\\"");
         return new ImapCommandResult(tag, "OK", "STATUS completed", new[] { $"* STATUS \"{escaped}\" ({string.Join(' ', fields)})" });
+    }
+
+    private async Task EnsureOwnDefaultFoldersOnceAsync(CancellationToken cancellationToken)
+    {
+        if (_defaultFoldersProvisioningAttempted || _mailboxService is null || TenantId is not Guid tenantId || _userId is not Guid userId || MailboxId is not Guid mailboxId)
+            return;
+
+        try
+        {
+            await _mailboxService.EnsureDefaultFoldersAsync(tenantId, userId, mailboxId, cancellationToken);
+            _defaultFoldersProvisioningAttempted = true;
+        }
+        catch (ResourceNotFoundException)
+        {
+            // Limited accounts can read existing folders without having permission to provision defaults.
+            _defaultFoldersProvisioningAttempted = true;
+        }
+    }
+
+    private static string CanonicalizeInboxPath(string path, Folder folder)
+    {
+        if (folder.ParentId is not null || !folder.Role.Equals("inbox", StringComparison.OrdinalIgnoreCase))
+            return path;
+
+        var separator = path.LastIndexOf('/');
+        return separator >= 0 ? path[..(separator + 1)] + "INBOX" : "INBOX";
     }
 
     private async Task<IReadOnlyList<uint>> ClaimRecentMessagesAsync(Guid mailboxId, Guid folderId, CancellationToken ct)
@@ -1147,8 +1174,7 @@ public sealed partial class ImapSession
         }
         if (position + 1 >= arguments.Count || arguments[position].Kind is not (ImapTokenKind.Atom or ImapTokenKind.QuotedString) || arguments[position + 1].Kind is not (ImapTokenKind.Atom or ImapTokenKind.QuotedString))
             return new ImapCommandResult(tag, "BAD", "LIST requires reference and pattern", Array.Empty<string>());
-        if (_mailboxService is not null && TenantId is Guid listTenantId && _userId is Guid listUserId && MailboxId is Guid ownMailboxId)
-            await _mailboxService.EnsureDefaultFoldersAsync(listTenantId, listUserId, ownMailboxId, cancellationToken);
+        await EnsureOwnDefaultFoldersOnceAsync(cancellationToken);
         var reference = DecodeMailboxPath(arguments[position++].Text);
         var pattern = DecodeMailboxPath(arguments[position++].Text);
         if (position < arguments.Count)

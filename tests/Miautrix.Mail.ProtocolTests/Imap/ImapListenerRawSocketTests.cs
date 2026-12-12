@@ -89,7 +89,7 @@ public sealed class ImapListenerRawSocketTests
             seed.Tenants.Add(new Tenant { Id = otherTenantId, Slug = $"imap-other-{otherTenantId:N}", CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
             seed.Domains.Add(new DomainEntity { Id = otherDomainId, TenantId = otherTenantId, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
             seed.Mailboxes.Add(new Mailbox { Id = otherMailboxId, TenantId = otherTenantId, DomainId = otherDomainId, Address = otherTenantAddress, Name = otherTenantAddress, Kind = "shared", CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
-            seed.Folders.Add(new Folder { Id = folderId, TenantId = tenantId, MailboxId = mailboxId, Name = "INBOX", Role = "inbox", UidNext = 3, UidValidity = 9, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
+            seed.Folders.Add(new Folder { Id = folderId, TenantId = tenantId, MailboxId = mailboxId, Name = "Inbox", Role = "inbox", UidNext = 3, UidValidity = 9, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
             seed.Folders.AddRange(
                 new Folder { Id = salesInboxId, TenantId = tenantId, MailboxId = salesMailboxId, Name = "INBOX", Role = "inbox", UidNext = 2, UidValidity = 21, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow },
                 new Folder { Id = salesTrashId, TenantId = tenantId, MailboxId = salesMailboxId, Name = "Trash", Role = "trash", UidNext = 1, UidValidity = 22, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow },
@@ -207,6 +207,12 @@ public sealed class ImapListenerRawSocketTests
             Assert.Contains("\\Trash", specials);
 
             await SendAndReadAsync(tls, reader, "A2 LIST \"\" \"*\"", "A2", stopping.Token);
+            var canonicalInboxList = Encoding.UTF8.GetString(await SendAndReadAsync(tls, reader, "A2a LIST \"\" \"*\"", "A2a", stopping.Token));
+            Assert.Equal(1, canonicalInboxList.Split("* LIST", StringSplitOptions.None).Count(line => line.Contains("\"INBOX\"", StringComparison.Ordinal)));
+            Assert.DoesNotContain("\"Inbox\"", canonicalInboxList);
+            var lowercaseInboxList = Encoding.UTF8.GetString(await SendAndReadAsync(tls, reader, "A2a1 LIST \"\" \"inbox\"", "A2a1", stopping.Token));
+            Assert.Equal(1, lowercaseInboxList.Split("* LIST", StringSplitOptions.None).Count(line => line.Contains("\"INBOX\"", StringComparison.Ordinal)));
+            Assert.Contains("* STATUS \"INBOX\"", Encoding.UTF8.GetString(await SendAndReadAsync(tls, reader, "A2a2 STATUS Inbox (MESSAGES)", "A2a2", stopping.Token)));
             var listPattern = await SendAndReadAsync(tls, reader, "A2b LIST \"\" \"IN%\"", "A2b", stopping.Token);
             Assert.Contains("INBOX", Encoding.UTF8.GetString(listPattern));
             var firstLevelFolders = Encoding.UTF8.GetString(await SendAndReadAsync(tls, reader, "A2b1 LIST \"\" \"%\"", "A2b1", stopping.Token));

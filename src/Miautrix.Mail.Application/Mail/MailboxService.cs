@@ -427,7 +427,7 @@ public sealed class MailboxService : IMailboxService
             .Select(f => f.Role)
             .ToListAsync(cancellationToken);
 
-        var defaultRoles = new[] { ("INBOX", "inbox"), ("Sent", "sent"), ("Drafts", "drafts"), ("Trash", "trash"), ("Junk", "junk"), ("Archive", "archive") };
+        var defaultRoles = new[] { ("Inbox", "inbox"), ("Sent", "sent"), ("Drafts", "drafts"), ("Trash", "trash"), ("Junk", "junk"), ("Archive", "archive") };
         var added = false;
 
         foreach (var (name, role) in defaultRoles)
