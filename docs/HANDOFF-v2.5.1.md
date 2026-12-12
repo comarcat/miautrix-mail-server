@@ -87,3 +87,4 @@ they stay and are harmless.
 - 2026-12-12 — Pushed `main` = `f1681f2`. **Deployed by the architect** (owner authorised; SSH key `~/.ssh/miautrix_lxc`): dry run OK, then deploy: DB dump verified, staged, switched, verify OK (units, ports, health, net10.0, IMAPS greeting), cleanup removed v2.4.0. `RELEASE.json` version 2.5.1; services active.
 - Deploy notes from this machine: run with `-AllowDirty` only when the dirt is `.gitignore`/`graphify-out`; put `C:\Windows\System32` first on PATH (Git Bash `tar` breaks the artifact step) and the .NET 10 SDK from `%TEMP%\miautrix-dotnet-sdk`.
 - **Pending owner checks:** ITFlow IMAP connection test; admin footer `v2.5.1` and no banner (Ctrl+F5 once).
+- 2026-12-12 — **Owner confirmed: ITFlow connects and finds INBOX.** v2.5.1 closed.
