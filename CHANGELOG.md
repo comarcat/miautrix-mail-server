@@ -5,7 +5,7 @@ All notable changes to this project are documented here.
 ## [2.5.1] - 2026-12-12
 No migrations, no new `.env` settings. Handoff: `docs/HANDOFF-v2.5.1.md`.
 ### Fixed
-- **IMAP LIST** <PLACEHOLDER-IMAP — the architect fills this>
+- **IMAP LIST returned no folders** for mailboxes that had never opened webmail, so clients such as ITFlow (DirectoryTree IMAPEngine) could not find INBOX (`Mailbox::inbox(): ... null returned`). `LIST`, `LSUB` and `STATUS` now create the default folders once per session (as `SELECT` already did), the session's own mailbox is always listed, and the top-level inbox is always reported as `INBOX` (RFC 3501/9051). Shared mailboxes stay filtered by permission. New raw-socket regression tests cover a mailbox with no folders.
 - Webmail reload banner now disappears after reloading (short vs full commit id).
 ### Removed
 - Admin "A new version is available" banner.
