@@ -1,7 +1,7 @@
 # Handoff — Miautrix Mail Server v2.5.1 (hotfix)
 
-**Status:** IN PROGRESS — workers dispatched 2026-12-12. Not merged, not pushed, not deployed.
-Production runs v2.5.0 (`main` = `origin/main` = `c3a5bb2`).
+**Status:** DEPLOYED to production 2026-12-12 (`v2.5.1-f1681f2-202612122250`), `main` = `origin/main`.
+Previous release kept for rollback: `v2.5.0-c3a5bb2-202611301550`. Pre-deploy DB dump: `/opt/miautrix-mail/backups/20261212T225159Z_v2.5.0-c3a5bb2-202611301550.dump`.
 
 **Resume here.** Read this file, then `orca orchestration worker-list --environment local` and the
 "Progress log" below. The architect (Claude) designs, reviews and merges; all code is written by
@@ -84,3 +84,6 @@ they stay and are harmless.
 - 2026-12-12 — **Merged** into local branch `v251-hotfix`: W1 (`cb4e657`), W2 (`ac60ff3`), CHANGELOG IMAP line + this handoff (`372f2cc`). Final verification of the merged tree sent to W1 (dispatch `ctx_16d11981a33e`). Note: the architect's shell has no .NET 10 SDK on PATH (only 8 and 11); workers build fine.
 - 2026-12-12 — **Merged tree `372f2cc` verified GREEN** (fresh DB `miautrix_v251_202612121640`, dropped): build `-warnaserror` 0/0, Unit 327/327, Security 9/9, Protocol 44/44, Integration 190/190, admin 52/52 + build, webmail 32/32 + build; no `VersionReloadBanner` in admin; CHANGELOG top `[2.5.1]`. SDK 10.0.403 lives at `%TEMP%\miautrix-dotnet-sdk\dotnet.exe` (not on PATH).
 - **Next:** owner approval → ask owner to approve → fast-forward `main` to `v251-hotfix`, push; owner deploys (no `-RunMigrations` needed).
+- 2026-12-12 — Pushed `main` = `f1681f2`. **Deployed by the architect** (owner authorised; SSH key `~/.ssh/miautrix_lxc`): dry run OK, then deploy: DB dump verified, staged, switched, verify OK (units, ports, health, net10.0, IMAPS greeting), cleanup removed v2.4.0. `RELEASE.json` version 2.5.1; services active.
+- Deploy notes from this machine: run with `-AllowDirty` only when the dirt is `.gitignore`/`graphify-out`; put `C:\Windows\System32` first on PATH (Git Bash `tar` breaks the artifact step) and the .NET 10 SDK from `%TEMP%\miautrix-dotnet-sdk`.
+- **Pending owner checks:** ITFlow IMAP connection test; admin footer `v2.5.1` and no banner (Ctrl+F5 once).
