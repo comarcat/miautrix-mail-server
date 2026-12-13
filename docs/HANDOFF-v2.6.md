@@ -1,6 +1,6 @@
 # Handoff — Miautrix Mail Server v2.6.0 (CalDAV + backlog + real MFA)
 
-**Status:** INTEGRATED AND VERIFIED on branch `v26-integration` (local, not pushed). NOT deployed. Production runs v2.5.2. Push and deploy only when the owner asks.
+**Status:** DEPLOYED to production 2026-12-13 12:51 UTC (`v2.6.0-570323f-202612131248`); `main` = `origin/main`. Rollback target: v2.5.2 (`v2.5.2-27eee61-202612130104`). DB backup taken before migrations: `/opt/miautrix-mail/backups/20261213T125134Z_v2.5.2-27eee61-202612130104.dump` (sha256 verified).
 
 **Resume here:**
 1. Read this file, `docs/PLAN-v2.6.md` (decisions E1–E7, waves, C8) and `docs/v2.6-contracts.md` (binding contract).
@@ -41,7 +41,7 @@ Roles: architect = Claude (Opus, medium) reviews, decides and merges; all code b
 Build 0 warnings/0 errors · Unit 348 · Security 9 · Integration 228 (3 consecutive fresh-DB runs) · Protocol 66 · E2E 1 · webmail 37 + build · admin 54 + build · Pester 21 · `deploy-release.ps1 -LocalTest` OK · no pending EF model changes · migration bundle built and applied to a fresh DB · upgrade V25 → V26 verified (UID backfill, idempotent replay).
 Not verified: a full upgrade fixture with domain MFA/lockout overrides and rules (low risk: the other V26 migrations only add nullable/defaulted columns and new tables); real clients (iPhone, macOS, Thunderbird, DAVx⁵, Outlook + CalDav Synchronizer) — owner checklist after deploy.
 
-## Deploy (when the owner says so)
+## Deploy (done 2026-12-13; kept as the recipe)
 1. Merge `v26-integration` into `main`, push.
 2. **Before deploying, on the server:** check nginx forwards `X-Forwarded-Proto` from the tunnel (see `docs/CALDAV.md`) and add the `/.well-known/caldav` + `/dav/` proxy block; otherwise CalDAV answers 403. Confirm `/opt/miautrix-mail/mail_data/data-protection-keyring` persists (TOTP secrets and enrollment tokens depend on it).
 3. From Git Bash: System32 first on PATH, then the SDK; `pwsh -NoProfile -File scripts/deploy-release.ps1 -DryRun -RunMigrations -AllowDirty -SshKey C:/Users/miauadmin/.ssh/miautrix_lxc`, then the same without `-DryRun` (it now reuses the dry-run artifact).
@@ -57,4 +57,7 @@ Not verified: a full upgrade fixture with domain MFA/lockout overrides and rules
 ## Progress log
 - 2026-12-12 21:21 EST — GO; `v26-integration` created. T0 and D1+E1 dispatched.
 - 2026-12-12 21:49 — C2 found the MFA/lockout gap; owner approved C8 (~22:05).
-- 2026-12-13 02:15 — all workers merged; 02:31 final integration verified; this handoff written.
+- 2026-12-13 02:15 — all workers merged; 02:31 final integration verified; 02:36 rollback-safe defaults (f9511c4); this handoff written.
+- 2026-12-13 07:48 EST — owner GO. `main` fast-forwarded to 570323f and pushed. Dry run OK (unit 348, security 9, preflight). Deploy 07:51 reused the dry-run artifact; 4 migrations applied; release verified (units, ports, health, net10.0, IMAPS); cleanup removed v2.5.1.
+- 2026-12-13 07:52 EST — nginx: added `conf.d/miautrix-dav.conf` (scheme + CF-Connecting-IP maps) and the `/.well-known/caldav` + `/dav/` locations (backup `sites-available/miautrix-mail.conf.bak-v26-20261213T125208Z`), `nginx -t` OK, reloaded. Checked from outside through Cloudflare: `/.well-known/caldav` 401, `PROPFIND /dav/` 401 with `WWW-Authenticate: Basic realm="Miautrix CalDAV"` (HTTPS correctly detected), webmail 200. Data Protection key ring: `/opt/miautrix-mail/data/mail/data-protection-keyring` (persistent).
+- Next: owner real-client checklist below; then v2.7 plan (webmail redesign + PWA).

@@ -42,11 +42,17 @@ map $http_x_forwarded_proto $miautrix_forwarded_proto {
     default $http_x_forwarded_proto;
     ''      $scheme;
 }
+# Real client IP behind the tunnel (otherwise every client shares the connector's IP and the
+# per-IP authentication limiter would throttle everyone together).
+map $http_cf_connecting_ip $miautrix_client_ip {
+    default $http_cf_connecting_ip;
+    ''      $remote_addr;
+}
 
 location = /.well-known/caldav {
-    proxy_pass http://miautrix_web;
+    proxy_pass http://127.0.0.1:5000;
     proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-For $miautrix_client_ip;
     proxy_set_header X-Forwarded-Proto $miautrix_forwarded_proto;
     proxy_set_header Authorization $http_authorization;
     proxy_buffering off;
@@ -55,9 +61,9 @@ location = /.well-known/caldav {
 
 location /dav/ {
     client_max_body_size 10m;
-    proxy_pass http://miautrix_web;
+    proxy_pass http://127.0.0.1:5000;
     proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-For $miautrix_client_ip;
     proxy_set_header X-Forwarded-Proto $miautrix_forwarded_proto;
     proxy_set_header Authorization $http_authorization;
     proxy_buffering off;
@@ -67,8 +73,8 @@ location /dav/ {
 
 Keep the WebDAV method intact; nginx's normal proxying forwards PROPFIND, REPORT, PUT, DELETE, and
 other methods. Do not configure a cache for `/.well-known/caldav` or any `/dav/` request. The
-`Authorization` header is required for DAV Basic authentication. If the Web host uses another
-upstream name or port, substitute its existing Kestrel upstream.
+`Authorization` header is required for DAV Basic authentication. Production (2026-12-13): the maps live in `/etc/nginx/conf.d/miautrix-dav.conf` and the two
+locations sit in `sites-enabled/miautrix-mail.conf` before `/api/`; Kestrel listens on 127.0.0.1:5000.
 
 ## Current limits
 

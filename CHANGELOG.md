@@ -4,9 +4,11 @@ All notable changes to this project are documented here.
 
 ## [2.6.0] - 2026-12-13
 
+**Released:** deployed to production on 2026-12-13 as `v2.6.0-570323f-202612131248` (4 migrations applied, verified DB backup taken first).
+
 Four expansion migrations: deploy with `-RunMigrations` — `V26_AuthLockout`, `V26_CalendarDavExpand`, `V26_UserMfa`, and `V26_DeviceCredentialsExpand`. No new or changed `.env` settings. Handoff: `docs/HANDOFF-v2.6.md`.
 
-**Owner steps:** Configure nginx to forward the Cloudflare Tunnel's `X-Forwarded-Proto` and proxy `/.well-known/caldav` and `/dav/` to the app; see [CALDAV.md](docs/CALDAV.md) and [DEPLOYMENT.md](docs/DEPLOYMENT.md). Optional CalDAV DNS SRV/TXT records are documented in `docs/CALDAV.md`. Keep the Data Protection key ring persistent across releases: with production `MIAUTRIX_STORAGE_DIR=/opt/miautrix-mail/mail_data`, the app writes `/opt/miautrix-mail/mail_data/data-protection-keyring`, outside the release directory. Users in MFA-enforced domains will be prompted to enroll TOTP at their next login.
+**Owner steps:** Configure nginx to forward the Cloudflare Tunnel's `X-Forwarded-Proto` and proxy `/.well-known/caldav` and `/dav/` to the app; see [CALDAV.md](docs/CALDAV.md) and [DEPLOYMENT.md](docs/DEPLOYMENT.md). Optional CalDAV DNS SRV/TXT records are documented in `docs/CALDAV.md`. Keep the Data Protection key ring persistent across releases: with production `MIAUTRIX_STORAGE_DIR=/opt/miautrix-mail/data/mail`, the app writes `/opt/miautrix-mail/data/mail/data-protection-keyring`, outside the release directory. Users in MFA-enforced domains will be prompted to enroll TOTP at their next login.
 
 Rollback to v2.5.2 is supported after these migrations; v2.5.2 ignores CalDAV tombstones (deleted events may reappear in webmail) and writes no `calendar_changes`, so devices need a full resync after rolling forward. See [DEPLOYMENT.md](docs/DEPLOYMENT.md#rollback).
 

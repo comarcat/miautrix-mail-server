@@ -105,38 +105,10 @@ proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
 ```
 
-For CalDAV, include a scheme map in the nginx `http` context so direct nginx access falls back to
-its scheme while Cloudflare Tunnel's HTTPS indication is preserved. Proxy both DAV locations to
-the Web/Kestrel upstream; WebDAV methods must be forwarded unchanged and the Authorization header
-must reach Kestrel.
-
-```nginx
-map $http_x_forwarded_proto $miautrix_forwarded_proto {
-    default $http_x_forwarded_proto;
-    ''      $scheme;
-}
-
-location = /.well-known/caldav {
-    proxy_pass http://miautrix_web;
-    proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $miautrix_forwarded_proto;
-    proxy_set_header Authorization $http_authorization;
-    proxy_buffering off;
-    proxy_cache off;
-}
-
-location /dav/ {
-    client_max_body_size 10m;
-    proxy_pass http://miautrix_web;
-    proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $miautrix_forwarded_proto;
-    proxy_set_header Authorization $http_authorization;
-    proxy_buffering off;
-    proxy_cache off;
-}
-```
+For CalDAV (v2.6), nginx needs the scheme and client-IP maps plus the `/.well-known/caldav` and
+`/dav/` locations exactly as in `docs/CALDAV.md` ("nginx and Cloudflare Tunnel"). Production has
+them since 2026-12-13 (`conf.d/miautrix-dav.conf` + `sites-enabled/miautrix-mail.conf`; backup
+`sites-available/miautrix-mail.conf.bak-v26-20261213T125208Z`).
 
 See [CALDAV.md](CALDAV.md) for DNS records, client setup, and Cloudflare requirements.
 
