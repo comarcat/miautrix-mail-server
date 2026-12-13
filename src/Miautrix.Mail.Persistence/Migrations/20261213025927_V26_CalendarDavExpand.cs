@@ -14,6 +14,23 @@ public sealed partial class V26_CalendarDavExpand : Migration
         ALTER TABLE calendar_events ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
         UPDATE calendar_events SET uid = id::text || '@miautrix.mail' WHERE uid IS NULL;
         UPDATE calendar_events SET etag = '"' || md5(id::text || clock_timestamp()::text) || '"' WHERE etag IS NULL;
+        ALTER TABLE calendar_events ALTER COLUMN etag SET DEFAULT ('"' || md5(random()::text || clock_timestamp()::text) || '"');
+        CREATE OR REPLACE FUNCTION fn_calendar_events_default_uid()
+        RETURNS trigger
+        LANGUAGE plpgsql
+        AS $$
+        BEGIN
+            IF NEW.uid IS NULL THEN
+                NEW.uid := NEW.id::text || '@miautrix.mail';
+            END IF;
+            RETURN NEW;
+        END;
+        $$;
+        DROP TRIGGER IF EXISTS trg_calendar_events_default_uid ON calendar_events;
+        CREATE TRIGGER trg_calendar_events_default_uid
+            BEFORE INSERT ON calendar_events
+            FOR EACH ROW
+            EXECUTE FUNCTION fn_calendar_events_default_uid();
         UPDATE calendar_events mirror
         SET uid = organizer.uid
         FROM calendar_event_attendees attendee
@@ -37,6 +54,8 @@ public sealed partial class V26_CalendarDavExpand : Migration
 
     protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.Sql(UpSql);
     protected override void Down(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
+        DROP TRIGGER IF EXISTS trg_calendar_events_default_uid ON calendar_events;
+        DROP FUNCTION IF EXISTS fn_calendar_events_default_uid();
         ALTER TABLE calendar_events DROP CONSTRAINT IF EXISTS fk_calendar_events_parent_event_id;
         DROP TABLE IF EXISTS calendar_changes;
         DROP TABLE IF EXISTS calendar_collection_settings;
