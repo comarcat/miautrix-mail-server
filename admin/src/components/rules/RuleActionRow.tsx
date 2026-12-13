@@ -9,6 +9,7 @@ import {
 
 interface RuleActionRowProps {
   action: RuleAction;
+  direction?: 'inbound' | 'outbound';
   index: number;
   errors: Record<string, string>;
   onChange: (index: number, patch: Partial<RuleAction>) => void;
@@ -29,6 +30,7 @@ const labels: Record<string, string> = {
 
 export const RuleActionRow: React.FC<RuleActionRowProps> = ({
   action,
+  direction = 'inbound',
   index,
   errors,
   onChange,
@@ -51,7 +53,7 @@ export const RuleActionRow: React.FC<RuleActionRowProps> = ({
         value={action.type}
         onChange={handleTypeChange}
       >
-        {RULE_ACTION_NAMES.map((type) => (
+        {RULE_ACTION_NAMES.filter((type) => direction === 'inbound' || ['reject','add_header','prepend_subject','bcc','stop_processing'].includes(type)).map((type) => (
           <option key={type} value={type}>
             {RULE_ACTIONS[type].label}
           </option>

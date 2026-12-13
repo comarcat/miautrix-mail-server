@@ -302,7 +302,7 @@ export interface MailFlowRuleItem {
   name: string;
   description?: string | null;
   schema_version: number;
-  direction: 'inbound';
+  direction: 'inbound' | 'outbound';
   scope: { type: 'tenant' } | { type: 'domain'; domain_id: string };
   match_mode: 'all' | 'any';
   priority: number;

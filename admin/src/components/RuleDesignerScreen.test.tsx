@@ -122,6 +122,17 @@ describe('mail flow rule designer', () => {
     );
     unmount();
   });
+  it('switches direction and limits outbound condition and action choices', async () => {
+    render(<RuleDesignerScreen client={client} />);
+    fireEvent.change(screen.getByLabelText('Rule direction'), { target: { value: 'outbound' } });
+    expect(screen.getByLabelText('Rule direction')).toHaveValue('outbound');
+    const fieldOptions = Array.from((screen.getByLabelText('Condition field 1') as HTMLSelectElement).options).map(option => option.value);
+    expect(fieldOptions).toContain('recipient_count');
+    expect(fieldOptions).not.toContain('spf_result');
+    const actionOptions = Array.from((screen.getByLabelText('Action 1') as HTMLSelectElement).options).map(option => option.value);
+    expect(actionOptions).toContain('bcc');
+    expect(actionOptions).not.toContain('quarantine');
+  });
   it('reorders the rule list and shows pending review badge', async () => {
     const second = {
       ...rule,

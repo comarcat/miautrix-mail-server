@@ -127,6 +127,17 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
     }));
   };
 
+  const handleDirectionChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
+    const direction = event.target.value as 'inbound' | 'outbound';
+    setRule((current) => ({
+      ...current, direction,
+      conditions: current.conditions.map((condition) => direction === 'outbound' && ['body_text','attachment_name','attachment_extension','attachment_content_type','spam_score','spf_result','dkim_result','dmarc_result','source_ip','recipient_is_internal'].includes(condition.field)
+        ? { field: 'subject', operator: 'contains', value: '', negate: false } : condition),
+      actions: current.actions.map((action) => direction === 'outbound' && ['quarantine','deliver_to_folder','mark_as_spam','set_spam_score','remove_header','redirect'].includes(action.type)
+        ? actionDefaults('reject') : action),
+    }));
+  };
+
   const handleConditionChange = (
     index: number,
     patch: Partial<RuleCondition>,
@@ -189,7 +200,7 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
   const handleAddAction = () => {
     setRule((current) => ({
       ...current,
-      actions: [...current.actions, actionDefaults('quarantine')],
+      actions: [...current.actions, actionDefaults(current.direction === 'outbound' ? 'reject' : 'quarantine')],
     }));
   };
 
@@ -265,7 +276,7 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
       {dialog}
       <div className="screen-header">
         <h1 className="screen-title">
-          {ruleId ? 'Edit' : 'Create'} inbound rule
+          {ruleId ? 'Edit' : 'Create'} {rule.direction} rule
         </h1>
         <div className="header-actions">
           <button className="btn btn-secondary" onClick={onBack}>
@@ -287,6 +298,7 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
       )}
       <BroadRejectWarning visible={isBroadReject(rule)} />
       <section className="card">
+        <label>Direction <select className="input-select" aria-label="Rule direction" value={rule.direction} onChange={handleDirectionChange}><option value="inbound">Inbound</option><option value="outbound">Outbound</option></select></label>
         <label className="form-label">
           Name
           <input
@@ -334,6 +346,7 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
             <RuleConditionRow
               key={index}
               condition={condition}
+              direction={rule.direction}
               index={index}
               domainNames={availableDomains.map((domain) => domain.name)}
               errors={errors}
@@ -352,6 +365,7 @@ export const RuleDesignerScreen: React.FC<RuleDesignerScreenProps> = ({
             <RuleActionRow
               key={index}
               action={action}
+              direction={rule.direction}
               index={index}
               errors={errors}
               onChange={handleActionChange}
