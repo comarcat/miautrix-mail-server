@@ -204,6 +204,21 @@ public sealed class RuleSchemaV1Tests
         Assert.Contains(rejected, e => e.Path == "actions[0].type");
     }
 
+    [Fact]
+    public void Header_exists_is_valid_and_matches_presence_for_both_directions()
+    {
+        var condition = new RuleConditionV1("header", "exists", Element("true"), HeaderName: "X-Color");
+        foreach (var direction in new[] { "inbound", "outbound" })
+        {
+            var write = new MailFlowRuleWrite("header", null, new("tenant"), direction, "all", 1, true, false,
+                [condition], [new("reject", 550, "5.7.1", "blocked")]);
+            Assert.Empty(RuleSchemaV1Validator.Validate(write));
+            var contract = Rule() with { Direction = direction, Conditions = [condition], Actions = write.Actions };
+            Assert.True(MailFlowEngine.EvaluateRules([contract], Sample).Rules.Single().Matched);
+            Assert.False(MailFlowEngine.EvaluateRules([contract], Sample with { Headers = new Dictionary<string, string>() }).Rules.Single().Matched);
+        }
+    }
+
     private static MailFlowRuleContract Rule(IReadOnlyList<RuleConditionV1>? conditions = null,
         IReadOnlyList<RuleActionV1>? actions = null, int priority = 1, string matchMode = "all")
     {

@@ -45,7 +45,7 @@ export const RuleConditionRow: React.FC<RuleConditionRowProps> = ({
     event: React.ChangeEvent<HTMLSelectElement>,
   ) => {
     const operator = event.target.value as RuleOperator;
-    const value =
+    const value = operator === 'exists' ? true :
       operator === 'in_list'
         ? Array.isArray(condition.value)
           ? condition.value
@@ -153,7 +153,7 @@ const ValueEditor: React.FC<ValueEditorProps> = ({
     'aria-invalid': !!error,
   };
 
-  if (definition.valueKind === 'boolean') {
+  if (definition.valueKind === 'boolean' || condition.field === 'header' && condition.operator === 'exists') {
     return (
       <select
         className="input-select"

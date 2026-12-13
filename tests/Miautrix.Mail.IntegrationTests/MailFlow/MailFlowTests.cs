@@ -29,8 +29,10 @@ public sealed class MailFlowTests : IDisposable
         var tenantId = Guid.NewGuid();
         _dbContext.Tenants.Add(new Tenant
         {
-            Id = tenantId, Slug = $"tenant-flow-{Guid.NewGuid():N}",
-            CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+            Id = tenantId,
+            Slug = $"tenant-flow-{Guid.NewGuid():N}",
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
         });
 
         var rule1 = NewRule(tenantId, "Finance Tagging Rule", 1,
@@ -71,16 +73,49 @@ public sealed class MailFlowTests : IDisposable
         Assert.Equal(initialMessageCount, await _dbContext.Messages.CountAsync(message => message.TenantId == tenantId));
     }
 
+    [Fact]
+    public async Task Outbound_evaluation_ignores_disabled_pending_and_inbound_rules_and_keeps_direction_separate()
+    {
+        var tenantId = Guid.NewGuid();
+        _dbContext.Tenants.Add(new Tenant { Id = tenantId, Slug = $"tenant-out-{Guid.NewGuid():N}", CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
+        var outboundReject = NewRule(tenantId, "outbound reject", 1, [Condition("subject", "contains", "blocked")], [new RuleActionV1("reject", 550, "5.7.1", "policy")], "outbound");
+        var disabled = NewRule(tenantId, "disabled", 2, [Condition("subject", "contains", "blocked")], [new RuleActionV1("reject", 550, "5.7.1", "disabled")], "outbound");
+        disabled.IsEnabled = false;
+        var pending = NewRule(tenantId, "pending", 3, [Condition("subject", "contains", "blocked")], [new RuleActionV1("reject", 550, "5.7.1", "pending")], "outbound");
+        pending.PendingReview = true;
+        var inboundReject = NewRule(tenantId, "inbound only", 4, [Condition("subject", "contains", "blocked")], [new RuleActionV1("reject", 550, "5.7.1", "inbound")]);
+        _dbContext.MailFlowRules.AddRange(outboundReject, disabled, pending, inboundReject);
+        await _dbContext.SaveChangesAsync();
+
+        var sample = new RuleSampleV1("local@sender.test", "recipient@outside.test", "blocked subject", new Dictionary<string, string>(), null, 100, [], 0, "none", "none", "none", string.Empty);
+        var outbound = await _engine.EvaluateOutboundAsync(tenantId, sample);
+        Assert.Equal("policy", outbound.Reject?.Message);
+        Assert.Single(outbound.Rules, trace => trace.Matched);
+        Assert.DoesNotContain(outbound.Rules, trace => trace.RuleId == inboundReject.Id);
+
+        var inbound = await _engine.EvaluateAsync(tenantId, sample);
+        Assert.Equal("inbound only", inbound.Rules.Single(trace => trace.Matched).RuleName);
+        Assert.DoesNotContain(inbound.Rules, trace => trace.RuleId == outboundReject.Id);
+    }
+
     private static MailFlowRule NewRule(Guid tenantId, string name, int priority,
-        IReadOnlyList<RuleConditionV1> conditions, IReadOnlyList<RuleActionV1> actions)
+        IReadOnlyList<RuleConditionV1> conditions, IReadOnlyList<RuleActionV1> actions, string direction = "inbound")
     {
         var now = DateTimeOffset.UtcNow;
         return new MailFlowRule
         {
-            Id = Guid.NewGuid(), TenantId = tenantId, Name = name, Priority = priority, IsEnabled = true,
-            Direction = "inbound", MatchMode = "all", SchemaVersion = 1,
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Name = name,
+            Priority = priority,
+            IsEnabled = true,
+            Direction = direction,
+            MatchMode = "all",
+            SchemaVersion = 1,
             ConditionsJson = JsonSerializer.Serialize(conditions, JsonOptions),
-            ActionsJson = JsonSerializer.Serialize(actions, JsonOptions), CreatedAt = now, UpdatedAt = now
+            ActionsJson = JsonSerializer.Serialize(actions, JsonOptions),
+            CreatedAt = now,
+            UpdatedAt = now
         };
     }
 

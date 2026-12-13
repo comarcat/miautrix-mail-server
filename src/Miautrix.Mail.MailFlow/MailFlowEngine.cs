@@ -185,7 +185,9 @@ public sealed class MailFlowEngine : IMailFlowEngine
         };
         var expects = value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : value.ToString();
         bool match;
-        if (condition.Operator == "in_list")
+        if (condition.Operator == "exists")
+            match = actual is not null;
+        else if (condition.Operator == "in_list")
             match = value.ValueKind == JsonValueKind.Array && actualCandidates.Any(candidate => value.EnumerateArray().Any(entry => Compare(candidate, entry.ToString(), "equals", logger)));
         else if (condition.Operator is "greater_than" or "less_than")
         {

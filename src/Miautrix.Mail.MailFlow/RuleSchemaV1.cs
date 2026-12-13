@@ -108,7 +108,8 @@ public static class RuleSchemaV1Validator
         if (string.IsNullOrWhiteSpace(condition.Operator)) { errors.Add(new($"{path}.operator", "Operator is required.")); return; }
         var allowed = condition.Field switch
         {
-            "sender_address" or "recipient_address" or "subject" or "body_text" or "header" => new[] { "equals", "contains", "starts_with", "ends_with", "matches_regex", "in_list" },
+            "sender_address" or "recipient_address" or "subject" or "body_text" => new[] { "equals", "contains", "starts_with", "ends_with", "matches_regex", "in_list" },
+            "header" => new[] { "exists", "equals", "contains", "starts_with", "ends_with", "matches_regex", "in_list" },
             "sender_domain" or "recipient_domain" => new[] { "equals", "ends_with", "in_list" },
             "recipient_is_internal" or "has_attachment" => new[] { "equals" },
             "size_bytes" or "spam_score" or "recipient_count" => new[] { "greater_than", "less_than" },
@@ -124,7 +125,7 @@ public static class RuleSchemaV1Validator
         if (condition.Field == "header" && condition.HeaderName is { } headerName && !Regex.IsMatch(headerName, "^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+$"))
             errors.Add(new($"{path}.header_name", "Header name must be a valid token."));
         var isList = condition.Operator == "in_list";
-        var expectsBoolean = condition.Field is "recipient_is_internal" or "has_attachment";
+        var expectsBoolean = condition.Field is "recipient_is_internal" or "has_attachment" || condition.Field == "header" && condition.Operator == "exists";
         var expectsNumber = condition.Field is "size_bytes" or "spam_score" or "recipient_count";
         if (condition.Value.ValueKind == JsonValueKind.Undefined) errors.Add(new($"{path}.value", "Value is required."));
         else if (isList && condition.Value.ValueKind != JsonValueKind.Array) errors.Add(new($"{path}.value", "Value must be an array for in_list."));
