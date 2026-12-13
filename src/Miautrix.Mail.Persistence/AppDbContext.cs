@@ -13,6 +13,17 @@ public class AppDbContext : DbContext
     }
 
     public DbSet<Tenant> Tenants => Set<Tenant>();
+
+    public override int SaveChanges() { StampCalendarEvents(); return base.SaveChanges(); }
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) { StampCalendarEvents(); return base.SaveChangesAsync(cancellationToken); }
+    private void StampCalendarEvents()
+    {
+        foreach (var entry in ChangeTracker.Entries<CalendarEvent>().Where(e => e.State == EntityState.Added))
+        {
+            if (string.IsNullOrEmpty(entry.Entity.Uid)) entry.Entity.Uid = $"{entry.Entity.Id:D}@miautrix.mail";
+            if (string.IsNullOrEmpty(entry.Entity.Etag)) entry.Entity.Etag = $"\"{Guid.NewGuid():N}\"";
+        }
+    }
     public DbSet<DomainEntity> Domains => Set<DomainEntity>();
     public DbSet<User> Users => Set<User>();
     public DbSet<UserCredential> UserCredentials => Set<UserCredential>();
@@ -40,6 +51,8 @@ public class AppDbContext : DbContext
     public DbSet<MailSignature> MailSignatures => Set<MailSignature>();
     public DbSet<Contact> Contacts => Set<Contact>();
     public DbSet<CalendarEvent> CalendarEvents => Set<CalendarEvent>();
+    public DbSet<CalendarChange> CalendarChanges => Set<CalendarChange>();
+    public DbSet<CalendarCollectionSetting> CalendarCollectionSettings => Set<CalendarCollectionSetting>();
     public DbSet<CalendarEventAttendee> CalendarEventAttendees => Set<CalendarEventAttendee>();
     public DbSet<CalendarSubscription> CalendarSubscriptions => Set<CalendarSubscription>();
     public DbSet<Attachment> Attachments => Set<Attachment>();
@@ -357,6 +370,13 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<CalendarEvent>(entity =>
         {
             entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.Uid).HasColumnName("uid").IsRequired();
+            entity.Property(e => e.Etag).HasColumnName("etag").IsRequired();
+            entity.Property(e => e.IcalRaw).HasColumnName("ical_raw");
+            entity.Property(e => e.RecurrenceId).HasColumnName("recurrence_id");
+            entity.Property(e => e.ParentEventId).HasColumnName("parent_event_id");
+            entity.Property(e => e.DeletedAt).HasColumnName("deleted_at");
+            entity.HasOne(e => e.ParentEvent).WithMany().HasForeignKey(e => e.ParentEventId).OnDelete(DeleteBehavior.Restrict);
             entity.Property(e => e.Title).HasColumnName("title").IsRequired();
             entity.Property(e => e.StartTime).HasColumnName("start_time");
             entity.Property(e => e.EndTime).HasColumnName("end_time");
@@ -373,7 +393,13 @@ public class AppDbContext : DbContext
 
             entity.HasIndex(e => new { e.TenantId, e.UserId, e.StartTime })
                 .HasDatabaseName("idx_calendar_events_tenant_id_user_id_start_time");
+            entity.HasIndex(e => new { e.TenantId, e.UserId, e.Uid }).IsUnique().HasDatabaseName("uq_calendar_events_tenant_user_uid");
+            entity.HasIndex(e => new { e.TenantId, e.UserId, e.ParentEventId, e.RecurrenceId }).HasDatabaseName("idx_calendar_events_tenant_user_parent_recurrence");
+            entity.HasIndex(e => new { e.TenantId, e.UserId, e.DeletedAt }).HasFilter("deleted_at IS NOT NULL").HasDatabaseName("idx_calendar_events_tenant_user_deleted");
         });
+
+        modelBuilder.Entity<CalendarChange>(e => { e.ToTable("calendar_changes"); e.HasKey(x => x.Id); e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd(); e.Property(x => x.TenantId).HasColumnName("tenant_id"); e.Property(x => x.OwnerUserId).HasColumnName("owner_user_id"); e.Property(x => x.Collection).HasColumnName("collection"); e.Property(x => x.Uid).HasColumnName("uid"); e.Property(x => x.ChangeType).HasColumnName("change_type"); e.Property(x => x.ChangedAt).HasColumnName("changed_at"); e.HasIndex(x => new { x.TenantId, x.OwnerUserId, x.Collection, x.Id }).HasDatabaseName("idx_calendar_changes_owner_collection_id"); e.HasIndex(x => x.ChangedAt).HasDatabaseName("idx_calendar_changes_changed_at"); });
+        modelBuilder.Entity<CalendarCollectionSetting>(e => { e.ToTable("calendar_collection_settings"); e.HasKey(x => new { x.TenantId, x.UserId, x.Collection }); e.Property(x => x.TenantId).HasColumnName("tenant_id"); e.Property(x => x.UserId).HasColumnName("user_id"); e.Property(x => x.Collection).HasColumnName("collection"); e.Property(x => x.DisplayName).HasColumnName("display_name"); e.Property(x => x.Color).HasColumnName("color"); e.Property(x => x.UpdatedAt).HasColumnName("updated_at"); e.HasIndex(x => new { x.TenantId, x.UserId, x.Collection }).IsUnique().HasDatabaseName("uq_calendar_collection_settings_tenant_user_collection"); });
 
         ConfigureTenantScoped<CalendarEventAttendee>(modelBuilder, "calendar_event_attendees");
         modelBuilder.Entity<CalendarEventAttendee>(entity =>

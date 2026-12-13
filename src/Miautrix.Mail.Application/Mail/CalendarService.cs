@@ -11,6 +11,24 @@ namespace Miautrix.Mail.Application.Mail;
 
 public sealed class CalendarService : ICalendarService
 {
+    public sealed record CollectionSettings(string DisplayName, string Color);
+    public async Task<CollectionSettings> GetCollectionSettingsAsync(Guid tenantId, Guid actorId, Guid ownerId, string collection, CancellationToken ct = default)
+    {
+        if (actorId != ownerId) throw new ResourceNotFoundException();
+        AssertOwnMailboxAccess(tenantId, actorId, requireWrite: false);
+        var row = await _db.CalendarCollectionSettings.FirstOrDefaultAsync(x => x.TenantId == tenantId && x.UserId == ownerId && x.Collection == collection, ct);
+        return new(row?.DisplayName ?? "Calendario", row?.Color ?? "#3A78C2");
+    }
+    public async Task<CollectionSettings> UpsertCollectionSettingsAsync(Guid tenantId, Guid actorId, Guid ownerId, string collection, string? displayName, string? color, CancellationToken ct = default)
+    {
+        if (actorId != ownerId) throw new ResourceNotFoundException();
+        AssertOwnMailboxAccess(tenantId, actorId, requireWrite: true);
+        var row = await _db.CalendarCollectionSettings.FirstOrDefaultAsync(x => x.TenantId == tenantId && x.UserId == ownerId && x.Collection == collection, ct);
+        if (row is null) { row = new CalendarCollectionSetting { TenantId = tenantId, UserId = ownerId, Collection = collection }; _db.CalendarCollectionSettings.Add(row); }
+        row.DisplayName = displayName; row.Color = color; row.UpdatedAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync(ct);
+        return new(row.DisplayName ?? "Calendario", row.Color ?? "#3A78C2");
+    }
     private static readonly HashSet<string> ValidStatuses = new(StringComparer.OrdinalIgnoreCase) { "confirmed", "tentative", "cancelled" };
     private static readonly HashSet<string> ValidVisibility = new(StringComparer.OrdinalIgnoreCase) { "private", "public" };
     private static readonly HashSet<string> ValidShowAs = new(StringComparer.OrdinalIgnoreCase) { "free", "busy", "tentative", "out_of_office" };
@@ -71,7 +89,7 @@ public sealed class CalendarService : ICalendarService
         }
 
         var events = await _db.CalendarEvents
-            .Where(e => e.TenantId == tenantId && visibleUserIds.Contains(e.UserId) && e.StartTime < toUtc && e.EndTime > fromUtc)
+            .Where(e => e.DeletedAt == null && e.TenantId == tenantId && visibleUserIds.Contains(e.UserId) && e.StartTime < toUtc && e.EndTime > fromUtc)
             .OrderBy(e => e.StartTime)
             .ToListAsync(cancellationToken);
         events = ExpandRecurringEvents(events, fromUtc, toUtc);
@@ -108,7 +126,7 @@ public sealed class CalendarService : ICalendarService
 
         var visibleUserIds = users.Select(u => u.Id).ToHashSet();
         var events = await _db.CalendarEvents
-            .Where(e => e.TenantId == tenantId && visibleUserIds.Contains(e.UserId) && e.StartTime < to && e.EndTime > from && e.ShowAs != "free")
+            .Where(e => e.DeletedAt == null && e.TenantId == tenantId && visibleUserIds.Contains(e.UserId) && e.StartTime < to && e.EndTime > from && e.ShowAs != "free")
             .OrderBy(e => e.StartTime)
             .ToListAsync(cancellationToken);
 
@@ -146,7 +164,7 @@ public sealed class CalendarService : ICalendarService
 
         var participantUserIds = users.Select(u => u.Id).ToHashSet();
         var events = await _db.CalendarEvents
-            .Where(e => e.TenantId == tenantId && participantUserIds.Contains(e.UserId) && e.StartTime < end && e.EndTime > start && e.ShowAs != "free")
+            .Where(e => e.DeletedAt == null && e.TenantId == tenantId && participantUserIds.Contains(e.UserId) && e.StartTime < end && e.EndTime > start && e.ShowAs != "free")
             .OrderBy(e => e.StartTime)
             .ToListAsync(cancellationToken);
 
@@ -172,10 +190,14 @@ public sealed class CalendarService : ICalendarService
             TenantId = tenantId,
             UserId = userId,
             CreatedAt = now,
-            UpdatedAt = now
+            UpdatedAt = now,
+            Uid = CalendarIcalBuilder.BuildUid(Guid.NewGuid()),
+            Etag = NewEtag()
         };
+        calendarEvent.Id = Guid.Parse(calendarEvent.Uid[..36]);
         Apply(calendarEvent, request, now);
         _db.CalendarEvents.Add(calendarEvent);
+        _db.CalendarChanges.Add(Change(tenantId, userId, calendarEvent.Uid, "upsert", now));
         var tokenByAttendee = await AddAttendeesAsync(tenantId, userId, calendarEvent, request.Invitees, now, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         if (request.SendInvitations != false)
@@ -193,7 +215,7 @@ public sealed class CalendarService : ICalendarService
     {
         AssertOwnMailboxAccess(tenantId, userId, requireWrite: true);
         Validate(request);
-        var calendarEvent = await _db.CalendarEvents.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.UserId == userId && e.Id == eventId, cancellationToken);
+        var calendarEvent = await _db.CalendarEvents.Where(e => e.DeletedAt == null).FirstOrDefaultAsync(e => e.TenantId == tenantId && e.UserId == userId && e.Id == eventId, cancellationToken);
         if (calendarEvent is null)
         {
             return null;
@@ -201,6 +223,7 @@ public sealed class CalendarService : ICalendarService
 
         var timeChanged = calendarEvent.StartTime != request.StartTime.ToUniversalTime() || calendarEvent.EndTime != request.EndTime.ToUniversalTime();
         Apply(calendarEvent, request, DateTimeOffset.UtcNow);
+        calendarEvent.Etag = NewEtag();
         if (timeChanged)
         {
             // A calendar client ignores an update that does not advance SEQUENCE.
@@ -208,6 +231,7 @@ public sealed class CalendarService : ICalendarService
         }
 
         var tokenByAttendee = await SyncAttendeesAsync(tenantId, userId, calendarEvent, request.Invitees, timeChanged, cancellationToken);
+        _db.CalendarChanges.Add(Change(tenantId, userId, calendarEvent.Uid, "upsert", DateTimeOffset.UtcNow));
         await _db.SaveChangesAsync(cancellationToken);
         if (request.SendInvitations != false)
         {
@@ -221,7 +245,7 @@ public sealed class CalendarService : ICalendarService
     public async Task<bool> DeleteEventAsync(Guid tenantId, Guid userId, Guid eventId, CancellationToken cancellationToken = default)
     {
         AssertOwnMailboxAccess(tenantId, userId, requireWrite: true);
-        var calendarEvent = await _db.CalendarEvents.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.UserId == userId && e.Id == eventId, cancellationToken);
+        var calendarEvent = await _db.CalendarEvents.Where(e => e.DeletedAt == null).FirstOrDefaultAsync(e => e.TenantId == tenantId && e.UserId == userId && e.Id == eventId, cancellationToken);
         if (calendarEvent is null)
         {
             return false;
@@ -233,25 +257,30 @@ public sealed class CalendarService : ICalendarService
         // because the rows that describe the recipients live on those rows. Cancellation
         // messages carry no RSVP link, so the empty token map is correct.
         calendarEvent.Sequence++;
+        calendarEvent.DeletedAt = DateTimeOffset.UtcNow;
+        calendarEvent.Etag = NewEtag();
         await SendInvitationsAsync(tenantId, userId, calendarEvent, new Dictionary<CalendarEventAttendee, string>(), CalendarIcalMethod.Cancel, cancellationToken);
 
         var mirroredIds = attendees.Where(a => a.MirroredEventId.HasValue).Select(a => a.MirroredEventId!.Value).ToList();
         if (mirroredIds.Count > 0)
         {
-            var mirrors = await _db.CalendarEvents.Where(e => e.TenantId == tenantId && mirroredIds.Contains(e.Id)).ToListAsync(cancellationToken);
+            var mirrors = await _db.CalendarEvents.Where(e => e.DeletedAt == null).Where(e => e.TenantId == tenantId && mirroredIds.Contains(e.Id)).ToListAsync(cancellationToken);
             _db.CalendarEvents.RemoveRange(mirrors);
         }
 
         _db.CalendarEventAttendees.RemoveRange(attendees);
-        _db.CalendarEvents.Remove(calendarEvent);
+        _db.CalendarChanges.Add(Change(tenantId, userId, calendarEvent.Uid, "delete", calendarEvent.DeletedAt.Value));
         await _db.SaveChangesAsync(cancellationToken);
         return true;
     }
 
+    private static string NewEtag() => $"\"{Guid.NewGuid():N}\"";
+    private static CalendarChange Change(Guid tenantId, Guid ownerId, string uid, string type, DateTimeOffset at) => new() { TenantId = tenantId, OwnerUserId = ownerId, Collection = "default", Uid = uid, ChangeType = type, ChangedAt = at.ToUniversalTime() };
+
     public async Task<IReadOnlyList<CalendarAttendeeDto>?> ListAttendeesAsync(Guid tenantId, Guid userId, Guid eventId, CancellationToken cancellationToken = default)
     {
         AssertOwnMailboxAccess(tenantId, userId, requireWrite: false);
-        var calendarEvent = await _db.CalendarEvents.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.Id == eventId, cancellationToken);
+        var calendarEvent = await _db.CalendarEvents.Where(e => e.DeletedAt == null).FirstOrDefaultAsync(e => e.TenantId == tenantId && e.Id == eventId, cancellationToken);
         if (calendarEvent is null)
         {
             return null;
@@ -388,7 +417,7 @@ public sealed class CalendarService : ICalendarService
     public async Task<bool> ResendInvitationsAsync(Guid tenantId, Guid userId, Guid eventId, CancellationToken cancellationToken = default)
     {
         AssertOwnMailboxAccess(tenantId, userId, requireWrite: true);
-        var calendarEvent = await _db.CalendarEvents.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.UserId == userId && e.Id == eventId, cancellationToken);
+        var calendarEvent = await _db.CalendarEvents.Where(e => e.DeletedAt == null).FirstOrDefaultAsync(e => e.TenantId == tenantId && e.UserId == userId && e.Id == eventId, cancellationToken);
         if (calendarEvent is null)
         {
             return false;
@@ -414,7 +443,7 @@ public sealed class CalendarService : ICalendarService
     public async Task<CalendarEventDto?> AcceptRescheduleProposalAsync(Guid tenantId, Guid userId, Guid eventId, Guid attendeeId, CancellationToken cancellationToken = default)
     {
         AssertOwnMailboxAccess(tenantId, userId, requireWrite: true);
-        var calendarEvent = await _db.CalendarEvents.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.UserId == userId && e.Id == eventId, cancellationToken);
+        var calendarEvent = await _db.CalendarEvents.Where(e => e.DeletedAt == null).FirstOrDefaultAsync(e => e.TenantId == tenantId && e.UserId == userId && e.Id == eventId, cancellationToken);
         if (calendarEvent is null)
         {
             return null;
@@ -440,7 +469,7 @@ public sealed class CalendarService : ICalendarService
             item.UpdatedAt = DateTimeOffset.UtcNow;
             if (item.MirroredEventId is Guid mirrorId)
             {
-                var mirror = await _db.CalendarEvents.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.Id == mirrorId, cancellationToken);
+                var mirror = await _db.CalendarEvents.Where(e => e.DeletedAt == null).FirstOrDefaultAsync(e => e.TenantId == tenantId && e.Id == mirrorId, cancellationToken);
                 if (mirror is not null)
                 {
                     mirror.StartTime = calendarEvent.StartTime;
@@ -457,7 +486,7 @@ public sealed class CalendarService : ICalendarService
     public async Task<CalendarEventDto?> DeclineRescheduleProposalAsync(Guid tenantId, Guid userId, Guid eventId, Guid attendeeId, CancellationToken cancellationToken = default)
     {
         AssertOwnMailboxAccess(tenantId, userId, requireWrite: true);
-        var calendarEvent = await _db.CalendarEvents.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.UserId == userId && e.Id == eventId, cancellationToken);
+        var calendarEvent = await _db.CalendarEvents.Where(e => e.DeletedAt == null).FirstOrDefaultAsync(e => e.TenantId == tenantId && e.UserId == userId && e.Id == eventId, cancellationToken);
         if (calendarEvent is null)
         {
             return null;
@@ -528,7 +557,7 @@ public sealed class CalendarService : ICalendarService
                 item.UpdatedAt = DateTimeOffset.UtcNow;
                 if (item.MirroredEventId is Guid mirrorId)
                 {
-                    var mirror = await _db.CalendarEvents.FirstOrDefaultAsync(e => e.TenantId == calendarEvent.TenantId && e.Id == mirrorId, cancellationToken);
+                    var mirror = await _db.CalendarEvents.Where(e => e.DeletedAt == null).FirstOrDefaultAsync(e => e.TenantId == calendarEvent.TenantId && e.Id == mirrorId, cancellationToken);
                     if (mirror is not null)
                     {
                         mirror.StartTime = calendarEvent.StartTime;
@@ -613,7 +642,7 @@ public sealed class CalendarService : ICalendarService
         var attendee = await _db.CalendarEventAttendees.FirstOrDefaultAsync(a => a.TenantId == tenantId && a.EventId == eventId && a.Email.ToLower() == myEmail.ToLower(), cancellationToken);
         if (attendee is null) return null;
 
-        var calendarEvent = await _db.CalendarEvents.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.Id == eventId, cancellationToken);
+        var calendarEvent = await _db.CalendarEvents.Where(e => e.DeletedAt == null).FirstOrDefaultAsync(e => e.TenantId == tenantId && e.Id == eventId, cancellationToken);
         if (calendarEvent is null) return null;
 
         if (response == "reschedule")
@@ -969,7 +998,7 @@ public sealed class CalendarService : ICalendarService
             return null;
         }
 
-        var calendarEvent = await _db.CalendarEvents.FirstOrDefaultAsync(e => e.TenantId == attendee.TenantId && e.Id == attendee.EventId, cancellationToken);
+        var calendarEvent = await _db.CalendarEvents.Where(e => e.DeletedAt == null).FirstOrDefaultAsync(e => e.TenantId == attendee.TenantId && e.Id == attendee.EventId, cancellationToken);
         if (calendarEvent is null || calendarEvent.Status == "cancelled" || calendarEvent.EndTime <= DateTimeOffset.UtcNow)
         {
             return null;
@@ -992,7 +1021,7 @@ public sealed class CalendarService : ICalendarService
         }
 
         var mirror = attendee.MirroredEventId is Guid mirrorId
-            ? await _db.CalendarEvents.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.Id == mirrorId, cancellationToken)
+            ? await _db.CalendarEvents.Where(e => e.DeletedAt == null).FirstOrDefaultAsync(e => e.TenantId == tenantId && e.Id == mirrorId, cancellationToken)
             : null;
         if (mirror is null)
         {
@@ -1025,7 +1054,7 @@ public sealed class CalendarService : ICalendarService
             return;
         }
 
-        var mirror = await _db.CalendarEvents.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.Id == mirrorId, cancellationToken);
+        var mirror = await _db.CalendarEvents.Where(e => e.DeletedAt == null).FirstOrDefaultAsync(e => e.TenantId == tenantId && e.Id == mirrorId, cancellationToken);
         if (mirror is not null)
         {
             _db.CalendarEvents.Remove(mirror);
@@ -1040,7 +1069,7 @@ public sealed class CalendarService : ICalendarService
     {
         var now = DateTimeOffset.UtcNow;
         var mirror = attendee.MirroredEventId is Guid mirrorId
-            ? await _db.CalendarEvents.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.Id == mirrorId, cancellationToken)
+            ? await _db.CalendarEvents.Where(e => e.DeletedAt == null).FirstOrDefaultAsync(e => e.TenantId == tenantId && e.Id == mirrorId, cancellationToken)
             : null;
         if (mirror is null)
         {
