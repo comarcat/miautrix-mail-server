@@ -37,3 +37,10 @@ No migrations, no `.env` changes. Version `2.5.2` (top of `CHANGELOG.md`).
 ## Progress log
 
 - 2026-12-12 — Plan approved (owner GO). v2.7 is noted as a general webmail redesign plus the PWA. W1 dispatched.
+- 2026-12-12 — W1 stopped early, with the changes uncommitted in its worktree: calendar writes use `requireWrite: true`, a new `AssertActiveTenantMembership` for contacts, and the CHANGELOG entry. Build OK; no tests, no commit.
+- **Review 1 sent** (follow-up `ctx_fabb34de1e62`):
+  - remove the default interface implementations;
+  - use the correct audit code (not `AuthLoginFailed`);
+  - honour suspended or removed memberships;
+  - **verify that a plain-member mailbox owner can still write their own calendar with `requireWrite: true`** (regression risk);
+  - then the tests on a fresh DB, and commit.
