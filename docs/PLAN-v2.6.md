@@ -18,6 +18,8 @@ Production runs v2.5.1 (`main` = `096768d`).
 | E2 | CalDAV clients sign in with the **same password as webmail**. There are no separate application passwords. |
 | E3 | The calendar and contacts authorization fixes ship first, as **v2.5.2**. |
 | E4 | CalDAV goes into **v2.6**, together with the existing v2.6 backlog. |
+| E5 | MFA users connect each device once (password + MFA in webmail); the device keeps a revocable credential, so it never asks again. |
+| E6 | Outlook syncs through an add-in (CalDav Synchronizer), documented, not built by us. |
 
 ---
 
@@ -87,8 +89,16 @@ Production runs v2.5.1 (`main` = `096768d`).
 - Inactive users and suspended memberships are refused. Failed attempts are audited and rate-limited per IP and per account, using the same lockout policy as the web login.
 - Passwords and `Authorization` headers are never logged; add them to the logger's redaction list.
 
-**Known limitation (E2):** like IMAP and SMTP today, CalDAV cannot ask for the TOTP code. Users with MFA enforced sign in to CalDAV with their password only.
-- **Recommendation:** add a domain setting "Allow mail/calendar clients for MFA users" (default **on**, which keeps today's behaviour), so a domain admin can turn it off. The owner should confirm this.
+**MFA users: trusted devices (owner decision E5).** CalDAV, IMAP and SMTP clients cannot ask for a TOTP code. A user with MFA confirms password and MFA **once per device**, and the device then stays connected without asking again:
+- In webmail (password + MFA), **Settings → Devices → Connect a device** creates a device credential: a random token, stored hashed and shown once. Each device has a name, the time it was created and the time it was last used.
+- **Apple (iPhone/iPad/macOS):** the button downloads a configuration profile (`.mobileconfig`) that sets up CalDAV (and IMAP/SMTP) with the token. The user never types it, and it lives in the device keychain.
+- **Android (DAVx⁵), Thunderbird and Outlook add-in:** the token is shown once, with a copy button and a QR code, and is pasted as the password.
+- **Revocation:** the user, or an admin, revokes a device in webmail, and that device stops working at its next request. Changing the password revokes all devices.
+- **Users without MFA** keep using their webmail password directly (E2). Users with MFA enforced cannot use the plain password on CalDAV, IMAP or SMTP, only a device credential. This closes today's MFA bypass on IMAP/SMTP.
+- **Rollout of the MFA rule (for existing IMAP/SMTP users with MFA):**
+  - Phase 1 (v2.6): audit only. Log password-only logins by MFA users, and show the user a "connect your devices" notice.
+  - Phase 2 (later, owner switch per domain): enforce.
+- **Schema:** new table `device_credentials (id, tenant_id, user_id, name, token_hash, created_at, last_used_at, revoked_at)`, EXPAND only.
 
 **Schema (EXPAND only, forward-only, idempotent):**
 
@@ -136,12 +146,13 @@ Production runs v2.5.1 (`main` = `096768d`).
 | 2 | C3 DAV core | Routing, OPTIONS, PROPFIND, principals, homes, collections, well-known, XML writer/parser, tests | C1, C2 | 4 |
 | 2 | C4 iCalendar | Ical.Net mapping both ways, recurrence expansion, ical_raw round trip, webmail read-only fallback | C1 | 3 |
 | 3 | C5 resources | GET/PUT/DELETE with ETag preconditions, calendar-query, multiget, sync-collection, shared/delegated collections with write enforcement | C3, C4 | 4 |
-| 3 | C6 iMIP + discovery | Inbound REPLY/COUNTER, autoconfig, nginx/DNS docs, MFA domain setting (if approved) | C1, C2 | 3 |
-| 3 | A1 Android | Recommendation document (+ PWA manifest if approved) | — | 1 |
+| 3 | C6 iMIP + discovery | Inbound REPLY/COUNTER, autoconfig, nginx/DNS docs, Outlook add-in guide (CalDav Synchronizer) | C1, C2 | 3 |
+| 2 | C7 trusted devices | `device_credentials`, webmail Settings → Devices (create, QR, revoke; existing UI style), `.mobileconfig` download, validator accepts device tokens, MFA audit-only phase | C2 | 3 |
+| 3 | A1 Android | Recommendation document (+ PWA if the owner approves) | — | 1 (+2 for the PWA) |
 | 4 | Architect + owner | Integration, full verification on a fresh DB, real-client tests | all | 2–3 |
 
 **Total:**
-- **CalDAV:** about 18–20 worker-days.
+- **CalDAV:** about 21–23 worker-days, including trusted devices (C7).
 - **Backlog (B, D, E, A):** about 5–6 worker-days.
 - **Calendar time:** 4 waves, about **1.5–2 weeks** including review and owner testing.
 
@@ -176,6 +187,9 @@ Production runs v2.5.1 (`main` = `096768d`).
 
 ## Open questions for the owner
 
-1. MFA domain toggle "Allow mail/calendar clients for MFA users" (default on): yes or no?
-2. Android track: recommendation only, or also ship the webmail PWA (installable app icon) in v2.6?
-3. Outlook: is a CalDAV add-in acceptable, or is Outlook calendar sync out of scope?
+Answered 2026-12-12:
+- **E5:** MFA users connect each device once (password + MFA in webmail); the device keeps a revocable device credential. See "MFA users: trusted devices".
+- **E6:** Outlook uses an add-in. We do not build one; we document the free open-source CalDav Synchronizer.
+
+Still open:
+1. Android: ship the webmail as a **PWA** in v2.6 (about +2 worker-days)?
