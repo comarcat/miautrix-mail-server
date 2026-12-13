@@ -142,6 +142,7 @@ public class Program
             return new CalendarInvitationOptions { PublicBaseUrl = url ?? string.Empty };
         });
         builder.Services.AddScoped<ICalendarService, CalendarService>();
+        builder.Services.AddScoped<ICalDavService, CalDavService>();
         builder.Services.AddScoped<ISieveRuleService, SieveRuleService>();
         builder.Services.AddScoped<ISieveScriptApiService, SieveScriptApiService>();
         builder.Services.AddScoped<SieveParser>();

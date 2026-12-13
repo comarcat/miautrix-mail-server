@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:cs="http://calendarserver.org/ns/"><d:prop><d:resourcetype/><d:displayname/><d:current-user-principal/><c:calendar-home-set/><c:calendar-user-address-set/><d:getetag/><cs:getctag/><d:sync-token/><c:supported-calendar-component-set/><c:supported-calendar-data/><d:current-user-privilege-set/></d:prop></d:propfind>
