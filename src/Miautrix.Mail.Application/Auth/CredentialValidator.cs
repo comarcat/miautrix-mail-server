@@ -11,24 +11,8 @@ public sealed class CredentialValidator(AppDbContext db, IPasswordHasher hasher,
     {
         var login = loginOrAddress?.Trim().ToLowerInvariant() ?? string.Empty;
         var ip = string.IsNullOrWhiteSpace(remoteIp) ? "unknown" : remoteIp;
-        User? user;
-        if (string.IsNullOrEmpty(login))
-        {
-            user = null;
-        }
-        else if (login.Contains('@'))
-        {
-            // The same address can exist in separate tenants; preserve deterministic
-            // tenant selection for exact-address protocol authentication.
-            user = await db.Users.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id)
-                .FirstOrDefaultAsync(x => x.Email.ToLower() == login, ct);
-        }
-        else
-        {
-            var matchingUsers = await db.Users.Where(x => x.Email.ToLower().StartsWith(login + "@"))
-                .OrderBy(x => x.CreatedAt).ThenBy(x => x.Id).Take(2).ToListAsync(ct);
-            user = matchingUsers.Count == 1 ? matchingUsers[0] : null;
-        }
+        var user = string.IsNullOrEmpty(login) ? null : await db.Users.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id)
+            .FirstOrDefaultAsync(x => x.Email.ToLower() == login, ct);
         if (user is null)
         {
             var limited = limiter.IsLimited(ip, protocol, DateTimeOffset.UtcNow);

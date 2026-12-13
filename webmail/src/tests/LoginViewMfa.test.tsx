@@ -13,7 +13,7 @@ describe('LoginView MFA step', () => {
     login.mockResolvedValueOnce({ data: { id: 'user-1' } });
     const onLoginSuccess = vi.fn();
     render(<LoginView onLoginSuccess={onLoginSuccess} />);
-    fireEvent.change(screen.getByLabelText('Email address or username'), { target: { value: 'person@example.test' } });
+    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'person@example.test' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
     expect(await screen.findByLabelText('Authenticator code')).toBeInTheDocument();
