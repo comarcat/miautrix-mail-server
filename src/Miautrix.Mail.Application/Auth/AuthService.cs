@@ -24,6 +24,7 @@ public sealed class AuthService : IAuthService
     private readonly IDataProtector _enrollmentProtector;
     private readonly IDataProtector _secretProtector;
     private readonly IDataProtectionProvider _dataProtectionProvider;
+    private readonly IDeviceCredentialService? _deviceCredentials;
 
     public AuthService(
         AppDbContext db,
@@ -32,7 +33,8 @@ public sealed class AuthService : IAuthService
         ISessionManager sessionManager,
         ISecurityEventSink eventSink,
         IDataProtectionProvider dataProtectionProvider,
-        CredentialLockoutPolicy? lockoutPolicy = null)
+        CredentialLockoutPolicy? lockoutPolicy = null,
+        IDeviceCredentialService? deviceCredentials = null)
     {
         _db = db;
         _passwordHasher = passwordHasher;
@@ -40,6 +42,7 @@ public sealed class AuthService : IAuthService
         _sessionManager = sessionManager;
         _eventSink = eventSink;
         _lockoutPolicy = lockoutPolicy ?? new CredentialLockoutPolicy(new LockoutOptions());
+        _deviceCredentials = deviceCredentials;
         _dataProtectionProvider = dataProtectionProvider;
         _enrollmentProtector = _dataProtectionProvider.CreateProtector("Miautrix.Mail.MfaEnrollment.v1");
         _secretProtector = _dataProtectionProvider.CreateProtector("Miautrix.Mail.UserTotpSecret.v1");
@@ -272,6 +275,8 @@ public sealed class AuthService : IAuthService
         credential.Algorithm = "argon2id";
         credential.MustChangePassword = false;
         credential.UpdatedAt = DateTimeOffset.UtcNow;
+        if (_deviceCredentials is not null)
+            await _deviceCredentials.RevokeAllAsync(tenantId, userId, cancellationToken);
 
         var otherSessions = _db.Sessions.Where(s => s.TenantId == tenantId && s.UserId == userId && s.RevokedAt == null && (!currentSessionId.HasValue || s.Id != currentSessionId.Value));
         await otherSessions.ExecuteUpdateAsync(setters => setters.SetProperty(s => s.RevokedAt, DateTimeOffset.UtcNow), cancellationToken);

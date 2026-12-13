@@ -1,12 +1,10 @@
 using Miautrix.Mail.Application.Auth;
 using Miautrix.Mail.Web.Infrastructure;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Miautrix.Mail.Web.Controllers;
 
 [ApiController]
-[Authorize]
 [Route("api/v1/auth/mfa")]
 public sealed class MfaController(IMfaService mfa, IRequestContextAccessor context) : ControllerBase
 {

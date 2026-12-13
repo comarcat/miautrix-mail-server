@@ -91,6 +91,51 @@ public sealed class DavBasicAuthenticationTests
         }
     }
 
+    [Fact]
+    public async Task Dav_accepts_device_token_and_refuses_it_after_password_change_revocation()
+    {
+        var connection = Environment.GetEnvironmentVariable("MIAUTRIX_DB_CONNECTION")
+            ?? throw new InvalidOperationException("MIAUTRIX_DB_CONNECTION is required.");
+        var ids = await SeedAsync(connection);
+        var credentialId = Guid.NewGuid();
+        var secret = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var token = $"mdv_{credentialId:N}_{secret}";
+        try
+        {
+            await using (var db = IsolatedContext(connection))
+            {
+                db.DeviceCredentials.Add(new DeviceCredential { Id = credentialId, TenantId = ids.TenantId, UserId = ids.UserId, Name = "Wire test", TokenHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(secret))) });
+                await db.SaveChangesAsync();
+            }
+            using var factory = new WebApplicationFactory<Miautrix.Mail.Web.Program>().WithWebHostBuilder(builder => builder.UseEnvironment("Testing"));
+            using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, BaseAddress = new Uri("https://localhost") });
+            async Task<HttpResponseMessage> Propfind()
+            {
+                var request = new HttpRequestMessage(new HttpMethod("PROPFIND"), "/dav/") { Content = new StringContent("<d:propfind xmlns:d=\"DAV:\"><d:prop><d:resourcetype/></d:prop></d:propfind>", Encoding.UTF8, "application/xml") };
+                request.Headers.Add("Depth", "0");
+                request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{ids.Email}:{token}")));
+                return await client.SendAsync(request);
+            }
+            using (var accepted = await Propfind()) Assert.Equal((HttpStatusCode)207, accepted.StatusCode);
+            await using (var db = IsolatedContext(connection))
+            {
+                await db.DeviceCredentials.Where(x => x.Id == credentialId).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, DateTimeOffset.UtcNow));
+            }
+            using var refused = await Propfind();
+            Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
+        }
+        finally
+        {
+            await using var db = IsolatedContext(connection);
+            await db.DeviceCredentials.Where(x => x.Id == credentialId).ExecuteDeleteAsync();
+            await db.Memberships.Where(x => x.TenantId == ids.TenantId).ExecuteDeleteAsync();
+            await db.UserCredentials.Where(x => x.TenantId == ids.TenantId).ExecuteDeleteAsync();
+            await db.Users.Where(x => x.TenantId == ids.TenantId).ExecuteDeleteAsync();
+            await db.Domains.Where(x => x.TenantId == ids.TenantId).ExecuteDeleteAsync();
+            await db.Tenants.Where(x => x.Id == ids.TenantId).ExecuteDeleteAsync();
+        }
+    }
+
     private static async Task<(Guid TenantId, Guid UserId, string Email)> SeedAsync(string connection)
     {
         await using var db = IsolatedContext(connection);

@@ -873,6 +873,10 @@ export class AdminApiClient {
     await this.request<void>(`/users/${encodeURIComponent(userId)}/mfa/reset`, { method: 'POST' });
   }
 
+  async revokeUserDevices(userId: string): Promise<void> {
+    await this.request<void>(`/users/${encodeURIComponent(userId)}/devices`, { method: 'DELETE' });
+  }
+
   async downloadReport(range: string, format: 'csv' | 'json'): Promise<void> {
     const path = `/admin/reports/export?range=${encodeURIComponent(range)}&format=${format}`;
     const headers: Record<string, string> = { Accept: format === 'csv' ? 'text/csv' : 'application/json' };

@@ -243,6 +243,21 @@ export class WebmailApiClient {
     return response.data.recoveryCodes;
   }
 
+  async listDevices(): Promise<{ id: string; name: string; createdAt: string; lastUsedAt: string | null }[]> {
+    return (await this.request<{ data: any[] }>('/webmail/devices')).data;
+  }
+  async getDeviceNotice(): Promise<boolean> { return (await this.request<{ data: { show: boolean } }>('/webmail/devices/notice')).data.show; }
+  async createDevice(name: string, password: string, mfaCode: string): Promise<{ id: string; token: string }> {
+    return (await this.request<{ data: { id: string; token: string } }>('/webmail/devices', { method: 'POST', body: JSON.stringify({ name, password, mfaCode }) })).data;
+  }
+  async revokeDevice(id: string): Promise<void> { await this.request<void>(`/webmail/devices/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
+  async downloadDeviceProfile(token: string): Promise<void> {
+    const res = await this.fetchWithRefresh('/api/v1/webmail/mobileconfig/device', { method: 'POST', headers: this.getDefaultHeaders({ 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() }), body: JSON.stringify({ token }) });
+    if (!res.ok) throw new Error(`Download failed (${res.status}).`);
+    const blob = await res.blob(); const url = window.URL.createObjectURL(blob); const a = document.createElement('a');
+    a.href = url; a.download = 'miautrix-device.mobileconfig'; document.body.appendChild(a); a.click(); a.remove(); window.URL.revokeObjectURL(url);
+  }
+
   async downloadAttachment(downloadPath: string, fileName: string): Promise<void> {
     // downloadPath is expected to be a relative API path like `/api/v1/messages/.../attachments/...`.
     const url = downloadPath.startsWith('/') ? downloadPath : `/${downloadPath}`;

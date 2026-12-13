@@ -115,7 +115,9 @@ public class Program
         builder.Services.AddSingleton<IPasswordHasher, Argon2idPasswordHasher>();
         builder.Services.AddScoped<ICredentialValidator, CredentialValidator>();
         builder.Services.AddSingleton<CredentialLockoutPolicy>();
-        builder.Services.AddSingleton<IDeviceTokenVerifier, NoOpDeviceTokenVerifier>();
+        builder.Services.AddScoped<DeviceCredentialService>();
+        builder.Services.AddScoped<IDeviceCredentialService>(sp => sp.GetRequiredService<DeviceCredentialService>());
+        builder.Services.AddScoped<IDeviceTokenVerifier>(sp => sp.GetRequiredService<DeviceCredentialService>());
         builder.Services.AddSingleton<ICredentialAttemptLimiter, InMemoryCredentialAttemptLimiter>();
         builder.Services.AddSingleton<ITotpService, TotpService>();
         builder.Services.AddSingleton<ISessionManager, SessionManager>();

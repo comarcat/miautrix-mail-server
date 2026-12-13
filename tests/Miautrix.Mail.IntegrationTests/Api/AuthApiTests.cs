@@ -253,6 +253,11 @@ public sealed class AuthApiTests : IClassFixture<WebApplicationFactory<Miautrix.
         var oldPassword = "OldPassword123!";
         var newPassword = "NewSecurePassword456!";
         await SeedUserAsync(tenantId, userId, email, oldPassword);
+        await using (var membershipContext = CreateContext())
+        {
+            membershipContext.Memberships.Add(new Membership { TenantId = tenantId, UserId = userId });
+            await membershipContext.SaveChangesAsync();
+        }
         var otherSession = global::Miautrix.Mail.IntegrationTests.TestSessionHelper.CreateSession(tenantId, userId);
 
         try

@@ -1,10 +1,16 @@
 using System.Net;
 using System.Xml;
 using System.Xml.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using Miautrix.Mail.Domain;
+using Miautrix.Mail.Identity;
 using Miautrix.Mail.Persistence;
+using Miautrix.Mail.Web.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Miautrix.Mail.IntegrationTests.Api;
 
@@ -92,6 +98,93 @@ public sealed class MobileConfigTests : IClassFixture<WebApplicationFactory<Miau
         using var response = await client.SendAsync(request);
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.NotEqual(tenantId, otherTenant);
+    }
+
+    [Fact]
+    public async Task Device_profile_embeds_token_only_in_password_fields_and_is_no_store()
+    {
+        var (tenantId, userId, email) = await SeedUserAsync();
+        var credentialId = Guid.NewGuid(); var secret = new string('a', 43); var token = $"mdv_{credentialId:N}_{secret}";
+        await using (var db = CreateContext())
+        {
+            db.DeviceCredentials.Add(new DeviceCredential { Id = credentialId, TenantId = tenantId, UserId = userId, Name = "Test phone", TokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(secret))) });
+            await db.SaveChangesAsync();
+        }
+        using var client = _factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "https://localhost/api/v1/webmail/mobileconfig/device") { Content = System.Net.Http.Json.JsonContent.Create(new { token }) };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        TestSessionHelper.Attach(request, tenantId, userId);
+        using var response = await client.SendAsync(request);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, $"Unexpected device-profile response: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        Assert.True(response.Headers.CacheControl?.NoCache);
+        Assert.True(response.Headers.CacheControl?.MustRevalidate);
+        var profile = ParseProfile(await response.Content.ReadAsByteArrayAsync()).Root!.Element("dict")!;
+        var payloads = profile.Element("array")!.Elements("dict").ToArray();
+        var calendar = payloads.Single(payload => PlistValue(payload, "PayloadType")?.Value == "com.apple.caldav.account");
+        var mail = payloads.Single(payload => PlistValue(payload, "PayloadType")?.Value == "com.apple.mail.managed");
+        Assert.Equal(email, PlistValue(calendar, "CalDAVUsername")!.Value);
+        Assert.Equal(token, PlistValue(calendar, "CalDAVPassword")!.Value);
+        Assert.Equal(token, PlistValue(mail, "IncomingMailServerPassword")!.Value);
+        Assert.Equal(token, PlistValue(mail, "OutgoingMailServerPassword")!.Value);
+        foreach (var payload in payloads)
+        {
+            var fields = payload.Elements().ToArray();
+            for (var index = 0; index + 1 < fields.Length; index += 2)
+                if (fields[index + 1].Value == token)
+                    Assert.Contains(fields[index].Value, new[] { "CalDAVPassword", "IncomingMailServerPassword", "OutgoingMailServerPassword" });
+        }
+    }
+
+    [Fact]
+    public async Task Device_creation_requires_password_and_mfa_reauthentication()
+    {
+        var (tenantId, userId, email) = await SeedUserAsync();
+        const string password = "Device-Reauth-Password!";
+        const string secret = "JBSWY3DPEHPK3PXP";
+        var domainId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var protector = _factory.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("Miautrix.Mail.UserTotpSecret.v1");
+        await using (var db = CreateContext())
+        {
+            var user = await db.Users.SingleAsync(x => x.Id == userId);
+            db.Memberships.Add(new Membership { TenantId = tenantId, UserId = userId, CreatedAt = now });
+            db.UserCredentials.Add(new UserCredential { TenantId = tenantId, UserId = userId, PasswordHash = new Argon2idPasswordHasher().HashPassword(password), CreatedAt = now, UpdatedAt = now });
+            db.Domains.Add(new Miautrix.Mail.Domain.Domain { Id = domainId, TenantId = tenantId, Name = email[(email.LastIndexOf('@') + 1)..], CreatedAt = now, UpdatedAt = now });
+            db.UserMfa.Add(new UserMfa { TenantId = tenantId, UserId = userId, TotpSecretEncrypted = protector.Protect(secret), EnabledAt = now, LastUsedStep = 0 });
+            await db.SaveChangesAsync();
+        }
+
+        try
+        {
+            using var client = _factory.CreateClient();
+            async Task<HttpResponseMessage> Create(string suppliedPassword, string? mfaCode)
+            {
+                var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/webmail/devices")
+                {
+                    Content = System.Net.Http.Json.JsonContent.Create(new { name = "Reauth test", password = suppliedPassword, mfaCode }, options: ApiJson.Options)
+                };
+                request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+                TestSessionHelper.Attach(request, tenantId, userId);
+                return await client.SendAsync(request);
+            }
+            using (var wrongPassword = await Create("wrong", "000000")) Assert.True(wrongPassword.StatusCode == HttpStatusCode.Unauthorized, await wrongPassword.Content.ReadAsStringAsync());
+            using (var missingMfa = await Create(password, null)) Assert.True(missingMfa.StatusCode == HttpStatusCode.Unauthorized, await missingMfa.Content.ReadAsStringAsync());
+            using (var wrongMfa = await Create(password, "not-a-code")) Assert.True(wrongMfa.StatusCode == HttpStatusCode.Unauthorized, await wrongMfa.Content.ReadAsStringAsync());
+            await using var verify = CreateContext();
+            Assert.Empty(await verify.DeviceCredentials.Where(x => x.TenantId == tenantId && x.UserId == userId).ToListAsync());
+        }
+        finally
+        {
+            await using var db = CreateContext();
+            await db.DeviceCredentials.Where(x => x.TenantId == tenantId).ExecuteDeleteAsync();
+            await db.UserMfa.Where(x => x.TenantId == tenantId).ExecuteDeleteAsync();
+            await db.UserCredentials.Where(x => x.TenantId == tenantId).ExecuteDeleteAsync();
+            await db.Memberships.Where(x => x.TenantId == tenantId).ExecuteDeleteAsync();
+            await db.Users.Where(x => x.TenantId == tenantId).ExecuteDeleteAsync();
+            await db.Domains.Where(x => x.Id == domainId).ExecuteDeleteAsync();
+            await db.Tenants.Where(x => x.Id == tenantId).ExecuteDeleteAsync();
+        }
     }
 
     private static async Task<(Guid Tenant, Guid User, string Email)> SeedUserAsync()

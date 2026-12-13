@@ -4,6 +4,7 @@ import { webmailClient } from './WebmailApiClient';
 import { readWorkHours, writeWorkHours } from './workHours';
 import { SieveScriptSettings } from './SieveScriptSettings';
 import { MfaSecuritySettings } from './MfaSecuritySettings';
+import { DeviceSettings } from './DeviceSettings';
 
 const FLAG_COLORS = ['red', 'blue', 'green', 'orange', 'purple'] as const;
 const WORK_DAY_OPTIONS = [
@@ -34,10 +35,11 @@ interface FlagAlertConfig {
 interface SieveRulesViewProps {
   initialRules: SieveFilterRule[];
   mailboxId: string;
+  currentUserEmail: string;
   onRulesChanged: (rules: SieveFilterRule[]) => void;
 }
 
-export const SieveRulesView: React.FC<SieveRulesViewProps> = ({ initialRules, mailboxId, onRulesChanged }) => {
+export const SieveRulesView: React.FC<SieveRulesViewProps> = ({ initialRules, mailboxId, currentUserEmail, onRulesChanged }) => {
   const [rules, setRules] = useState<SieveFilterRule[]>(initialRules);
   const [newRuleName, setNewRuleName] = useState('');
   const [newRuleField, setNewRuleField] = useState<'from' | 'subject' | 'to' | 'header'>('subject');
@@ -252,6 +254,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({ initialRules, ma
 
           <SieveScriptSettings mailboxId={mailboxId} />
           <MfaSecuritySettings />
+          <DeviceSettings username={currentUserEmail} />
 
           <div className="card" style={{ marginBottom: '32px' }}>
             <h3 style={{ fontSize: '1.25rem', marginBottom: '16px' }}>General Settings</h3>

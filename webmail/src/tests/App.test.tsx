@@ -150,6 +150,17 @@ describe('Webmail SPA UI Flow', () => {
         data: [{ id: 'r1', name: 'Move Jira Notifications', field: 'from', comparator: 'contains', value: 'jira', action: 'fileinto', targetFolder: 'Jira', active: true }],
       });
       vi.spyOn(webmailClient, 'getSieveScripts').mockResolvedValue([]);
+      vi.spyOn(webmailClient, 'getDeviceNotice').mockResolvedValue(false);
+    });
+
+    it('shows and dismisses the MFA device notice', async () => {
+      vi.mocked(webmailClient.getDeviceNotice).mockResolvedValue(true);
+      render(<App />);
+      const link = await screen.findByRole('button', { name: 'Settings → Devices' });
+      fireEvent.click(link);
+      expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Dismiss device notice' }));
+      await waitFor(() => expect(screen.queryByText('Conecta tus dispositivos')).not.toBeInTheDocument());
     });
 
     it('renders webmail navigation tabs and default inbox messages', async () => {

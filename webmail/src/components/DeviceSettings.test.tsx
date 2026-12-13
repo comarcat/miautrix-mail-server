@@ -1,0 +1,27 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DeviceSettings } from './DeviceSettings';
+import { webmailClient } from './WebmailApiClient';
+
+describe('DeviceSettings', () => {
+  beforeEach(() => {
+    vi.spyOn(webmailClient, 'listDevices').mockResolvedValue([]);
+    vi.spyOn(webmailClient, 'createDevice').mockResolvedValue({ id: 'device-1', token: 'mdv_device_secret' });
+    vi.spyOn(webmailClient, 'revokeDevice').mockResolvedValue();
+  });
+  it('creates and displays a one-time token with setup QR', async () => {
+    render(<DeviceSettings username="person@example.test" />);
+    fireEvent.change(screen.getByLabelText('Device name'), { target: { value: 'Phone' } });
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'password' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Connect a device' }));
+    expect(await screen.findByText('mdv_device_secret')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download Apple profile' })).toBeInTheDocument();
+    await waitFor(() => expect(webmailClient.createDevice).toHaveBeenCalledWith('Phone', 'password', ''));
+  });
+  it('revokes a listed device', async () => {
+    vi.spyOn(webmailClient, 'listDevices').mockResolvedValue([{ id: 'device-1', name: 'Phone', createdAt: new Date().toISOString(), lastUsedAt: null }]);
+    render(<DeviceSettings username="person@example.test" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Revoke' }));
+    await waitFor(() => expect(webmailClient.revokeDevice).toHaveBeenCalledWith('device-1'));
+  });
+});

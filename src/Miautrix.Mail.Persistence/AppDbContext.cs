@@ -113,6 +113,7 @@ public class AppDbContext : DbContext
     public DbSet<DomainEntity> Domains => Set<DomainEntity>();
     public DbSet<User> Users => Set<User>();
     public DbSet<UserCredential> UserCredentials => Set<UserCredential>();
+    public DbSet<DeviceCredential> DeviceCredentials => Set<DeviceCredential>();
     public DbSet<UserMfa> UserMfa => Set<UserMfa>();
     public DbSet<UserMfaRecoveryCode> UserMfaRecoveryCodes => Set<UserMfaRecoveryCode>();
     public DbSet<UserIdentity> UserIdentities => Set<UserIdentity>();
@@ -260,6 +261,21 @@ public class AppDbContext : DbContext
         });
 
         ConfigureTenantScoped<UserCredential>(modelBuilder, "user_credentials");
+        modelBuilder.Entity<DeviceCredential>(entity =>
+        {
+            entity.ToTable("device_credentials");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasColumnName("id");
+            entity.Property(x => x.TenantId).HasColumnName("tenant_id").IsRequired();
+            entity.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+            entity.Property(x => x.UserId).HasColumnName("user_id").IsRequired();
+            entity.Property(x => x.Name).HasColumnName("name").IsRequired();
+            entity.Property(x => x.TokenHash).HasColumnName("token_hash").IsRequired();
+            entity.Property(x => x.LastUsedAt).HasColumnName("last_used_at");
+            entity.Property(x => x.RevokedAt).HasColumnName("revoked_at");
+            entity.HasIndex(x => new { x.TenantId, x.TokenHash }).IsUnique().HasDatabaseName("uq_device_credentials_tenant_token_hash");
+            entity.HasIndex(x => new { x.TenantId, x.UserId, x.RevokedAt }).HasDatabaseName("idx_device_credentials_user_active");
+        });
         modelBuilder.Entity<UserMfa>(entity =>
         {
             entity.ToTable("user_mfa");

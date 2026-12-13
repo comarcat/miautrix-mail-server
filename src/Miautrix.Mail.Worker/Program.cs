@@ -133,7 +133,8 @@ var host = Host.CreateDefaultBuilder(args)
         services.AddSingleton<ISecurityEventSink, InMemorySecurityEventSink>();
         services.AddScoped<ICredentialValidator, CredentialValidator>();
         services.AddSingleton<CredentialLockoutPolicy>();
-        services.AddSingleton<IDeviceTokenVerifier, NoOpDeviceTokenVerifier>();
+        services.AddScoped<DeviceCredentialService>();
+        services.AddScoped<IDeviceTokenVerifier>(sp => sp.GetRequiredService<DeviceCredentialService>());
         services.AddSingleton<ICredentialAttemptLimiter, InMemoryCredentialAttemptLimiter>();
         services.AddSingleton<LockoutOptions>();
 

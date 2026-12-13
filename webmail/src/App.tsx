@@ -56,6 +56,7 @@ export const App: React.FC = () => {
   const [mustChangePassword, setMustChangePassword] = useState<boolean>(false);
   const [mobileConfigDownloadError, setMobileConfigDownloadError] = useState<string | null>(null);
   const [newVersionAvailable, setNewVersionAvailable] = useState(false);
+  const [showDeviceNotice, setShowDeviceNotice] = useState(false);
 
   const [activeTab, setActiveTab] = useState<'inbox' | 'compose' | 'contacts' | 'calendar' | 'rules'>('inbox');
   const [messages, setMessages] = useState<EmailMessage[]>([]);
@@ -86,6 +87,11 @@ export const App: React.FC = () => {
     const username = currentUserEmail?.trim();
     document.title = username ? `Miautrix WebMail - ${username}` : 'Miautrix WebMail - ';
   }, [currentUserEmail]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !currentUserId || localStorage.getItem(`miautrix_device_notice_dismissed_${currentUserId}`)) return;
+    void webmailClient.getDeviceNotice().then(setShowDeviceNotice).catch(() => setShowDeviceNotice(false));
+  }, [isAuthenticated, currentUserId]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -725,6 +731,7 @@ export const App: React.FC = () => {
         <span>A new version is available</span>
         <button type="button" onClick={() => window.location.reload()}>Reload</button>
       </div>}
+      {showDeviceNotice && <div className="sanitization-banner" role="status"><span>Conecta tus dispositivos</span><button type="button" onClick={() => setActiveTab('rules')}>Settings → Devices</button><button type="button" aria-label="Dismiss device notice" onClick={() => { localStorage.setItem(`miautrix_device_notice_dismissed_${currentUserId}`, '1'); setShowDeviceNotice(false); }}>Dismiss</button></div>}
       {/* Top Universal App Bar */}
       <header className="wm-header">
         <nav className="wm-tabs" aria-label="Main Navigation">
@@ -860,7 +867,7 @@ export const App: React.FC = () => {
               <button type="button" onClick={() => void downloadMobileConfig()}>Set up on iPhone/Mac</button>
               {mobileConfigDownloadError && <p role="alert">{mobileConfigDownloadError}</p>}
             </div>
-            <SieveRulesView initialRules={rules} mailboxId={selectedMailboxAccount} onRulesChanged={(nextRules) => setRules(nextRules)} />
+            <SieveRulesView initialRules={rules} mailboxId={selectedMailboxAccount} currentUserEmail={currentUserEmail} onRulesChanged={(nextRules) => setRules(nextRules)} />
           </>
         )}
       </div>

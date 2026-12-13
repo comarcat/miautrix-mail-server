@@ -49,5 +49,7 @@ public sealed class SensitiveDataRedactionTests
     [InlineData("recovery_code")]
     [InlineData("otpauth_uri")]
     [InlineData("enrollment_token")]
+    [InlineData("device_token")]
+    [InlineData("plaintext_token")]
     public void Redacts_mfa_secret_fields(string key) => Assert.True(SensitiveDataRedactor.IsSensitiveKey(key));
 }

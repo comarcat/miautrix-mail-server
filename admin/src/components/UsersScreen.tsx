@@ -306,6 +306,13 @@ export const UsersScreen: React.FC<UsersScreenProps> = ({ client = defaultClient
     }
   };
 
+  const handleRevokeDevices = async (user: AdminUserItem) => {
+    const confirmed = await ask({ title: 'Revoke trusted devices', message: `Revoke all trusted device credentials for ${user.email}?`, tone: 'danger' });
+    if (!confirmed) return;
+    try { await client.revokeUserDevices(user.id); setActionMessage(`Trusted devices for ${user.email} revoked.`); }
+    catch (err: unknown) { setError(err instanceof Error ? err.message : 'Failed to revoke trusted devices'); }
+  };
+
   const formatBytes = (bytes: number) => {
     if (bytes === 0) return '0 MB';
     const mb = bytes / (1024 * 1024);
@@ -561,6 +568,12 @@ export const UsersScreen: React.FC<UsersScreenProps> = ({ client = defaultClient
                             data-testid={`edit-user-${u.id}`}
                           >
                             Edit
+                          </button>
+                          <button
+                            className="btn-link"
+                            onClick={() => void handleRevokeDevices(u)}
+                          >
+                            Revoke Devices
                           </button>
                           <button
                             className="btn-link"
