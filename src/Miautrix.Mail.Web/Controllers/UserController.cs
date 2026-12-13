@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Miautrix.Mail.Application.Admin;
+using Miautrix.Mail.Application.Auth;
 using Miautrix.Mail.Web.Contracts;
 using Miautrix.Mail.Web.Infrastructure;
 using Microsoft.AspNetCore.Http;
@@ -16,12 +17,19 @@ public sealed class UserController : ControllerBase
 {
     private readonly IAdminService _adminService;
     private readonly IRequestContextAccessor _context;
+    private readonly IMfaService _mfa;
 
-    public UserController(IAdminService adminService, IRequestContextAccessor context)
+    public UserController(IAdminService adminService, IRequestContextAccessor context, IMfaService mfa)
     {
         _adminService = adminService;
         _context = context;
+        _mfa = mfa;
     }
+
+    [HttpPost("{userId:guid}/mfa/reset")]
+    public async Task<IResult> ResetMfa(Guid userId, CancellationToken ct) =>
+        await _mfa.ResetUserAsync(_context.CurrentTenantId, _context.CurrentUserId, userId, ct)
+            ? Results.NoContent() : Results.NotFound();
 
     [HttpGet]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<AdminUserDto>>), StatusCodes.Status200OK)]

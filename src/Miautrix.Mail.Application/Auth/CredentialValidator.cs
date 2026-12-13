@@ -11,11 +11,8 @@ public sealed class CredentialValidator(AppDbContext db, IPasswordHasher hasher,
     {
         var login = loginOrAddress?.Trim().ToLowerInvariant() ?? string.Empty;
         var ip = string.IsNullOrWhiteSpace(remoteIp) ? "unknown" : remoteIp;
-        var user = string.IsNullOrEmpty(login) ? null : await db.Users
-            .Where(x => x.Email.ToLower() == login)
-            .OrderBy(x => x.CreatedAt)
-            .ThenBy(x => x.Id)
-            .FirstOrDefaultAsync(ct);
+        var user = string.IsNullOrEmpty(login) ? null : await db.Users.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id)
+            .FirstOrDefaultAsync(x => x.Email.ToLower() == login, ct);
         if (user is null)
         {
             var limited = limiter.IsLimited(ip, protocol, DateTimeOffset.UtcNow);
@@ -40,7 +37,7 @@ public sealed class CredentialValidator(AppDbContext db, IPasswordHasher hasher,
         if (!passwordOkay && !deviceOkay)
         {
             limiter.RecordFailure(ip, protocol, now);
-            var loginDomain = login.LastIndexOf('@') is var at && at >= 0 ? login[(at + 1)..] : string.Empty;
+            var loginDomain = DomainFromEmail(user.Email);
             var domain = await db.Domains.FirstOrDefaultAsync(x => x.TenantId == user.TenantId && x.Name.ToLower() == loginDomain, ct);
             var locked = await lockoutPolicy.RecordFailureAsync(db, user, domain, now, ct);
             var code = locked ? SecurityEventCodes.AuthAccountLocked : SecurityEventCodes.AuthLoginFailed;
@@ -50,8 +47,8 @@ public sealed class CredentialValidator(AppDbContext db, IPasswordHasher hasher,
 
         await lockoutPolicy.ResetAsync(db, user, ct);
         limiter.RecordSuccess(ip, protocol);
-        var loginDomainName = login.LastIndexOf('@') is var domainAt && domainAt >= 0 ? login[(domainAt + 1)..] : string.Empty;
-        var mfaRequired = passwordOkay && await db.Domains.AnyAsync(x => x.TenantId == user.TenantId && x.Name.ToLower() == loginDomainName && x.MfaEnforced, ct);
+        var loginDomainName = DomainFromEmail(user.Email);
+        var mfaRequired = passwordOkay && (await db.Domains.AnyAsync(x => x.TenantId == user.TenantId && x.Name.ToLower() == loginDomainName && x.MfaEnforced, ct) || await db.UserMfa.AnyAsync(x => x.TenantId == user.TenantId && x.UserId == user.Id && x.EnabledAt != null, ct));
         var reason = mfaRequired ? CredentialReason.MfaPasswordAuditOnly : deviceOkay ? CredentialReason.AcceptedDeviceToken : CredentialReason.AcceptedPassword;
         var eventCode = mfaRequired ? SecurityEventCodes.AuthMfaBypassAudit : SecurityEventCodes.AuthLoginSuccess;
         events.RecordEvent(user.TenantId, user.Id, eventCode, mfaRequired ? "MFA enforced domain password authentication accepted for Phase 1 audit" : "Credential authentication succeeded", ip);
@@ -63,6 +60,8 @@ public sealed class CredentialValidator(AppDbContext db, IPasswordHasher hasher,
         events.RecordEvent(user.TenantId, user.Id, code, message, ip);
         return new(null, reason, code);
     }
+
+    private static string DomainFromEmail(string email) => email[(email.LastIndexOf('@') + 1)..].ToLowerInvariant();
 }
 
 public interface ICredentialAttemptLimiter

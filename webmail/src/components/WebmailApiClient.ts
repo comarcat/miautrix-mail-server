@@ -172,7 +172,7 @@ export class WebmailApiClient {
     return res.json();
   }
 
-  async login(email: string, password: string): Promise<WebmailLoginResult> {
+  async login(email: string, password: string, totpCode?: string): Promise<WebmailLoginResult> {
     this.setToken(null);
     this.setTenantId(null);
     this.setUserId(null);
@@ -189,12 +189,15 @@ export class WebmailApiClient {
         'Accept': 'application/json',
         'Idempotency-Key': idempotencyKey,
       },
-      body: JSON.stringify({ email_or_username: email, password }),
+      body: JSON.stringify({ email_or_username: email, password, totp_code: totpCode }),
     });
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err?.error?.message || err?.message || 'Login failed. Check credentials.');
+      const error = new Error(err?.error?.message || err?.message || err?.code || 'Login failed. Check credentials.') as Error & { code?: string; enrollmentToken?: string };
+      error.code = err?.code;
+      error.enrollmentToken = err?.enrollmentToken ?? err?.enrollment_token;
+      throw error;
     }
 
     const result = await res.json();
@@ -211,6 +214,33 @@ export class WebmailApiClient {
       this.setUserId(loginData.id);
     }
     return result as WebmailLoginResult;
+  }
+
+  async startMfaEnrollment(enrollmentToken?: string): Promise<{ secret: string; otpauthUri: string }> {
+    const path = enrollmentToken ? '/auth/login' : '/auth/mfa/enrollment/start';
+    const response = await this.request<{ data: { secret: string; otpauthUri: string } }>(path, { method: 'POST', body: enrollmentToken ? JSON.stringify({ mfa_action: 'start_enrollment', enrollment_token: enrollmentToken }) : JSON.stringify({}) });
+    return response.data;
+  }
+
+  async confirmMfaEnrollment(code: string, enrollmentToken?: string): Promise<string[]> {
+    const path = enrollmentToken ? '/auth/login' : '/auth/mfa/enrollment/confirm';
+    const body = enrollmentToken ? JSON.stringify({ mfa_action: 'confirm_enrollment', totp_code: code, enrollment_token: enrollmentToken }) : JSON.stringify({ code });
+    const response = await this.request<{ data: { recoveryCodes: string[] } }>(path, { method: 'POST', body });
+    return response.data.recoveryCodes;
+  }
+
+  async getMfaStatus(): Promise<{ enabled: boolean; enabledAt: string | null; recoveryCodesRemaining: number }> {
+    const response = await this.request<{ data: { enabled: boolean; enabledAt: string | null; recoveryCodesRemaining: number } }>('/auth/mfa/status');
+    return response.data;
+  }
+
+  async disableMfa(password: string, code: string): Promise<void> {
+    await this.request<void>('/auth/mfa/disable', { method: 'POST', body: JSON.stringify({ password, code }) });
+  }
+
+  async regenerateMfaRecoveryCodes(code: string): Promise<string[]> {
+    const response = await this.request<{ data: { recoveryCodes: string[] } }>('/auth/mfa/recovery-codes/regenerate', { method: 'POST', body: JSON.stringify({ code }) });
+    return response.data.recoveryCodes;
   }
 
   async downloadAttachment(downloadPath: string, fileName: string): Promise<void> {

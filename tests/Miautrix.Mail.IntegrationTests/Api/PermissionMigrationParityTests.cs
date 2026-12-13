@@ -13,7 +13,7 @@ public sealed class PermissionMigrationParityTests
         "domain.manage", "user.invite", "user.manage", "user.view", "audit.read", "audit.view",
         "licence.manage", "license.manage", "rule.manage", "rule.view", "alias.view", "alias.manage",
         "sieve.edit", "antispam.manage", "backup.create", "backup.restore", "system.view",
-        "system.configure", "quarantine.view", "quarantine.manage"
+        "system.configure", "quarantine.view", "quarantine.manage", "user.mfa.reset"
     ];
 
     private static readonly string[] AdminPermissions =
@@ -21,7 +21,7 @@ public sealed class PermissionMigrationParityTests
         "mailbox.read", "mailbox.update", "mailbox.create", "mailbox.delete", "user.view", "user.invite",
         "user.manage", "domain.view", "queue.view", "queue.retry", "audit.view", "quarantine.view",
         "quarantine.manage", "rule.view", "rule.manage", "alias.view", "alias.manage", "sieve.edit",
-        "system.view"
+        "system.view", "user.mfa.reset"
     ];
 
     [Fact]
