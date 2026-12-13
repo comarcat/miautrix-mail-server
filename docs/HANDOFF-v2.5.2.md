@@ -1,6 +1,6 @@
 # Handoff — Miautrix Mail Server v2.5.2 (security hotfix)
 
-**Status:** IN PROGRESS. The worker was dispatched 2026-12-12. Nothing is merged, pushed or deployed.
+**Status:** merged into local branch `v252-hotfix`, verified, waiting for the owner's GO to push and deploy.
 Production runs v2.5.1.
 
 **Resume here:**
@@ -44,3 +44,18 @@ No migrations, no `.env` changes. Version `2.5.2` (top of `CHANGELOG.md`).
   - honour suspended or removed memberships;
   - **verify that a plain-member mailbox owner can still write their own calendar with `requireWrite: true`** (regression risk);
   - then the tests on a fresh DB, and commit.
+- 2026-12-12 — **W1 `7842b96`: APPROVED** and merged into `v252-hotfix`.
+  - **Findings:**
+    - read-only = shared-mailbox delegate with `read`;
+    - calendar endpoints only address the caller's own mailbox, so delegates cannot reach shared calendars;
+    - a mailbox owner passes write authorization before any permission check, so plain members keep writing their own calendar;
+    - `Membership` has no suspended state; `User.IsActive` is the disable flag and a missing membership means removed.
+  - **Calls by type:**
+    - reads: ListEvents, ListAvailability, CompareAvailability, ListAttendees, ListDirectoryParticipants, ListSubscriptions, GetInvitationByToken;
+    - session writes (`requireWrite: true`): CreateEvent, UpdateEvent, DeleteEvent, Add/DeleteSubscription, ResendInvitations, Accept/DeclineRescheduleProposal, RespondToEvent;
+    - token-authorized: ResolveRescheduleProposal, RespondToInvitation.
+  - **Contacts:**
+    - every access goes through `TenantAuthorizationHelper` (`AuthorizePersonalContact`, `AssertActiveTenantMembership`, `AssertTenantOwnerOrAdmin`);
+    - denials are audited as `AuthPrivilegeEscalation`, like the existing helper denials.
+  - **Results (fresh DB):** build 0/0, Unit 327/327, Security 9/9, Integration 195/195 (5 new), Protocol 44/44, webmail 32/32, admin 52/52.
+  - **Follow-up (v2.6):** the directory-edit check is still role-based (`owner`/`admin`; it is now centralised in the helper). Move it to a permission string such as `directory.update`.
