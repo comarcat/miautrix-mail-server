@@ -176,6 +176,7 @@ export const RuleTestPanel: React.FC<RuleTestPanelProps> = ({
     <section className="card" aria-label="Test rule">
       {dialog}
       <h2>Test rule</h2>
+      {rule.direction === 'outbound' && <p role="note">Outbound dry run is not available yet. Simulation with a sample is available.</p>}
       <label>
         Recent queue message
         <select
@@ -219,10 +220,10 @@ export const RuleTestPanel: React.FC<RuleTestPanelProps> = ({
         <button
           className="btn btn-secondary"
           type="button"
-          disabled={busy}
+          disabled={busy || rule.direction === 'outbound'}
           onClick={() => void handleDryRun()}
         >
-          Dry run
+          {rule.direction === 'outbound' ? 'Dry run unavailable' : 'Dry run'}
         </button>
       </div>
       {dryRun && (

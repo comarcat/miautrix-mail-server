@@ -11,6 +11,7 @@ import {
 
 interface RuleConditionRowProps {
   condition: RuleCondition;
+  direction?: 'inbound' | 'outbound';
   index: number;
   domainNames: string[];
   errors: Record<string, string>;
@@ -20,6 +21,7 @@ interface RuleConditionRowProps {
 
 export const RuleConditionRow: React.FC<RuleConditionRowProps> = ({
   condition,
+  direction = 'inbound',
   index,
   domainNames,
   errors,
@@ -65,7 +67,7 @@ export const RuleConditionRow: React.FC<RuleConditionRowProps> = ({
         onChange={handleFieldChange}
         aria-invalid={!!errors[`${path}.field`]}
       >
-        {RULE_FIELD_NAMES.map((field) => (
+        {RULE_FIELD_NAMES.filter((field) => direction === 'inbound' || ['sender_address','sender_domain','recipient_address','recipient_domain','subject','header','size_bytes','has_attachment','recipient_count'].includes(field)).map((field) => (
           <option key={field} value={field}>
             {RULE_FIELDS[field].label}
           </option>

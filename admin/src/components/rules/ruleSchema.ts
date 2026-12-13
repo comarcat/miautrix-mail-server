@@ -21,6 +21,7 @@ export type RuleField =
   | 'header'
   | 'body_text'
   | 'size_bytes'
+  | 'recipient_count'
   | 'has_attachment'
   | 'attachment_name'
   | 'attachment_extension'
@@ -99,6 +100,7 @@ export const RULE_FIELDS: Record<RuleField, FieldDefinition> = {
     valueKind: 'number',
     operators: ['greater_than', 'less_than'],
   },
+  recipient_count: { label: 'Recipient count', valueKind: 'number', operators: ['greater_than', 'less_than'] },
   has_attachment: {
     label: 'Has attachment',
     valueKind: 'boolean',

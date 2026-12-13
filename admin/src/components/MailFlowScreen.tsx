@@ -22,6 +22,7 @@ export const MailFlowScreen: React.FC<MailFlowScreenProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [directionFilter, setDirectionFilter] = useState<'inbound' | 'outbound'>('inbound');
   const { ask, dialog } = useConfirmDialog();
 
   const loadRules = useCallback(async () => {
@@ -46,7 +47,7 @@ export const MailFlowScreen: React.FC<MailFlowScreenProps> = ({
     void loadRules();
   }, [loadRules]);
 
-  const visibleRules = rules.filter(
+  const visibleRules = rules.filter((rule) => rule.direction === directionFilter).filter(
     (rule) =>
       domainFilter === undefined ||
       domainFilter === ALL_DOMAINS ||
@@ -59,7 +60,7 @@ export const MailFlowScreen: React.FC<MailFlowScreenProps> = ({
     name: rule.name,
     description: rule.description,
     schema_version: 1,
-    direction: 'inbound',
+    direction: rule.direction,
     scope: rule.scope,
     match_mode: rule.match_mode,
     priority: rule.priority,
@@ -170,9 +171,10 @@ export const MailFlowScreen: React.FC<MailFlowScreenProps> = ({
         <div className="header-titles">
           <h1 className="screen-title">Mail Flow Rules</h1>
           <p className="screen-desc">
-            Inbound rules run in ascending priority.
+            {directionFilter === 'inbound' ? 'Inbound' : 'Outbound'} rules run in ascending priority.
           </p>
         </div>
+        <label>Direction <select className="input-select" aria-label="Rule direction filter" value={directionFilter} onChange={(event) => setDirectionFilter(event.target.value as 'inbound' | 'outbound')}><option value="inbound">Inbound</option><option value="outbound">Outbound</option></select></label>
         <button className="btn btn-primary" onClick={handleCreate}>
           Create rule
         </button>
