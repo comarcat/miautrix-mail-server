@@ -44,7 +44,14 @@ public sealed class MobileConfigTests : IClassFixture<WebApplicationFactory<Miau
         Assert.False(string.IsNullOrWhiteSpace(PlistValue(profileDictionary, "PayloadDisplayName")!.Value));
         var profileUuid = PlistValue(profileDictionary, "PayloadUUID")!.Value;
         Assert.True(Guid.TryParse(profileUuid, out _));
-        var mail = profileDictionary.Element("array")!.Element("dict")!;
+        var payloads = profileDictionary.Element("array")!.Elements("dict").ToArray();
+        var calendar = payloads.Single(payload => PlistValue(payload, "PayloadType")?.Value == "com.apple.caldav.account");
+        Assert.Equal("dav.mailhost.test", PlistValue(calendar, "CalDAVHostName")!.Value);
+        Assert.Equal("443", PlistValue(calendar, "CalDAVPort")!.Value);
+        Assert.Equal("/dav/", PlistValue(calendar, "CalDAVPrincipalURL")!.Value);
+        Assert.Equal(email, PlistValue(calendar, "CalDAVUsername")!.Value);
+        Assert.DoesNotContain(calendar.Elements("key"), key => key.Value.Contains("Password", StringComparison.Ordinal));
+        var mail = payloads.Single(payload => PlistValue(payload, "PayloadType")?.Value == "com.apple.mail.managed");
         Assert.Equal("com.apple.mail.managed", PlistValue(mail, "PayloadType")!.Value);
         Assert.Equal("EmailTypeIMAP", PlistValue(mail, "EmailAccountType")!.Value);
         Assert.Equal("EmailAuthPassword", PlistValue(mail, "IncomingMailServerAuthentication")!.Value);
@@ -63,7 +70,9 @@ public sealed class MobileConfigTests : IClassFixture<WebApplicationFactory<Miau
         Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
         var secondProfile = ParseProfile(await secondResponse.Content.ReadAsByteArrayAsync()).Root!.Element("dict")!;
         Assert.Equal(profileUuid, PlistValue(secondProfile, "PayloadUUID")!.Value);
-        Assert.Equal(PlistValue(mail, "PayloadUUID")!.Value, PlistValue(secondProfile.Element("array")!.Element("dict")!, "PayloadUUID")!.Value);
+        var secondPayloads = secondProfile.Element("array")!.Elements("dict").ToArray();
+        var secondMail = secondPayloads.Single(payload => PlistValue(payload, "PayloadType")?.Value == "com.apple.mail.managed");
+        Assert.Equal(PlistValue(mail, "PayloadUUID")!.Value, PlistValue(secondMail, "PayloadUUID")!.Value);
     }
 
     [Fact]

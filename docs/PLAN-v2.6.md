@@ -124,14 +124,18 @@ Production runs v2.5.1 (`main` = `096768d`).
 - Sending invitations from CalDAV PUTs is **not** done in v2.6, because clients without scheduling support send their own iMIP. Document this.
 
 **Inbound iMIP:**
-- Parse REPLY/COUNTER `text/calendar` parts addressed to an organizer who is a local user, and update the attendee's response or proposal (the same fields the public RSVP flow updates).
-- Only messages that pass SPF/DKIM/DMARC for the attendee's domain are applied. Others are only shown as mail.
+- After Sieve and inbound rules accept storage for a local mailbox, inspect `text/calendar` parts with `METHOD:REPLY` or `METHOD:COUNTER`.
+- Apply only when the recipient mailbox belongs to the local organizer, the UID resolves to that organizer's event, the attendee is already on the event, and the message sender exactly matches the attendee address.
+- Trust only this server's v2.2 `Authentication-Results`: DMARC pass, or an SPF/DKIM pass aligned with the attendee's domain. Failed or missing authentication, unknown UIDs, and spoofed/non-attendee senders leave the calendar unchanged; mail still stores normally.
+- REPLY updates the existing PARTSTAT response; COUNTER writes the existing reschedule proposal fields. Share `CalendarService` response/proposal field handling and audit each applied update. Treat parsing/application exceptions as fail-open for delivery.
+- Use the C4 mapper when available. Until then, keep the Ical.Net REPLY/COUNTER parser behind a replaceable interface.
 
 **Discovery and deployment:**
-- Autodiscovery: add CalDAV to the autoconfig XML where clients support it. Apple and Android use well-known/SRV discovery.
-- DNS docs: `_caldavs._tcp.<domain> SRV 0 1 443 <mail-host>` and `_caldavs` TXT `path=/dav/`.
-- nginx: proxy `/.well-known/caldav` and `/dav/` to Kestrel, with no caching, `client_max_body_size` 10m, and the `Authorization` header passed through.
-- The Cloudflare Tunnel already carries HTTPS, so no new ports are needed.
+- Add a CalDAV payload to the authenticated Apple `.mobileconfig`: public host, TLS port 443, `/dav/`, and email username, with no stored password.
+- Thunderbird's mail autoconfig format has no CalDAV account element; keep calendar account setup manual and document it. Apple profile and DAVx⁵ use CalDAV discovery.
+- Document `_caldavs._tcp.<domain> SRV 0 1 443 <mail-host>` and TXT `path=/dav/`, plus iPhone/iPad/macOS, Thunderbird, DAVx⁵, and Outlook setup using the free open-source CalDav Synchronizer.
+- Document nginx proxying for `/.well-known/caldav` and `/dav/`, disabled caching, `client_max_body_size 10m`, and forwarded `Authorization`. Preserve Cloudflare Tunnel's HTTPS proto through nginx with `$http_x_forwarded_proto` and a `$scheme` fallback map; DAV rejects requests Kestrel sees as non-HTTPS.
+- Cloudflare Tunnel already carries HTTPS, so no new ports are needed; WebDAV verbs must pass through and `/dav/` must not be cached.
 
 **Limits:** one event at most 1 MiB; at most 2,000 resources per REPORT response; DAV requests per user are rate-limited.
 

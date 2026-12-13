@@ -92,6 +92,7 @@ Cleanup runs only after a successful verification marker. `cleanup --keep 2` ret
 | `MIAUTRIX_INBOUND_AUTH_MODE` | `monitor` | `off` \| `monitor` \| `enforce` for SPF/DKIM/DMARC |
 | `MIAUTRIX_INBOUND_TRUSTED_AUTHSERV_IDS` | empty | authserv-ids whose results the Cloudflare Worker may forward |
 | `MIAUTRIX_PUBLIC_IMAP_HOST` / `MIAUTRIX_PUBLIC_SMTP_HOST` | `MIAUTRIX_HOSTNAME` | Hostnames given to clients by autodiscovery |
+| `MIAUTRIX_PUBLIC_DAV_HOST` | `MIAUTRIX_HOSTNAME` | HTTPS host given to CalDAV clients |
 | `OUTBOUND_DANE_MODE` | `off` | `opportunistic` enables DANE for `direct` domains |
 | `OUTBOUND_DNSSEC_RESOLVER` | none | IP of a local validating resolver (required for DANE) |
 
@@ -100,8 +101,43 @@ Cleanup runs only after a successful verification marker. `cleanup --keep 2` ret
 ```nginx
 proxy_set_header Host $host;
 proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
 ```
+
+For CalDAV, include a scheme map in the nginx `http` context so direct nginx access falls back to
+its scheme while Cloudflare Tunnel's HTTPS indication is preserved. Proxy both DAV locations to
+the Web/Kestrel upstream; WebDAV methods must be forwarded unchanged and the Authorization header
+must reach Kestrel.
+
+```nginx
+map $http_x_forwarded_proto $miautrix_forwarded_proto {
+    default $http_x_forwarded_proto;
+    ''      $scheme;
+}
+
+location = /.well-known/caldav {
+    proxy_pass http://miautrix_web;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $miautrix_forwarded_proto;
+    proxy_set_header Authorization $http_authorization;
+    proxy_buffering off;
+    proxy_cache off;
+}
+
+location /dav/ {
+    client_max_body_size 10m;
+    proxy_pass http://miautrix_web;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $miautrix_forwarded_proto;
+    proxy_set_header Authorization $http_authorization;
+    proxy_buffering off;
+    proxy_cache off;
+}
+```
+
+See [CALDAV.md](CALDAV.md) for DNS records, client setup, and Cloudflare requirements.
 
 - **Optional infrastructure:** DNS plus nginx `server_name` entries and certificates for `autoconfig.<domain>`, `autodiscover.<domain>` and `mta-sts.<domain>` (`docs/Autodiscovery-MtaSts-v2.2-Report.md`). Separately, the Cloudflare Email Worker update (`workers/email`).
 

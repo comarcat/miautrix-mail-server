@@ -11,6 +11,53 @@ namespace Miautrix.Mail.Application.Mail;
 
 public sealed class CalendarService : ICalendarService
 {
+    public async Task<bool> ApplyInboundImipAsync(Guid tenantId, Guid organizerUserId, string organizerAddress, string senderAddress, string uid, string method, string? partStat, DateTimeOffset? proposedStart, DateTimeOffset? proposedEnd, CancellationToken ct = default)
+    {
+        if (!string.Equals(method, "REPLY", StringComparison.OrdinalIgnoreCase) && !string.Equals(method, "COUNTER", StringComparison.OrdinalIgnoreCase)) return false;
+        if (!string.Equals(organizerAddress.Trim(), (await _db.Users.Where(u => u.TenantId == tenantId && u.Id == organizerUserId).Select(u => u.Email).FirstOrDefaultAsync(ct))?.Trim(), StringComparison.OrdinalIgnoreCase)) return false;
+        AssertOwnMailboxAccess(tenantId, organizerUserId, requireWrite: true);
+        var calendarEvent = await _db.CalendarEvents.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.UserId == organizerUserId && e.DeletedAt == null && e.Uid == uid, ct);
+        if (calendarEvent is null) return false;
+        var attendee = await _db.CalendarEventAttendees.FirstOrDefaultAsync(a => a.TenantId == tenantId && a.EventId == calendarEvent.Id && a.Email.ToLower() == senderAddress.Trim().ToLower(), ct);
+        if (attendee is null) return false;
+        var now = DateTimeOffset.UtcNow;
+        if (method.Equals("COUNTER", StringComparison.OrdinalIgnoreCase))
+        {
+            if (proposedStart is null || proposedEnd is null || proposedEnd <= proposedStart) return false;
+            SetProposalFields(attendee, proposedStart.Value, proposedEnd.Value, null, now);
+            AddInboundImipAudit(tenantId, organizerUserId, calendarEvent.Id, "calendar.imip.counter");
+            await _db.SaveChangesAsync(ct);
+            return true;
+        }
+
+        var response = partStat?.Trim().ToUpperInvariant() switch
+        {
+            "ACCEPTED" => "accepted",
+            "TENTATIVE" => "tentative",
+            "DECLINED" => "declined",
+            _ => null
+        };
+        if (response is null) return false;
+        SetResponseFields(attendee, response, now);
+        if (response == "declined") await RemoveMirrorAsync(tenantId, attendee, ct);
+        else await UpsertMirrorAsync(tenantId, attendee, calendarEvent, response, ct);
+        AddInboundImipAudit(tenantId, organizerUserId, calendarEvent.Id, "calendar.imip.reply");
+        await _db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    private void AddInboundImipAudit(Guid tenantId, Guid actorId, Guid eventId, string action) => _db.AuditLogs.Add(new AuditLog
+    {
+        Id = Guid.NewGuid(),
+        TenantId = tenantId,
+        ActorId = actorId,
+        Action = action,
+        TargetType = "calendar_event",
+        TargetId = eventId,
+        DetailsJson = "{}",
+        CreatedAt = DateTimeOffset.UtcNow,
+        UpdatedAt = DateTimeOffset.UtcNow
+    });
     public sealed record CollectionSettings(string DisplayName, string Color);
     public async Task<CollectionSettings> GetCollectionSettingsAsync(Guid tenantId, Guid actorId, Guid ownerId, string collection, CancellationToken ct = default)
     {
@@ -591,20 +638,13 @@ public sealed class CalendarService : ICalendarService
                 return null;
             }
 
-            attendee.ResponseStatus = "reschedule_proposed";
-            attendee.ProposedStartTime = request.ProposedStartTime.Value.ToUniversalTime();
-            attendee.ProposedEndTime = request.ProposedEndTime.Value.ToUniversalTime();
-            attendee.ProposalNote = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
-            attendee.RespondedAt = DateTimeOffset.UtcNow;
-            attendee.UpdatedAt = DateTimeOffset.UtcNow;
+            SetProposalFields(attendee, request.ProposedStartTime.Value, request.ProposedEndTime.Value, request.Note, DateTimeOffset.UtcNow);
             await _db.SaveChangesAsync(cancellationToken);
             await NotifyOrganizerOfRescheduleAsync(calendarEvent.TenantId, calendarEvent, attendee, rawToken, cancellationToken);
             return ToInvitationView(calendarEvent, attendee, canRespond: true);
         }
 
-        attendee.ResponseStatus = response;
-        attendee.RespondedAt = DateTimeOffset.UtcNow;
-        attendee.UpdatedAt = DateTimeOffset.UtcNow;
+        SetResponseFields(attendee, response, DateTimeOffset.UtcNow);
 
         if (response == "declined")
         {
@@ -638,12 +678,7 @@ public sealed class CalendarService : ICalendarService
         {
             if (request.ProposedStartTime is null || request.ProposedEndTime is null || request.ProposedEndTime <= request.ProposedStartTime) return null;
 
-            attendee.ResponseStatus = "reschedule_proposed";
-            attendee.ProposedStartTime = request.ProposedStartTime.Value.ToUniversalTime();
-            attendee.ProposedEndTime = request.ProposedEndTime.Value.ToUniversalTime();
-            attendee.ProposalNote = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
-            attendee.RespondedAt = DateTimeOffset.UtcNow;
-            attendee.UpdatedAt = DateTimeOffset.UtcNow;
+            SetProposalFields(attendee, request.ProposedStartTime.Value, request.ProposedEndTime.Value, request.Note, DateTimeOffset.UtcNow);
 
             var token = _sessions.GenerateToken(TimeSpan.FromDays(30));
             attendee.TokenHash = token.HashedToken;
@@ -655,9 +690,7 @@ public sealed class CalendarService : ICalendarService
         }
         else
         {
-            attendee.ResponseStatus = response;
-            attendee.RespondedAt = DateTimeOffset.UtcNow;
-            attendee.UpdatedAt = DateTimeOffset.UtcNow;
+            SetResponseFields(attendee, response, DateTimeOffset.UtcNow);
 
             if (response == "declined") await RemoveMirrorAsync(tenantId, attendee, cancellationToken);
             else await UpsertMirrorAsync(tenantId, attendee, calendarEvent, response, cancellationToken);
@@ -1371,6 +1404,23 @@ public sealed class CalendarService : ICalendarService
         {
             return false;
         }
+    }
+
+    private static void SetResponseFields(CalendarEventAttendee attendee, string response, DateTimeOffset now)
+    {
+        attendee.ResponseStatus = response;
+        attendee.RespondedAt = now;
+        attendee.UpdatedAt = now;
+    }
+
+    private static void SetProposalFields(CalendarEventAttendee attendee, DateTimeOffset start, DateTimeOffset end, string? note, DateTimeOffset now)
+    {
+        attendee.ResponseStatus = "reschedule_proposed";
+        attendee.ProposedStartTime = start.ToUniversalTime();
+        attendee.ProposedEndTime = end.ToUniversalTime();
+        attendee.ProposalNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        attendee.RespondedAt = now;
+        attendee.UpdatedAt = now;
     }
 
     private static string NormalizeResponse(string response) => response.ToLowerInvariant() switch
