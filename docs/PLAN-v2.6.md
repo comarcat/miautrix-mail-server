@@ -148,12 +148,14 @@ Production runs v2.5.1 (`main` = `096768d`).
 | 2 | C4 iCalendar | Ical.Net mapping both ways, recurrence expansion, ical_raw round trip, webmail read-only fallback | C1 | 3 |
 | 3 | C5 resources | GET/PUT/DELETE with ETag preconditions, calendar-query, multiget, sync-collection, shared/delegated collections with write enforcement | C3, C4 | 4 |
 | 3 | C6 iMIP + discovery | Inbound REPLY/COUNTER, autoconfig, nginx/DNS docs, Outlook add-in guide (CalDav Synchronizer) | C1, C2 | 3 |
+| 2 | C8 real MFA (owner decision 2026-12-12) | Web login really verifies TOTP; per-user TOTP enrollment (QR, recovery codes) in webmail Settings; domain `MfaEnforced` actually enforced (user must enroll at next login); admin reset of a user's MFA. Found by C2: today `AuthService` never checks the TOTP code and `MfaEnforced`/lockout settings are stored but not applied. C7 depends on it. | C2 | 3 |
 | 2 | C7 trusted devices | `device_credentials`, webmail Settings → Devices (create, QR, revoke; existing UI style), `.mobileconfig` download, validator accepts device tokens, MFA audit-only phase | C2 | 3 |
 | 3 | A1 Android | Recommendation document only (PWA → v2.7, E7) | — | 1 |
 | 4 | Architect + owner | Integration, full verification on a fresh DB, real-client tests | all | 2–3 |
 
 **Total:**
 - **CalDAV:** about 21–23 worker-days, including trusted devices (C7).
+- **C8 real MFA:** about 3 worker-days (added 2026-12-12).
 - **Backlog (B, D, E, A):** about 5–6 worker-days.
 - **Calendar time:** 4 waves, about **1.5–2 weeks** including review and owner testing.
 
