@@ -256,6 +256,13 @@ public class Contact : TenantScopedEntityBase
 public class CalendarEvent : TenantScopedEntityBase
 {
     public Guid UserId { get; set; }
+    public string Uid { get; set; } = string.Empty;
+    public string Etag { get; set; } = string.Empty;
+    public string? IcalRaw { get; set; }
+    public DateTimeOffset? RecurrenceId { get; set; }
+    public Guid? ParentEventId { get; set; }
+    public CalendarEvent? ParentEvent { get; set; }
+    public DateTimeOffset? DeletedAt { get; set; }
     public string Title { get; set; } = string.Empty;
     public DateTimeOffset StartTime { get; set; }
     public DateTimeOffset EndTime { get; set; }
@@ -269,6 +276,27 @@ public class CalendarEvent : TenantScopedEntityBase
     public int RecurrenceInterval { get; set; } = 1;
     public DateTimeOffset? RecurrenceUntil { get; set; }
     public int Sequence { get; set; }
+}
+
+public class CalendarChange
+{
+    public long Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid OwnerUserId { get; set; }
+    public string Collection { get; set; } = "default";
+    public string Uid { get; set; } = string.Empty;
+    public string ChangeType { get; set; } = "upsert";
+    public DateTimeOffset ChangedAt { get; set; }
+}
+
+public class CalendarCollectionSetting
+{
+    public Guid TenantId { get; set; }
+    public Guid UserId { get; set; }
+    public string Collection { get; set; } = "default";
+    public string? DisplayName { get; set; }
+    public string? Color { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
 }
 
 public class CalendarEventAttendee : TenantScopedEntityBase

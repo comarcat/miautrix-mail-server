@@ -7,6 +7,7 @@ All notable changes to this project are documented here.
 ### Added
 - Added an owner recommendation for Android access in v2.6, including DAVx⁵ CalDAV setup and mail connectivity options.
 - **Outbound mail-flow rules:** rules with direction "outbound" run on mail sent by local users (SMTP submission and webmail), after the sender policy and before queueing: reject (550 5.7.1 / error in webmail), add header, subject tag, BCC to a local mailbox. Fail-open on engine errors; fired rules traced. Rule Designer has an Inbound/Outbound switch (outbound dry-run not available yet).
+- CalDAV schema expansion adds stable calendar UIDs, ETags, tombstones, change history, and collection settings.
 - Rejected-log entries can create or open a disabled, pending-review sender-domain rejection rule in the Rule Designer.
 - Release dry runs save a checksummed artifact manifest and migration bundle for reuse when the commit and tracked tree are unchanged.
 

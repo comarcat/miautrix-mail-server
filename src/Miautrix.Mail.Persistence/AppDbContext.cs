@@ -13,6 +13,103 @@ public class AppDbContext : DbContext
     }
 
     public DbSet<Tenant> Tenants => Set<Tenant>();
+
+    public override int SaveChanges() => SaveChanges(acceptAllChangesOnSuccess: true);
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        PrepareCalendarChanges();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
+        SaveChangesAsync(acceptAllChangesOnSuccess: true, cancellationToken);
+
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        await PrepareCalendarChangesAsync(cancellationToken);
+        return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void PrepareCalendarChanges()
+    {
+        var changedEvents = ChangeTracker.Entries<CalendarEvent>()
+            .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .ToList();
+        foreach (var attendee in ChangeTracker.Entries<CalendarEventAttendee>()
+                     .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
+        {
+            var calendarEvent = ChangeTracker.Entries<CalendarEvent>()
+                .FirstOrDefault(entry => entry.Entity.TenantId == attendee.Entity.TenantId && entry.Entity.Id == attendee.Entity.EventId);
+            if (calendarEvent is null)
+            {
+                var entity = CalendarEvents.IgnoreQueryFilters().AsNoTracking()
+                    .FirstOrDefault(entry => entry.TenantId == attendee.Entity.TenantId && entry.Id == attendee.Entity.EventId);
+                if (entity is not null)
+                {
+                    CalendarEvents.Attach(entity);
+                    calendarEvent = Entry(entity);
+                }
+            }
+            if (calendarEvent is not null && !changedEvents.Contains(calendarEvent)) changedEvents.Add(calendarEvent);
+        }
+        PersistCalendarChanges(changedEvents);
+    }
+
+    private async Task PrepareCalendarChangesAsync(CancellationToken cancellationToken)
+    {
+        var changedEvents = ChangeTracker.Entries<CalendarEvent>()
+            .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .ToList();
+        foreach (var attendee in ChangeTracker.Entries<CalendarEventAttendee>()
+                     .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
+        {
+            var calendarEvent = ChangeTracker.Entries<CalendarEvent>()
+                .FirstOrDefault(entry => entry.Entity.TenantId == attendee.Entity.TenantId && entry.Entity.Id == attendee.Entity.EventId);
+            if (calendarEvent is null)
+            {
+                var entity = await CalendarEvents.IgnoreQueryFilters().AsNoTracking()
+                    .FirstOrDefaultAsync(entry => entry.TenantId == attendee.Entity.TenantId && entry.Id == attendee.Entity.EventId, cancellationToken);
+                if (entity is not null)
+                {
+                    CalendarEvents.Attach(entity);
+                    calendarEvent = Entry(entity);
+                }
+            }
+            if (calendarEvent is not null && !changedEvents.Contains(calendarEvent)) changedEvents.Add(calendarEvent);
+        }
+        PersistCalendarChanges(changedEvents);
+    }
+
+    private void PersistCalendarChanges(IReadOnlyList<Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry<CalendarEvent>> changedEvents)
+    {
+        var now = DateTimeOffset.UtcNow;
+        foreach (var entry in changedEvents)
+        {
+            var calendarEvent = entry.Entity;
+            if (entry.State == EntityState.Added && string.IsNullOrEmpty(calendarEvent.Uid))
+                calendarEvent.Uid = $"{calendarEvent.Id:D}@miautrix.mail";
+
+            calendarEvent.Etag = $"\"{Guid.NewGuid():N}\"";
+            if (entry.State != EntityState.Deleted)
+                calendarEvent.UpdatedAt = now;
+        }
+
+        foreach (var group in changedEvents.GroupBy(entry => (entry.Entity.TenantId, entry.Entity.UserId, entry.Entity.Uid)))
+        {
+            var entry = group.First();
+            var calendarEvent = entry.Entity;
+            CalendarChanges.Add(new CalendarChange
+            {
+                TenantId = calendarEvent.TenantId,
+                OwnerUserId = calendarEvent.UserId,
+                Collection = "default",
+                Uid = calendarEvent.Uid,
+                ChangeType = group.Any(item => item.State == EntityState.Deleted || item.Entity.DeletedAt is not null) ? "delete" : "upsert",
+                ChangedAt = now
+            });
+        }
+    }
     public DbSet<DomainEntity> Domains => Set<DomainEntity>();
     public DbSet<User> Users => Set<User>();
     public DbSet<UserCredential> UserCredentials => Set<UserCredential>();
@@ -40,6 +137,8 @@ public class AppDbContext : DbContext
     public DbSet<MailSignature> MailSignatures => Set<MailSignature>();
     public DbSet<Contact> Contacts => Set<Contact>();
     public DbSet<CalendarEvent> CalendarEvents => Set<CalendarEvent>();
+    public DbSet<CalendarChange> CalendarChanges => Set<CalendarChange>();
+    public DbSet<CalendarCollectionSetting> CalendarCollectionSettings => Set<CalendarCollectionSetting>();
     public DbSet<CalendarEventAttendee> CalendarEventAttendees => Set<CalendarEventAttendee>();
     public DbSet<CalendarSubscription> CalendarSubscriptions => Set<CalendarSubscription>();
     public DbSet<Attachment> Attachments => Set<Attachment>();
@@ -357,6 +456,13 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<CalendarEvent>(entity =>
         {
             entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.Uid).HasColumnName("uid").IsRequired();
+            entity.Property(e => e.Etag).HasColumnName("etag").IsRequired();
+            entity.Property(e => e.IcalRaw).HasColumnName("ical_raw");
+            entity.Property(e => e.RecurrenceId).HasColumnName("recurrence_id");
+            entity.Property(e => e.ParentEventId).HasColumnName("parent_event_id");
+            entity.Property(e => e.DeletedAt).HasColumnName("deleted_at");
+            entity.HasOne(e => e.ParentEvent).WithMany().HasForeignKey(e => e.ParentEventId).OnDelete(DeleteBehavior.Restrict);
             entity.Property(e => e.Title).HasColumnName("title").IsRequired();
             entity.Property(e => e.StartTime).HasColumnName("start_time");
             entity.Property(e => e.EndTime).HasColumnName("end_time");
@@ -373,7 +479,13 @@ public class AppDbContext : DbContext
 
             entity.HasIndex(e => new { e.TenantId, e.UserId, e.StartTime })
                 .HasDatabaseName("idx_calendar_events_tenant_id_user_id_start_time");
+            entity.HasIndex(e => new { e.TenantId, e.UserId, e.Uid }).IsUnique().HasDatabaseName("uq_calendar_events_tenant_user_uid");
+            entity.HasIndex(e => new { e.TenantId, e.UserId, e.ParentEventId, e.RecurrenceId }).HasDatabaseName("idx_calendar_events_tenant_user_parent_recurrence");
+            entity.HasIndex(e => new { e.TenantId, e.UserId, e.DeletedAt }).HasFilter("deleted_at IS NOT NULL").HasDatabaseName("idx_calendar_events_tenant_user_deleted");
         });
+
+        modelBuilder.Entity<CalendarChange>(e => { e.ToTable("calendar_changes"); e.HasKey(x => x.Id); e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd(); e.Property(x => x.TenantId).HasColumnName("tenant_id"); e.Property(x => x.OwnerUserId).HasColumnName("owner_user_id"); e.Property(x => x.Collection).HasColumnName("collection"); e.Property(x => x.Uid).HasColumnName("uid"); e.Property(x => x.ChangeType).HasColumnName("change_type"); e.Property(x => x.ChangedAt).HasColumnName("changed_at"); e.HasIndex(x => new { x.TenantId, x.OwnerUserId, x.Collection, x.Id }).HasDatabaseName("idx_calendar_changes_owner_collection_id"); e.HasIndex(x => x.ChangedAt).HasDatabaseName("idx_calendar_changes_changed_at"); });
+        modelBuilder.Entity<CalendarCollectionSetting>(e => { e.ToTable("calendar_collection_settings"); e.HasKey(x => new { x.TenantId, x.UserId, x.Collection }); e.Property(x => x.TenantId).HasColumnName("tenant_id"); e.Property(x => x.UserId).HasColumnName("user_id"); e.Property(x => x.Collection).HasColumnName("collection"); e.Property(x => x.DisplayName).HasColumnName("display_name"); e.Property(x => x.Color).HasColumnName("color"); e.Property(x => x.UpdatedAt).HasColumnName("updated_at"); e.HasIndex(x => new { x.TenantId, x.UserId, x.Collection }).IsUnique().HasDatabaseName("uq_calendar_collection_settings_tenant_user_collection"); });
 
         ConfigureTenantScoped<CalendarEventAttendee>(modelBuilder, "calendar_event_attendees");
         modelBuilder.Entity<CalendarEventAttendee>(entity =>
