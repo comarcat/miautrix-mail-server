@@ -4,8 +4,14 @@ using System.Text;
 using Miautrix.Mail.Domain;
 using Miautrix.Mail.Identity;
 using Miautrix.Mail.Persistence;
+using Miautrix.Mail.Web.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
 using DomainEntity = Miautrix.Mail.Domain.Domain;
 
@@ -13,6 +19,25 @@ namespace Miautrix.Mail.ProtocolTests.Dav;
 
 public sealed class DavBasicAuthenticationTests
 {
+    [Fact]
+    public async Task RefusesSpoofedForwardedHttpsFromNonLoopbackPeer()
+    {
+        using var loggerFactory = LoggerFactory.Create(_ => { });
+        var options = Options.Create(new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedProto });
+        var dav = new DavAuthenticationMiddleware(_ => Task.CompletedTask);
+        var forwarded = new ForwardedHeadersMiddleware(context => dav.InvokeAsync(context), loggerFactory, options);
+        var context = new DefaultHttpContext();
+        context.Request.Path = "/dav/_auth-test";
+        context.Request.Scheme = "http";
+        context.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.7");
+        context.Request.Headers["X-Forwarded-Proto"] = "https";
+
+        await forwarded.Invoke(context);
+
+        Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
+        Assert.Equal("http", context.Request.Scheme);
+    }
+
     [Fact]
     public async Task Dav_requires_tls_returns_basic_challenge_and_sets_principal()
     {

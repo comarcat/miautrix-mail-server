@@ -42,6 +42,7 @@ public class Program
     {
         var builder = WebApplication.CreateBuilder(args);
         builder.Logging.UseSensitiveDataRedaction();
+        // Keep the default loopback-only trusted proxy list; production nginx is local to Kestrel.
         builder.Services.Configure<ForwardedHeadersOptions>(options =>
         {
             options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;

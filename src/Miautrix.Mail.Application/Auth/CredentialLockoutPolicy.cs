@@ -17,8 +17,10 @@ public sealed class CredentialLockoutPolicy(LockoutOptions defaults)
         var duration = Duration(domain);
         await db.Users.Where(x => x.TenantId == user.TenantId && x.Id == user.Id)
             .ExecuteUpdateAsync(update => update
-                .SetProperty(x => x.FailedLoginCount, x => x.FailedLoginCount + 1)
-                .SetProperty(x => x.LockedUntil, x => x.FailedLoginCount + 1 >= maxAttempts ? now.Add(duration) : x.LockedUntil), ct);
+                .SetProperty(x => x.FailedLoginCount, x => (x.LockedUntil != null && x.LockedUntil <= now ? 0 : x.FailedLoginCount) + 1)
+                .SetProperty(x => x.LockedUntil, x => (x.LockedUntil != null && x.LockedUntil <= now ? 0 : x.FailedLoginCount) + 1 >= maxAttempts
+                    ? now.Add(duration)
+                    : x.LockedUntil != null && x.LockedUntil <= now ? null : x.LockedUntil), ct);
         await db.Entry(user).ReloadAsync(ct);
         return IsLocked(user, now);
     }

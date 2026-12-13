@@ -146,6 +146,22 @@ public sealed class ImapAuthenticatorTests : IDisposable
     }
 
     [Fact]
+    public async Task FirstFailureAfterLockoutExpiryStartsANewWindow()
+    {
+        var seed = await SeedAsync();
+        var user = await _dbContext.Users.SingleAsync(u => u.TenantId == seed.TenantId);
+        user.FailedLoginCount = 5;
+        user.LockedUntil = DateTimeOffset.UtcNow.AddMinutes(-1);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await _validator.ValidateAsync(seed.Address, "incorrect", CredentialProtocol.Imap, "127.0.0.1");
+
+        Assert.Equal(CredentialReason.Invalid, result.Reason);
+        Assert.Equal(1, user.FailedLoginCount);
+        Assert.Null(user.LockedUntil);
+    }
+
+    [Fact]
     public async Task AcceptsPasswordForMfaEnforcedDomainAndAudits()
     {
         var seed = await SeedAsync(mfaEnforced: true);
