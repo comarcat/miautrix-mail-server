@@ -34,6 +34,20 @@ public sealed class EfPermissionRepository : IPermissionRepository
             .Any();
     }
 
+    public bool IsActiveTenantMember(Guid tenantId, Guid userId) =>
+        _db.Users.Any(u => u.TenantId == tenantId && u.Id == userId && u.IsActive) &&
+        _db.Memberships.Any(m => m.TenantId == tenantId && m.UserId == userId);
+
+    public bool IsTenantOwnerOrAdmin(Guid tenantId, Guid userId) =>
+        _db.Memberships
+            .Where(m => m.TenantId == tenantId && m.UserId == userId)
+            .Join(
+                _db.Roles.Where(r => r.TenantId == tenantId && (r.Code == "owner" || r.Code == "admin")),
+                m => m.RoleId,
+                r => (Guid?)r.Id,
+                (_, _) => true)
+            .Any();
+
     public bool IsMailboxOwner(Guid tenantId, Guid userId, Guid mailboxId)
     {
         return _db.Users

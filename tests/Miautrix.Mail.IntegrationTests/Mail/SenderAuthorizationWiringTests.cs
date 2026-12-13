@@ -107,15 +107,28 @@ public sealed class SenderAuthorizationWiringTests : IClassFixture<UidPostgresFi
 
     private static Message NewMessage(Guid tenantId, Guid mailboxId, Guid folderId) => new()
     {
-        Id = Guid.NewGuid(), TenantId = tenantId, MailboxId = mailboxId, FolderId = folderId, Uid = 1,
-        Sender = "sender@sender.test", Recipient = "recipient@sender.test", Subject = "test", Date = DateTimeOffset.UtcNow,
-        ContentHash = "testhash", StoragePath = "/test/message.eml", CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+        Id = Guid.NewGuid(),
+        TenantId = tenantId,
+        MailboxId = mailboxId,
+        FolderId = folderId,
+        Uid = 1,
+        Sender = "sender@sender.test",
+        Recipient = "recipient@sender.test",
+        Subject = "test",
+        Date = DateTimeOffset.UtcNow,
+        ContentHash = "testhash",
+        StoragePath = "/test/message.eml",
+        CreatedAt = DateTimeOffset.UtcNow,
+        UpdatedAt = DateTimeOffset.UtcNow
     };
 
     private static void Cleanup(string path) { if (Directory.Exists(path)) Directory.Delete(path, true); }
 
     private sealed class AllowAuthorization : ITenantAuthorizationHelper
     {
+        public void AssertActiveTenantMembership(Guid tenantId, Guid userId) { }
+        public void AssertTenantOwnerOrAdmin(Guid tenantId, Guid userId) { }
+        public Miautrix.Mail.Domain.Contact AuthorizePersonalContact(Guid tenantId, Guid userId, Miautrix.Mail.Domain.Contact? contact) => contact!;
         public TResource AuthorizeAccess<TResource>(Guid t, Guid u, TResource? r, string p) where TResource : TenantScopedEntityBase => r ?? throw new ResourceNotFoundException();
         public void AssertPermission(Guid t, Guid u, string p) { }
         public void AssertMailboxAccess(Guid t, Guid u, Mailbox? m, bool requireWrite) { if (m is null) throw new ResourceNotFoundException(); }

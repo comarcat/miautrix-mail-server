@@ -103,8 +103,15 @@ public sealed class ImapTests : IDisposable
         _dbContext.Mailboxes.Add(mailbox);
         _dbContext.Folders.Add(new Folder
         {
-            Id = Guid.NewGuid(), TenantId = tenantId, MailboxId = mailboxId, Name = "INBOX", Role = "inbox",
-            UidNext = 1, UidValidity = 1, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            MailboxId = mailboxId,
+            Name = "INBOX",
+            Role = "inbox",
+            UidNext = 1,
+            UidValidity = 1,
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
         });
         await _dbContext.SaveChangesAsync();
 
@@ -309,10 +316,26 @@ public sealed class ImapTests : IDisposable
         var raw = Encoding.UTF8.GetBytes($"From: sender@example.test\r\nTo: {address}\r\nSubject: old draft\r\n\r\nbackfilled body");
         await using var rawStream = new MemoryStream(raw, writable: false);
         var stored = await _storage.StoreAsync(rawStream);
-        _dbContext.Messages.Add(new Message { Id = messageId, TenantId = tenantId, MailboxId = mailboxId, FolderId = folderId,
-            Sender = "sender@example.test", Recipient = address, Subject = "old draft", Date = now, ContentHash = stored.ContentHash,
-            StoragePath = stored.StoragePath, SizeBytes = stored.SizeBytes, Flags = "\\Draft", Uid = 1,
-            BodyText = null, BodyHtml = null, CreatedAt = now, UpdatedAt = now });
+        _dbContext.Messages.Add(new Message
+        {
+            Id = messageId,
+            TenantId = tenantId,
+            MailboxId = mailboxId,
+            FolderId = folderId,
+            Sender = "sender@example.test",
+            Recipient = address,
+            Subject = "old draft",
+            Date = now,
+            ContentHash = stored.ContentHash,
+            StoragePath = stored.StoragePath,
+            SizeBytes = stored.SizeBytes,
+            Flags = "\\Draft",
+            Uid = 1,
+            BodyText = null,
+            BodyHtml = null,
+            CreatedAt = now,
+            UpdatedAt = now
+        });
         await _dbContext.SaveChangesAsync();
 
         var parser = new Miautrix.Mail.Infrastructure.Mail.MimeKitMimeMessageParser();
@@ -381,6 +404,9 @@ public sealed class ImapTests : IDisposable
 
     private sealed class AllowTestAuthorization : ITenantAuthorizationHelper
     {
+        public void AssertActiveTenantMembership(Guid tenantId, Guid userId) { }
+        public void AssertTenantOwnerOrAdmin(Guid tenantId, Guid userId) { }
+        public Miautrix.Mail.Domain.Contact AuthorizePersonalContact(Guid tenantId, Guid userId, Miautrix.Mail.Domain.Contact? contact) => contact!;
         public TResource AuthorizeAccess<TResource>(Guid currentTenantId, Guid currentUserId, TResource? resource, string requiredPermissionCode) where TResource : TenantScopedEntityBase => resource!;
         public void AssertPermission(Guid tenantId, Guid userId, string permissionCode) { }
         public void AssertMailboxAccess(Guid tenantId, Guid userId, Mailbox? mailbox, bool requireWrite) { if (mailbox is null) throw new ResourceNotFoundException(); }
@@ -389,6 +415,9 @@ public sealed class ImapTests : IDisposable
 
     private sealed class RecordingMailboxAuthorization(Guid allowedMailboxId) : ITenantAuthorizationHelper
     {
+        public void AssertActiveTenantMembership(Guid tenantId, Guid userId) { }
+        public void AssertTenantOwnerOrAdmin(Guid tenantId, Guid userId) { }
+        public Miautrix.Mail.Domain.Contact AuthorizePersonalContact(Guid tenantId, Guid userId, Miautrix.Mail.Domain.Contact? contact) => contact!;
         public List<(Guid MailboxId, bool RequireWrite)> Checks { get; } = new();
         public TResource AuthorizeAccess<TResource>(Guid currentTenantId, Guid currentUserId, TResource? resource, string requiredPermissionCode) where TResource : TenantScopedEntityBase => resource!;
         public void AssertPermission(Guid tenantId, Guid userId, string permissionCode) { }
@@ -402,6 +431,8 @@ public sealed class ImapTests : IDisposable
 
     private sealed class TestDelegatePermissionRepository(string? access) : Miautrix.Mail.Security.IPermissionRepository
     {
+        public bool IsActiveTenantMember(Guid tenantId, Guid userId) => true;
+        public bool IsTenantOwnerOrAdmin(Guid tenantId, Guid userId) => false;
         public string? Access { get; set; } = access;
         public bool HasPermission(Guid tenantId, Guid userId, string permissionCode) => false;
         public int GetTenantOwnerCount(Guid tenantId) => 0;

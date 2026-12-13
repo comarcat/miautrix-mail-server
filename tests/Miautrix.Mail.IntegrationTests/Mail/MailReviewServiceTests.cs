@@ -22,22 +22,35 @@ public sealed class MailReviewServiceTests(IsolatedPostgresFixture fixture)
         db.Tenants.Add(new Tenant { Id = tenantId, Slug = tenantId.ToString("N") });
         var held = new QuarantineItem
         {
-            TenantId = tenantId, Sender = "sender@outside.test", Recipient = "user@host.test",
-            Subject = "held", RawMessage = "From: sender@outside.test\r\nSubject: held\r\n\r\nbody",
+            TenantId = tenantId,
+            Sender = "sender@outside.test",
+            Recipient = "user@host.test",
+            Subject = "held",
+            RawMessage = "From: sender@outside.test\r\nSubject: held\r\n\r\nbody",
             Status = "Quarantined"
         };
         var bounce = new SmtpQueueItem
         {
-            TenantId = tenantId, Direction = QueueDirection.Outbound, Sender = "me@host.test",
-            Recipient = "remote@outside.test", RawMessage = "raw", Status = "DeadLetter",
-            Attempts = 5, LastError = "550 rejected"
+            TenantId = tenantId,
+            Direction = QueueDirection.Outbound,
+            Sender = "me@host.test",
+            Recipient = "remote@outside.test",
+            RawMessage = "raw",
+            Status = "DeadLetter",
+            Attempts = 5,
+            LastError = "550 rejected"
         };
         db.Quarantine.Add(held);
         db.SmtpQueue.Add(bounce);
         db.MailRejectionEvents.Add(new MailRejectionEvent
         {
-            TenantId = tenantId, Stage = "data", Reason = "rule", ReplyCode = 550,
-            MailFrom = "sender@outside.test", RcptTo = "user@host.test", RuleName = "block"
+            TenantId = tenantId,
+            Stage = "data",
+            Reason = "rule",
+            ReplyCode = 550,
+            MailFrom = "sender@outside.test",
+            RcptTo = "user@host.test",
+            RuleName = "block"
         });
         await db.SaveChangesAsync();
         var service = CreateService(db, true);
@@ -91,8 +104,11 @@ public sealed class MailReviewServiceTests(IsolatedPostgresFixture fixture)
             new Tenant { Id = foreignTenantId, Slug = foreignTenantId.ToString("N") });
         db.Quarantine.Add(new QuarantineItem
         {
-            Id = heldId, TenantId = foreignTenantId, Sender = "sender@outside.test",
-            Recipient = "user@host.test", RawMessage = "Subject: hidden\r\n\r\nbody"
+            Id = heldId,
+            TenantId = foreignTenantId,
+            Sender = "sender@outside.test",
+            Recipient = "user@host.test",
+            RawMessage = "Subject: hidden\r\n\r\nbody"
         });
         await db.SaveChangesAsync();
         var service = CreateService(db, true);
@@ -130,6 +146,8 @@ public sealed class MailReviewServiceTests(IsolatedPostgresFixture fixture)
 
     private sealed class TestPermissionRepository(bool allowed) : IPermissionRepository
     {
+        public bool IsActiveTenantMember(Guid tenantId, Guid userId) => true;
+        public bool IsTenantOwnerOrAdmin(Guid tenantId, Guid userId) => true;
         public bool HasPermission(Guid tenantId, Guid userId, string permissionCode) => allowed;
         public int GetTenantOwnerCount(Guid tenantId) => 1;
         public bool IsUserTenantOwner(Guid tenantId, Guid userId) => allowed;
@@ -146,9 +164,14 @@ public sealed class MailReviewServiceTests(IsolatedPostgresFixture fixture)
         {
             var item = new SmtpQueueItem
             {
-                TenantId = tenantId, Sender = sender, Recipient = recipient,
-                RawMessage = rawMessage, Direction = direction, Subject = subject,
-                Status = "Pending", NextAttemptAt = DateTimeOffset.UtcNow
+                TenantId = tenantId,
+                Sender = sender,
+                Recipient = recipient,
+                RawMessage = rawMessage,
+                Direction = direction,
+                Subject = subject,
+                Status = "Pending",
+                NextAttemptAt = DateTimeOffset.UtcNow
             };
             db.SmtpQueue.Add(item);
             await db.SaveChangesAsync(cancellationToken);

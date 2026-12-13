@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here.
 
+## [2.5.2] - 2026-12-12
+
+No migrations, no new `.env` settings. Handoff: `docs/HANDOFF-v2.5.2.md`.
+
+### Security
+- Calendar mutations now require write access to the mailbox; read-only delegates cannot change calendar data.
+- Contact operations require active tenant membership and personal contact ownership.
+
 ## [2.5.1] - 2026-12-12
 No migrations, no new `.env` settings. Handoff: `docs/HANDOFF-v2.5.1.md`.
 ### Fixed
