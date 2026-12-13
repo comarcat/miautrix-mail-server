@@ -144,6 +144,7 @@ public class Program
         builder.Services.AddScoped<ICalendarService, CalendarService>();
         builder.Services.AddScoped<ICalendarIcalMapper, IcalNetCalendarMapper>();
         builder.Services.AddScoped<ICalDavService, CalDavService>();
+        builder.Services.AddScoped<ICalendarSyncService>(sp => (ICalendarSyncService)sp.GetRequiredService<ICalDavService>());
         builder.Services.AddScoped<ISieveRuleService, SieveRuleService>();
         builder.Services.AddScoped<ISieveScriptApiService, SieveScriptApiService>();
         builder.Services.AddScoped<SieveParser>();
