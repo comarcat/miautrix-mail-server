@@ -2,7 +2,11 @@
 
 All notable changes to this project are documented here.
 
-## [Unreleased] — v2.6
+## [2.6.0] - 2026-12-13
+
+Four expansion migrations: deploy with `-RunMigrations` — `V26_AuthLockout`, `V26_CalendarDavExpand`, `V26_UserMfa`, and `V26_DeviceCredentialsExpand`. No new or changed `.env` settings.
+
+**Owner steps:** Configure nginx to forward the Cloudflare Tunnel's `X-Forwarded-Proto` and proxy `/.well-known/caldav` and `/dav/` to the app; see [CALDAV.md](docs/CALDAV.md) and [DEPLOYMENT.md](docs/DEPLOYMENT.md). Optional CalDAV DNS SRV/TXT records are documented in `docs/CALDAV.md`. Keep the Data Protection key ring persistent across releases: with production `MIAUTRIX_STORAGE_DIR=/opt/miautrix-mail/mail_data`, the app writes `/opt/miautrix-mail/mail_data/data-protection-keyring`, outside the release directory. Users in MFA-enforced domains will be prompted to enroll TOTP at their next login.
 
 ### Added
 - Added Ical.Net based CalDAV event mapping, original iCalendar retention, and a read-only webmail indicator for externally edited recurrence.
@@ -18,6 +22,23 @@ All notable changes to this project are documented here.
 - DAV requests are limited to 120 per authenticated user per rolling minute per Web process, with `Retry-After: 60` on excess requests.
 - Rejected-log entries can create or open a disabled, pending-review sender-domain rejection rule in the Rule Designer.
 - Release dry runs save a checksummed artifact manifest and migration bundle for reuse when the commit and tracked tree are unchanged.
+
+### Changed
+- Calendar recurrence is stored as one series row; webmail displays externally edited recurrence read-only. See `docs/v2.6-contracts.md`.
+- DAV request limits are per Web process; outbound mail-flow rules do not have a dry-run mode yet.
+
+### Security
+- Webmail MFA enrollment and login use TOTP, recovery codes, replay protection, encrypted secrets, and audited administrator reset. MFA enforcement remains audit-only on IMAP, SMTP, and DAV.
+- Shared IMAP, SMTP, and CalDAV credential validation adds persisted lockout; IP and DAV rate limits are per process.
+
+### Fixed
+- Centralized calendar event and attendee change tracking now writes change-log entries with the entity save.
+
+### Known limitations
+- Webmail's list and availability views use the series' simple fields, so moved recurrence exceptions appear at their original time.
+- Outbound mail-flow rules have no dry-run mode.
+- MFA is audit-only on IMAP, SMTP, and DAV.
+- Authentication and DAV rate limits are per process.
 
 ## [2.5.2] - 2026-12-12
 

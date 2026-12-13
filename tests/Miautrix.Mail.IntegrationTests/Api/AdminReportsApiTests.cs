@@ -21,9 +21,12 @@ public sealed class AdminReportsApiTests(WebApplicationFactory<Miautrix.Mail.Web
         await CalendarTestHelpers.SeedTenantAsync(tenantId, "admin", [user], "audit.view", "system.view");
         await CalendarTestHelpers.SeedTenantAsync(otherTenantId, "admin", [otherUser], "audit.view", "system.view");
         await SeedIdentityDataAsync(tenantId);
-        await SeedReportDataAsync(tenantId, 3, DateTimeOffset.UtcNow.AddHours(-2));
-        await SeedReportDataAsync(tenantId, 4, DateTimeOffset.UtcNow.AddDays(-5));
-        await SeedReportDataAsync(otherTenantId, 9, DateTimeOffset.UtcNow.AddHours(-2));
+        // Use one captured clock and keep the fixtures well inside their windows. Separate
+        // UtcNow calls made the 7d boundary depend on setup duration and suite load.
+        var fixtureNow = DateTimeOffset.UtcNow;
+        await SeedReportDataAsync(tenantId, 3, fixtureNow.AddHours(-1));
+        await SeedReportDataAsync(tenantId, 4, fixtureNow.AddDays(-6));
+        await SeedReportDataAsync(otherTenantId, 9, fixtureNow.AddHours(-1));
         var session = TestSessionHelper.CreateSession(tenantId, user.Id);
         var otherSession = TestSessionHelper.CreateSession(otherTenantId, otherUser.Id);
 

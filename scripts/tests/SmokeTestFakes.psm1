@@ -238,6 +238,12 @@ public sealed class MiautrixSmokeFakeHost : IDisposable
             status = bearerValid ? 200 : anonymousStatus;
             if (status == 200) { responseBody = "{\"data\":{\"email\":\"smoke@example.test\"}}"; contentType = "application/json"; }
         }
+        else if (path == "/api/v1/system/version")
+        {
+            var bearerValid = auth == "Bearer FAKE_ACCESS_TOKEN_01" && !loggedOut;
+            status = bearerValid ? 200 : anonymousStatus;
+            if (status == 200) { responseBody = "{\"data\":{\"release_id\":\"fake-release\",\"version\":\"test\"}}"; contentType = "application/json"; }
+        }
         else if (host.StartsWith("autoconfig.", StringComparison.OrdinalIgnoreCase))
         {
             responseBody = "<?xml version=\"1.0\"?><clientConfig><emailProvider><incomingServer type=\"imap\"/><outgoingServer type=\"smtp\"/></emailProvider></clientConfig>";

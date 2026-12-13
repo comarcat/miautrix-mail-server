@@ -453,7 +453,7 @@ function Test-HttpsRoutes {
                 throw "Expected 401; received HTTP $code."
             }
             if ($route[0] -eq '/api/v1/system/version' -and $code -notin @(200, 401)) { throw "HTTP $code." }
-            if ($route[0] -ne '/api/v1/auth/me' -and ($code -lt 200 -or $code -ge 400)) { throw "HTTP $code." }
+            if ($route[0] -ne '/api/v1/auth/me' -and -not ($route[0] -eq '/api/v1/system/version' -and $code -eq 401) -and ($code -lt 200 -or $code -ge 400)) { throw "HTTP $code." }
             if (-not $hsts) { throw 'Strict-Transport-Security header is absent.' }
             $status = if ($script:IgnoreCertificateErrors) { 'WARN' } else { 'PASS' }
             return @{ Status = $status; Detail = "HTTP $code; HSTS present." }

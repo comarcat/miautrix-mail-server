@@ -238,6 +238,7 @@ Describe 'full fake server probe' {
         try {
             $credential = New-FakeCredential
             $run = Invoke-SmokeProbe $fixtures -Credential $credential -Json
+            if ($run.ExitCode -ne 0) { Write-Host $run.Text }
             $run.ExitCode | Should -Be 0
             Get-CheckStatus $run 'Authenticated API login/logout' | Should -Be 'PASS'
             Get-CheckStatus $run 'Authenticated IMAP EXAMINE' | Should -Be 'PASS'
@@ -251,6 +252,7 @@ Describe 'full fake server probe' {
         try {
             $credential = New-FakeCredential
             $run = Invoke-SmokeProbe $fixtures -Credential $credential -SendTestTo receiver@example.test -Json
+            if ($run.ExitCode -ne 0) { Write-Host $run.Text }
             $run.ExitCode | Should -Be 0
             Get-CheckStatus $run 'SMTP test message' | Should -Be 'PASS'
             ($run.Json | Where-Object Check -EQ 'SMTP test message').Detail | Should -Match 'TEST123'
@@ -263,6 +265,7 @@ Describe 'full fake server probe' {
         try {
             $credential = New-FakeCredential
             $run = Invoke-SmokeProbe $fixtures -Credential $credential -Json
+            if ($run.ExitCode -ne 0) { Write-Host $run.Text }
             $run.ExitCode | Should -Be 0
             Get-CheckStatus $run 'Authenticated API login/logout' | Should -Be 'SKIP'
             ($run.Json | Where-Object Check -EQ 'Authenticated API login/logout').Detail | Should -Match 'MFA enabled; add -TotpCode'
