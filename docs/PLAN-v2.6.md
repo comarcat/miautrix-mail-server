@@ -20,6 +20,7 @@ Production runs v2.5.1 (`main` = `096768d`).
 | E4 | CalDAV goes into **v2.6**, together with the existing v2.6 backlog. |
 | E5 | MFA users connect each device once (password + MFA in webmail); the device keeps a revocable credential, so it never asks again. |
 | E6 | Outlook syncs through an add-in (CalDav Synchronizer), documented, not built by us. |
+| E7 | **PWA moves to v2.7**: it needs a new mobile-first UI, because the current webmail is not designed for it. The v2.6 Android track is the recommendation document only. |
 
 ---
 
@@ -148,7 +149,7 @@ Production runs v2.5.1 (`main` = `096768d`).
 | 3 | C5 resources | GET/PUT/DELETE with ETag preconditions, calendar-query, multiget, sync-collection, shared/delegated collections with write enforcement | C3, C4 | 4 |
 | 3 | C6 iMIP + discovery | Inbound REPLY/COUNTER, autoconfig, nginx/DNS docs, Outlook add-in guide (CalDav Synchronizer) | C1, C2 | 3 |
 | 2 | C7 trusted devices | `device_credentials`, webmail Settings → Devices (create, QR, revoke; existing UI style), `.mobileconfig` download, validator accepts device tokens, MFA audit-only phase | C2 | 3 |
-| 3 | A1 Android | Recommendation document (+ PWA if the owner approves) | — | 1 (+2 for the PWA) |
+| 3 | A1 Android | Recommendation document only (PWA → v2.7, E7) | — | 1 |
 | 4 | Architect + owner | Integration, full verification on a fresh DB, real-client tests | all | 2–3 |
 
 **Total:**
@@ -191,5 +192,7 @@ Answered 2026-12-12:
 - **E5:** MFA users connect each device once (password + MFA in webmail); the device keeps a revocable device credential. See "MFA users: trusted devices".
 - **E6:** Outlook uses an add-in. We do not build one; we document the free open-source CalDav Synchronizer.
 
-Still open:
-1. Android: ship the webmail as a **PWA** in v2.6 (about +2 worker-days)?
+
+- **E7:** the PWA moves to v2.7 with a new mobile-first UI.
+
+No open questions. Waiting for the owner's GO, starting with v2.5.2.
