@@ -298,6 +298,71 @@ namespace Miautrix.Mail.Persistence.Migrations
                     b.UseTpcMappingStrategy();
                 });
 
+            modelBuilder.Entity("Miautrix.Mail.Domain.UserMfa", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset?>("EnabledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enabled_at");
+
+                    b.Property<long>("LastUsedStep")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(-1L)
+                        .HasColumnName("last_used_step");
+
+                    b.Property<string>("TotpSecretEncrypted")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("totp_secret_encrypted");
+
+                    b.HasKey("TenantId", "UserId");
+
+                    b.ToTable("user_mfa", (string)null);
+                });
+
+            modelBuilder.Entity("Miautrix.Mail.Domain.UserMfaRecoveryCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code_hash");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("idx_user_mfa_recovery_codes_tenant_id");
+
+                    b.HasIndex("TenantId", "UserId", "UsedAt")
+                        .HasDatabaseName("idx_user_mfa_recovery_codes_user_used");
+
+                    b.ToTable("user_mfa_recovery_codes", (string)null);
+                });
+
             modelBuilder.Entity("Miautrix.Mail.Domain.Alias", b =>
                 {
                     b.HasBaseType("Miautrix.Mail.Domain.TenantScopedEntityBase");

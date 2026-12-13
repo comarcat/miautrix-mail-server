@@ -16,12 +16,14 @@ namespace Miautrix.Mail.Web.Controllers;
 public sealed class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
+    private readonly IMfaService _mfaService;
     private readonly IRequestContextAccessor _requestContext;
 
-    public AuthController(IAuthService authService, IRequestContextAccessor requestContext)
+    public AuthController(IAuthService authService, IRequestContextAccessor requestContext, IMfaService mfaService)
     {
         _authService = authService;
         _requestContext = requestContext;
+        _mfaService = mfaService;
     }
 
     [HttpPost("login")]
@@ -31,10 +33,24 @@ public sealed class AuthController : ControllerBase
     [ProducesResponseType(typeof(ApiError), StatusCodes.Status403Forbidden)]
     public async Task<IResult> Login([FromBody] LoginRequest request, CancellationToken cancellationToken)
     {
+        if (request.MfaAction is "start_enrollment" or "confirm_enrollment")
+        {
+            if (string.IsNullOrWhiteSpace(request.EnrollmentToken)) return Results.Unauthorized();
+            var principal = await _mfaService.GetEnrollmentPrincipalAsync(request.EnrollmentToken);
+            if (principal is null) return Results.Unauthorized();
+            var (tenantId, userId) = principal.Value;
+            if (request.MfaAction == "start_enrollment")
+            {
+                var setup = await _mfaService.StartAsync(tenantId, userId, request.EnrollmentToken, cancellationToken);
+                return setup is null ? Results.Unauthorized() : Results.Json(new { data = setup });
+            }
+            var confirmed = await _mfaService.ConfirmAsync(tenantId, userId, request.TotpCode ?? string.Empty, request.EnrollmentToken, cancellationToken);
+            return confirmed is null ? Results.BadRequest(new { code = "invalid_code" }) : Results.Json(new { data = confirmed });
+        }
         var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
         var result = await _authService.AuthenticateAsync(
-            request.EmailOrUsername,
-            request.Password,
+            request.EmailOrUsername ?? string.Empty,
+            request.Password ?? string.Empty,
             request.TotpCode,
             ipAddress,
             cancellationToken);
@@ -52,6 +68,11 @@ public sealed class AuthController : ControllerBase
                 ApiJson.Options,
                 statusCode: StatusCodes.Status200OK);
         }
+
+        if (result.Status == AuthStatus.MfaRequired)
+            return Results.Json(new { status = "mfa_required", code = "mfa_required" }, ApiJson.Options, statusCode: StatusCodes.Status401Unauthorized);
+        if (result.Status == AuthStatus.MfaEnrollmentRequired)
+            return Results.Json(new { status = "mfa_enrollment_required", code = "mfa_enrollment_required", enrollmentToken = result.EnrollmentToken }, ApiJson.Options, statusCode: StatusCodes.Status401Unauthorized);
 
         return ApiResults.Error(
             HttpContext,
@@ -162,6 +183,6 @@ public sealed class AuthController : ControllerBase
     }
 }
 
-public sealed record LoginRequest(string EmailOrUsername, string Password, string? TotpCode = null);
+public sealed record LoginRequest(string? EmailOrUsername = null, string? Password = null, string? TotpCode = null, string? MfaAction = null, string? EnrollmentToken = null);
 public sealed record RefreshTokenRequest(string RefreshToken);
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);

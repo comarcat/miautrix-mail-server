@@ -9,7 +9,8 @@ public enum AuthStatus
     Failed,
     MfaRequired,
     LockedOut,
-    UserNotFound
+    UserNotFound,
+    MfaEnrollmentRequired
 }
 
 public sealed record AuthUserDto(
@@ -30,7 +31,8 @@ public sealed record AuthResult(
     string? RefreshToken = null,
     DateTimeOffset? ExpiresAt = null,
     AuthUserDto? User = null,
-    string? EventCode = null);
+    string? EventCode = null,
+    string? EnrollmentToken = null);
 
 public sealed record ChangePasswordResult(
     bool Success,

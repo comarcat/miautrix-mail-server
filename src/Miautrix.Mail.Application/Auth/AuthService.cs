@@ -9,6 +9,7 @@ using Miautrix.Mail.Domain;
 using Miautrix.Mail.Identity;
 using Miautrix.Mail.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection;
 
 namespace Miautrix.Mail.Application.Auth;
 
@@ -20,6 +21,9 @@ public sealed class AuthService : IAuthService
     private readonly ISessionManager _sessionManager;
     private readonly ISecurityEventSink _eventSink;
     private readonly CredentialLockoutPolicy _lockoutPolicy;
+    private readonly IDataProtector _enrollmentProtector;
+    private readonly IDataProtector _secretProtector;
+    private readonly IDataProtectionProvider _dataProtectionProvider;
 
     public AuthService(
         AppDbContext db,
@@ -27,6 +31,7 @@ public sealed class AuthService : IAuthService
         ITotpService totpService,
         ISessionManager sessionManager,
         ISecurityEventSink eventSink,
+        IDataProtectionProvider dataProtectionProvider,
         CredentialLockoutPolicy? lockoutPolicy = null)
     {
         _db = db;
@@ -35,6 +40,9 @@ public sealed class AuthService : IAuthService
         _sessionManager = sessionManager;
         _eventSink = eventSink;
         _lockoutPolicy = lockoutPolicy ?? new CredentialLockoutPolicy(new LockoutOptions());
+        _dataProtectionProvider = dataProtectionProvider;
+        _enrollmentProtector = _dataProtectionProvider.CreateProtector("Miautrix.Mail.MfaEnrollment.v1");
+        _secretProtector = _dataProtectionProvider.CreateProtector("Miautrix.Mail.UserTotpSecret.v1");
     }
 
     public async Task<AuthResult> AuthenticateAsync(
@@ -90,6 +98,61 @@ public sealed class AuthService : IAuthService
             return new AuthResult(locked ? AuthStatus.LockedOut : AuthStatus.Failed, "Invalid username or password.", EventCode: code);
         }
 
+        var mfa = await _db.UserMfa.FirstOrDefaultAsync(x => x.TenantId == user.TenantId && x.UserId == user.Id && x.EnabledAt != null, cancellationToken);
+        if (mfa is not null)
+        {
+            if (string.IsNullOrWhiteSpace(totpCode))
+            {
+                _eventSink.RecordEvent(user.TenantId, user.Id, SecurityEventCodes.AuthMfaRequired, "MFA challenge required.", ipAddress);
+                return new AuthResult(AuthStatus.MfaRequired, "A verification code is required.", EventCode: SecurityEventCodes.AuthMfaRequired);
+            }
+
+            var secret = _secretProtector.Unprotect(mfa.TotpSecretEncrypted);
+            var factorValid = _totpService.TryVerifyCode(secret, totpCode, out var matchedStep);
+            if (factorValid && matchedStep <= mfa.LastUsedStep) factorValid = false;
+            UserMfaRecoveryCode? recoveryCode = null;
+            if (!factorValid)
+            {
+                var recoveryCodes = await _db.UserMfaRecoveryCodes.Where(x => x.TenantId == user.TenantId && x.UserId == user.Id && x.UsedAt == null).ToListAsync(cancellationToken);
+                recoveryCode = recoveryCodes.FirstOrDefault(x => _passwordHasher.VerifyPassword(totpCode, x.CodeHash));
+                factorValid = recoveryCode is not null;
+            }
+            if (factorValid && recoveryCode is null)
+            {
+                var consumed = await _db.UserMfa.Where(x => x.TenantId == user.TenantId && x.UserId == user.Id && x.EnabledAt != null && x.LastUsedStep < matchedStep)
+                    .ExecuteUpdateAsync(update => update.SetProperty(x => x.LastUsedStep, matchedStep), cancellationToken);
+                if (consumed == 0) factorValid = false;
+                else _db.Entry(mfa).State = EntityState.Unchanged;
+            }
+            else if (factorValid && recoveryCode is not null)
+            {
+                var consumed = await _db.UserMfaRecoveryCodes.Where(x => x.TenantId == user.TenantId && x.UserId == user.Id && x.Id == recoveryCode.Id && x.UsedAt == null)
+                    .ExecuteUpdateAsync(update => update.SetProperty(x => x.UsedAt, DateTimeOffset.UtcNow), cancellationToken);
+                if (consumed == 0) factorValid = false;
+            }
+            if (!factorValid)
+            {
+                var failureDomain = await FindLoginDomainAsync(user.TenantId, normalizedInput, cancellationToken);
+                var lockedByMfa = await _lockoutPolicy.RecordFailureAsync(_db, user, failureDomain, now, cancellationToken);
+                var code = lockedByMfa ? SecurityEventCodes.AuthAccountLocked : SecurityEventCodes.AuthMfaFailed;
+                _eventSink.RecordEvent(user.TenantId, user.Id, code, "Invalid or replayed MFA code.", ipAddress);
+                return new AuthResult(lockedByMfa ? AuthStatus.LockedOut : AuthStatus.Failed, "Invalid verification code.", EventCode: code);
+            }
+            await _db.SaveChangesAsync(cancellationToken);
+            _eventSink.RecordEvent(user.TenantId, user.Id, SecurityEventCodes.AuthMfaSuccess, "MFA code verified.", ipAddress);
+        }
+        else
+        {
+            var loginDomain = await FindLoginDomainAsync(user.TenantId, normalizedInput, cancellationToken);
+            if (loginDomain?.MfaEnforced == true)
+            {
+                var expires = DateTimeOffset.UtcNow.AddMinutes(10).ToUnixTimeSeconds();
+                var enrollmentToken = _enrollmentProtector.Protect($"{user.TenantId:D}|{user.Id:D}|{expires}");
+                _eventSink.RecordEvent(user.TenantId, user.Id, SecurityEventCodes.AuthMfaRequired, "MFA enrollment required.", ipAddress);
+                return new AuthResult(AuthStatus.MfaEnrollmentRequired, "MFA enrollment is required.", EventCode: SecurityEventCodes.AuthMfaRequired, EnrollmentToken: enrollmentToken);
+            }
+        }
+
         // 4. Resolve roles and permissions
         var rolesAndPerms = await ResolveRolesAndPermissionsAsync(user.TenantId, user.Id, cancellationToken);
 
@@ -129,6 +192,13 @@ public sealed class AuthService : IAuthService
             sessionToken.ExpiresAt,
             userDto,
             SecurityEventCodes.AuthLoginSuccess);
+    }
+
+    private Task<Domain.Domain?> FindLoginDomainAsync(Guid tenantId, string normalizedInput, CancellationToken ct)
+    {
+        var at = normalizedInput.LastIndexOf('@');
+        var name = at >= 0 ? normalizedInput[(at + 1)..] : string.Empty;
+        return _db.Domains.FirstOrDefaultAsync(d => d.TenantId == tenantId && d.Name.ToLower() == name, ct);
     }
 
     public async Task<AuthUserDto?> GetCurrentUserAsync(

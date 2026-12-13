@@ -3,6 +3,7 @@ import type { MailSignature, SieveFilterRule } from '../types';
 import { webmailClient } from './WebmailApiClient';
 import { readWorkHours, writeWorkHours } from './workHours';
 import { SieveScriptSettings } from './SieveScriptSettings';
+import { MfaSecuritySettings } from './MfaSecuritySettings';
 
 const FLAG_COLORS = ['red', 'blue', 'green', 'orange', 'purple'] as const;
 const WORK_DAY_OPTIONS = [
@@ -250,6 +251,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({ initialRules, ma
           </div>
 
           <SieveScriptSettings mailboxId={mailboxId} />
+          <MfaSecuritySettings />
 
           <div className="card" style={{ marginBottom: '32px' }}>
             <h3 style={{ fontSize: '1.25rem', marginBottom: '16px' }}>General Settings</h3>

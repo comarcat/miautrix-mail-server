@@ -441,6 +441,8 @@ export interface IdentityStatus {
   external_providers: 'not_available';
 }
 
+export interface MfaUserStatus { user_id: string; email: string; enabled: boolean; enabled_at: string | null; }
+
 export interface SystemVersion {
   version: string;
   release_id: string;

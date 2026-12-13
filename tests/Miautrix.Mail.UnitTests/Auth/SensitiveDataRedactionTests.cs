@@ -22,10 +22,32 @@ public sealed class SensitiveDataRedactionTests
         Assert.Contains("[REDACTED]", text);
     }
 
+    [Fact]
+    public void Logger_provider_redacts_totp_recovery_and_otpauth_values()
+    {
+        using var output = new StringWriter();
+        using var factory = LoggerFactory.Create(logging => logging.UseSensitiveDataRedaction(output));
+        factory.CreateLogger("mfa-redaction-test").LogWarning(
+            "totp_secret_encrypted={TotpSecretEncrypted}, recovery_code={RecoveryCode}, otpauth_uri={OtpAuthUri}",
+            "encrypted-secret-value", "one-time-recovery-value", "otpauth://totp/user?secret=base32-secret");
+        var text = output.ToString();
+        Assert.DoesNotContain("encrypted-secret-value", text);
+        Assert.DoesNotContain("one-time-recovery-value", text);
+        Assert.DoesNotContain("base32-secret", text);
+        Assert.Contains("[REDACTED]", text);
+    }
+
     [Theory]
     [InlineData("Authorization: Basic dXNlcjpwYXNz", "dXNlcjpwYXNz")]
     [InlineData("Authorization: Bearer abc.def", "abc.def")]
     [InlineData("passwordOrDeviceToken=verbatim", "verbatim")]
     public void Redacts_secret_patterns(string message, string secret) =>
         Assert.DoesNotContain(secret, SensitiveDataRedactor.Redact(message));
+
+    [Theory]
+    [InlineData("totp_secret_encrypted")]
+    [InlineData("recovery_code")]
+    [InlineData("otpauth_uri")]
+    [InlineData("enrollment_token")]
+    public void Redacts_mfa_secret_fields(string key) => Assert.True(SensitiveDataRedactor.IsSensitiveKey(key));
 }

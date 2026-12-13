@@ -51,7 +51,7 @@ public sealed class CredentialValidator(AppDbContext db, IPasswordHasher hasher,
         await lockoutPolicy.ResetAsync(db, user, ct);
         limiter.RecordSuccess(ip, protocol);
         var loginDomainName = login.LastIndexOf('@') is var domainAt && domainAt >= 0 ? login[(domainAt + 1)..] : string.Empty;
-        var mfaRequired = passwordOkay && await db.Domains.AnyAsync(x => x.TenantId == user.TenantId && x.Name.ToLower() == loginDomainName && x.MfaEnforced, ct);
+        var mfaRequired = passwordOkay && (await db.Domains.AnyAsync(x => x.TenantId == user.TenantId && x.Name.ToLower() == loginDomainName && x.MfaEnforced, ct) || await db.UserMfa.AnyAsync(x => x.TenantId == user.TenantId && x.UserId == user.Id && x.EnabledAt != null, ct));
         var reason = mfaRequired ? CredentialReason.MfaPasswordAuditOnly : deviceOkay ? CredentialReason.AcceptedDeviceToken : CredentialReason.AcceptedPassword;
         var eventCode = mfaRequired ? SecurityEventCodes.AuthMfaBypassAudit : SecurityEventCodes.AuthLoginSuccess;
         events.RecordEvent(user.TenantId, user.Id, eventCode, mfaRequired ? "MFA enforced domain password authentication accepted for Phase 1 audit" : "Credential authentication succeeded", ip);
