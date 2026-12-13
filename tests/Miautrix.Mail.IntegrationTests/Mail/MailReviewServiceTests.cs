@@ -92,6 +92,51 @@ public sealed class MailReviewServiceTests(IsolatedPostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Rejection_block_creates_disabled_review_rule_and_duplicate_returns_existing()
+    {
+        var tenantId = Guid.NewGuid(); var actorId = Guid.NewGuid();
+        await using var db = IsolatedPostgresFixture.CreateContext(fixture.PrimaryConnectionString);
+        db.Tenants.Add(new Tenant { Id = tenantId, Slug = tenantId.ToString("N") });
+        var rejection = new MailRejectionEvent { TenantId = tenantId, MailFrom = "sender@external.test" };
+        db.MailRejectionEvents.Add(rejection); await db.SaveChangesAsync();
+        var service = CreateService(db, true);
+
+        var created = await service.BlockRejectedSenderDomainAsync(tenantId, actorId, rejection.Id, CancellationToken.None);
+        Assert.True(created!.Created);
+        Assert.False(created.Rule.IsEnabled);
+        Assert.True(created.Rule.PendingReview);
+        Assert.Contains("external.test", created.Rule.Name);
+        var duplicate = await service.BlockRejectedSenderDomainAsync(tenantId, actorId, rejection.Id, CancellationToken.None);
+        Assert.False(duplicate!.Created);
+        Assert.Equal(created.Rule.Id, duplicate.Rule.Id);
+        Assert.Contains("mail_flow_rule.create", await db.AuditLogs.Select(row => row.Action).ToListAsync());
+        Assert.Contains("mail_review.sender_domain_blocked", await db.AuditLogs.Select(row => row.Action).ToListAsync());
+    }
+
+    [Fact]
+    public async Task Rejection_block_refuses_hosted_domain_and_cross_tenant_and_denied_permission()
+    {
+        var tenantId = Guid.NewGuid(); var otherTenant = Guid.NewGuid(); var actorId = Guid.NewGuid();
+        await using var db = IsolatedPostgresFixture.CreateContext(fixture.PrimaryConnectionString);
+        db.Tenants.AddRange(new Tenant { Id = tenantId, Slug = tenantId.ToString("N") },
+            new Tenant { Id = otherTenant, Slug = otherTenant.ToString("N") });
+        var hosted = new Miautrix.Mail.Domain.Domain { TenantId = tenantId, Name = "hosted.test" };
+        var ownedRejection = new MailRejectionEvent { TenantId = tenantId, MailFrom = "sender@sub.hosted.test" };
+        var foreignRejection = new MailRejectionEvent { TenantId = otherTenant, MailFrom = "sender@external.test" };
+        db.Domains.Add(hosted); db.MailRejectionEvents.AddRange(ownedRejection, foreignRejection);
+        await db.SaveChangesAsync();
+        var service = CreateService(db, true);
+        await Assert.ThrowsAsync<HostedSenderDomainException>(() => service.BlockRejectedSenderDomainAsync(
+            tenantId, actorId, ownedRejection.Id, CancellationToken.None));
+        Assert.Null(await service.BlockRejectedSenderDomainAsync(tenantId, actorId, foreignRejection.Id, CancellationToken.None));
+        await Assert.ThrowsAsync<ResourceNotFoundException>(() => CreateService(db, false)
+            .BlockRejectedSenderDomainAsync(tenantId, actorId, ownedRejection.Id, CancellationToken.None));
+        Assert.Empty(await db.MailFlowRules.ToListAsync());
+        Assert.Contains("mail_review.sender_domain_blocked", await db.AuditLogs.Where(row => row.TenantId == tenantId)
+            .Select(row => row.Action).ToListAsync());
+    }
+
+    [Fact]
     public async Task Cross_tenant_held_item_is_not_found_and_audited()
     {
         var tenantId = Guid.NewGuid();

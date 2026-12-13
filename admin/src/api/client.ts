@@ -694,6 +694,12 @@ export class AdminApiClient {
     return response.blob();
   }
 
+  async blockRejectedSenderDomain(id: string): Promise<ApiResponse<{ rule: MailFlowRuleItem; created: boolean }>> {
+    return this.request<ApiResponse<{ rule: MailFlowRuleItem; created: boolean }>>(
+      `/admin/mail-review/rejections/${encodeURIComponent(id)}/block-sender-domain`, { method: 'POST' },
+    );
+  }
+
   private mailReviewQuery(params: Record<string, string | number | undefined>): string {
     const query = new URLSearchParams();
     Object.entries(params).forEach(([key, value]) => {

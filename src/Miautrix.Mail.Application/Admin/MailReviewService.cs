@@ -5,6 +5,7 @@ using Miautrix.Mail.Domain;
 using Miautrix.Mail.Persistence;
 using Miautrix.Mail.Queue;
 using Miautrix.Mail.Security;
+using Miautrix.Mail.MailFlow;
 using Microsoft.EntityFrameworkCore;
 
 namespace Miautrix.Mail.Application.Admin;
@@ -20,6 +21,8 @@ public sealed record MailReviewResult(Guid Id, bool Success, string? Error = nul
 public sealed record MailReviewRejection(Guid Id, DateTimeOffset OccurredAt, string Stage,
     string Reason, int ReplyCode, string? RemoteIp, string? MailFrom, string? RcptTo,
     string? RuleName);
+public sealed record BlockRejectedDomainResult(MailFlowRuleContract Rule, bool Created);
+public sealed class HostedSenderDomainException(string domain) : Exception($"Cannot block hosted sender domain '{domain}'. This domain receives mail for this server.");
 
 public sealed class MailReviewConflictException(string message) : Exception(message);
 public sealed class MailReviewConfirmationException() : Exception("Confirmation must equal DELETE.");
@@ -55,8 +58,17 @@ public sealed class MailReviewService
         var rows = await items.OrderByDescending(item => item.QuarantinedAt)
             .Skip(Math.Max(0, page - 1) * Math.Clamp(pageSize, 1, 100))
             .Take(Math.Clamp(pageSize, 1, 100))
-            .Select(item => new { item.Id, item.Sender, item.Recipient, item.Subject,
-                item.SpamScore, item.QuarantinedAt, item.Status, item.ReasonsJson })
+            .Select(item => new
+            {
+                item.Id,
+                item.Sender,
+                item.Recipient,
+                item.Subject,
+                item.SpamScore,
+                item.QuarantinedAt,
+                item.Status,
+                item.ReasonsJson
+            })
             .ToListAsync(ct);
         return rows.Select(item => new MailReviewHeldItem(item.Id, item.Sender,
             item.Recipient, item.Subject, ReasonFor(item.ReasonsJson), item.SpamScore,
@@ -284,6 +296,96 @@ public sealed class MailReviewService
             .Select(item => new MailReviewRejection(item.Id, item.OccurredAt, item.Stage,
                 item.Reason, item.ReplyCode, item.RemoteIp, item.MailFrom, item.RcptTo,
                 item.RuleName)).ToListAsync(ct);
+    }
+
+    public async Task<BlockRejectedDomainResult?> BlockRejectedSenderDomainAsync(Guid tenantId,
+        Guid userId, Guid rejectionId, CancellationToken ct)
+    {
+        await AssertAsync(tenantId, userId, "rule.manage", "mail_review.sender_domain_blocked", ct);
+        var rejection = await _db.MailRejectionEvents.FirstOrDefaultAsync(item =>
+            item.Id == rejectionId && item.TenantId == tenantId, ct);
+        if (rejection is null)
+        {
+            await AuditAsync(tenantId, userId, "mail_review.sender_domain_blocked", rejectionId,
+                new { success = false, reason = "not_found" }, ct);
+            return null;
+        }
+
+        var sender = System.Net.Mail.MailAddress.TryCreate(rejection.MailFrom, out var address)
+            ? address.Address : null;
+        var domain = sender?.Split('@').LastOrDefault()?.Trim().TrimEnd('.').ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(domain) || !System.Text.RegularExpressions.Regex.IsMatch(domain,
+            @"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"))
+            throw new InvalidOperationException("Rejected sender does not contain a valid domain to block.");
+
+        var hostedDomains = await _db.Domains.Where(item => item.TenantId == tenantId)
+            .Select(item => item.Name).ToListAsync(ct);
+        var hosted = hostedDomains.Any(hostedDomain => domain.Equals(hostedDomain, StringComparison.OrdinalIgnoreCase) ||
+            domain.EndsWith("." + hostedDomain, StringComparison.OrdinalIgnoreCase));
+        if (hosted) throw new HostedSenderDomainException(domain);
+
+        var ruleName = $"Block {domain} (from Rejected log)";
+        var existing = await _db.MailFlowRules.Where(rule => rule.TenantId == tenantId)
+            .OrderBy(rule => rule.Priority).ToListAsync(ct);
+        var duplicate = existing.FirstOrDefault(rule =>
+        {
+            try
+            {
+                using var conditions = JsonDocument.Parse(rule.ConditionsJson);
+                return conditions.RootElement.EnumerateArray().Any(condition =>
+                {
+                    var notNegated = !condition.TryGetProperty("negate", out var negate) ||
+                        negate.ValueKind == JsonValueKind.False;
+                    return notNegated && condition.TryGetProperty("field", out var field) && field.GetString() == "sender_domain" &&
+                        condition.TryGetProperty("operator", out var op) && op.GetString() == "equals" &&
+                        condition.TryGetProperty("value", out var value) &&
+                        string.Equals(value.GetString(), domain, StringComparison.OrdinalIgnoreCase);
+                });
+            }
+            catch (JsonException) { return false; }
+        });
+        if (duplicate is not null)
+        {
+            await AuditAsync(tenantId, userId, "mail_review.sender_domain_blocked", rejectionId,
+                new { success = true, domain, existing_rule = duplicate.Id }, ct);
+            return new(MailFlowEngine.ToContract(duplicate), false);
+        }
+
+        var rule = new MailFlowRule
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Name = ruleName,
+            Description = "Review before enabling.",
+            Priority = existing.Count == 0 ? 10 : existing.Max(item => item.Priority) + 10,
+            IsEnabled = false,
+            PendingReview = true,
+            Direction = "inbound",
+            MatchMode = "all",
+            SchemaVersion = 1,
+            UpdatedBy = userId,
+            ConditionsJson = JsonSerializer.Serialize(new[] { new { field = "sender_domain", @operator = "equals", value = domain, negate = false } }),
+            ActionsJson = JsonSerializer.Serialize(new[] { new { type = "reject", smtp_code = 550, enhanced_code = "5.7.1", message = $"Sender domain {domain} blocked by policy." } }),
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        };
+        _db.MailFlowRules.Add(rule);
+        await _db.SaveChangesAsync(ct);
+        await AuditAsync(tenantId, userId, "mail_review.sender_domain_blocked", rejectionId,
+            new { success = true, domain, created_rule = rule.Id }, ct);
+        _db.AuditLogs.Add(new AuditLog
+        {
+            TenantId = tenantId,
+            ActorId = userId,
+            Action = "mail_flow_rule.create",
+            TargetType = "mail_flow_rule",
+            TargetId = rule.Id,
+            DetailsJson = JsonSerializer.Serialize(new { rule.Name, source = "rejected_log_block_sender_domain" }),
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        });
+        await _db.SaveChangesAsync(ct);
+        return new(MailFlowEngine.ToContract(rule), true);
     }
 
     public async Task<string> ExportRejectionsCsvAsync(Guid tenantId, Guid userId,

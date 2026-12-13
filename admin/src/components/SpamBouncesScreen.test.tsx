@@ -17,6 +17,12 @@ describe('SpamBouncesScreen', () => {
     vi.spyOn(apiClient, 'getMailReviewHeld').mockResolvedValue({ data: [heldItem] });
     vi.spyOn(apiClient, 'getMailReviewBounces').mockResolvedValue({ data: [] });
     vi.spyOn(apiClient, 'getMailReviewRejections').mockResolvedValue({ data: [] });
+    vi.spyOn(apiClient, 'blockRejectedSenderDomain').mockResolvedValue({ data: { rule: {
+      id: 'rule-1', name: 'Block external.test (from Rejected log)', schema_version: 1,
+      direction: 'inbound', scope: { type: 'tenant' }, match_mode: 'all', priority: 10,
+      is_enabled: false, stop_after_match: false, pending_review: true, conditions: [], actions: [],
+      created_at: '', updated_at: '', fire_count: 0,
+    }, created: true } });
     vi.spyOn(apiClient, 'releaseMailReviewHeld').mockResolvedValue();
     vi.spyOn(apiClient, 'deleteMailReviewMany').mockResolvedValue({ data: [] });
     vi.spyOn(apiClient, 'deleteMailReviewHeld').mockResolvedValue();
@@ -28,7 +34,7 @@ describe('SpamBouncesScreen', () => {
   });
 
   it('holds loading behind a once per session warning and exposes three tabs', async () => {
-    render(<SpamBouncesScreen onBack={vi.fn()} />);
+    render(<SpamBouncesScreen onBack={vi.fn()} onOpenRule={vi.fn()} />);
     expect(screen.getByRole('dialog', { name: 'Mail review warning' })).toBeInTheDocument();
     expect(apiClient.getMailReviewHeld).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -41,7 +47,7 @@ describe('SpamBouncesScreen', () => {
 
   it('confirms release and bulk delete, requiring DELETE for bulk deletion', async () => {
     sessionStorage.setItem('mail-review-warning-ack', 'yes');
-    render(<SpamBouncesScreen onBack={vi.fn()} />);
+    render(<SpamBouncesScreen onBack={vi.fn()} onOpenRule={vi.fn()} />);
     await screen.findByText('Review me');
     fireEvent.click(screen.getByRole('button', { name: 'Release' }));
     const releaseDialog = screen.getByRole('dialog', { name: 'Confirm mail review action' });
@@ -63,7 +69,7 @@ describe('SpamBouncesScreen', () => {
 
   it('uses text-only preview and loads rejection tab rows', async () => {
     sessionStorage.setItem('mail-review-warning-ack', 'yes');
-    render(<SpamBouncesScreen onBack={vi.fn()} />);
+    render(<SpamBouncesScreen onBack={vi.fn()} onOpenRule={vi.fn()} />);
     await screen.findByText('Review me');
     fireEvent.click(screen.getByRole('button', { name: 'Review me' }));
     expect(await screen.findByText('plain text only')).toBeInTheDocument();
@@ -72,13 +78,28 @@ describe('SpamBouncesScreen', () => {
     await waitFor(() => expect(apiClient.getMailReviewRejections).toHaveBeenCalled());
   });
 
+  it('confirms a rejected sender-domain draft and opens the Rule Designer', async () => {
+    sessionStorage.setItem('mail-review-warning-ack', 'yes');
+    vi.mocked(apiClient.getMailReviewRejections).mockResolvedValue({ data: [{
+      id: 'reject-1', occurred_at: '2026-11-28T10:00:00Z', stage: 'data', reason: 'rule',
+      reply_code: 550, mail_from: 'sender@external.test', rcpt_to: 'user@host.test',
+    }] });
+    const onOpenRule = vi.fn();
+    render(<SpamBouncesScreen onBack={vi.fn()} onOpenRule={onOpenRule} />);
+    fireEvent.click(screen.getByTestId('mail-review-tab-rejections'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Block sender domain' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create draft' }));
+    await waitFor(() => expect(apiClient.blockRejectedSenderDomain).toHaveBeenCalledWith('reject-1'));
+    expect(onOpenRule).toHaveBeenCalledWith(expect.objectContaining({ id: 'rule-1', is_enabled: false }));
+  });
+
   it('confirms hard bounce retry and deletion', async () => {
     sessionStorage.setItem('mail-review-warning-ack', 'yes');
     vi.mocked(apiClient.getMailReviewBounces).mockResolvedValue({ data: [{
       id: 'bounce-1', sender: 'me@example.test', recipient: 'remote@example.test',
       attempts: 3, last_error: '550 rejected',
     }] });
-    render(<SpamBouncesScreen onBack={vi.fn()} />);
+    render(<SpamBouncesScreen onBack={vi.fn()} onOpenRule={vi.fn()} />);
     fireEvent.click(screen.getByTestId('mail-review-tab-bounces'));
     await screen.findByText('remote@example.test');
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
