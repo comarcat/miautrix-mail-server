@@ -182,7 +182,8 @@ public sealed class ImapListenerService : BackgroundService
         var mimeFormatter = scope.ServiceProvider.GetRequiredService<IImapMimeFormatter>();
         var uidAllocator = scope.ServiceProvider.GetRequiredService<IMessageUidAllocator>();
 
-        var session = new ImapSession(db, _storage, authenticator, authorization, mailboxService, messageService, mimeFormatter, uidAllocator);
+        var remoteIp = (client.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? "unknown";
+        var session = new ImapSession(db, _storage, authenticator, authorization, mailboxService, messageService, mimeFormatter, uidAllocator, remoteIp);
 
         var maxLiteral = _maxLiteralBytesOverride ?? (int.TryParse(Environment.GetEnvironmentVariable("MIAUTRIX_IMAP_MAX_LITERAL_BYTES"), out var configured) ? Math.Clamp(configured, 1024, 50 * 1024 * 1024) : 50 * 1024 * 1024);
         var connectionReader = new ImapConnectionReader(ssl, maxLineBytes: 64 * 1024, maxLiteralBytes: maxLiteral);

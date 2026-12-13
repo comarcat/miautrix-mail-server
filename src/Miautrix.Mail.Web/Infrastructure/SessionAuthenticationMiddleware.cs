@@ -12,6 +12,8 @@ public sealed class SessionAuthenticationMiddleware(RequestDelegate next)
 {
     public async Task InvokeAsync(HttpContext context, AppDbContext db, ISessionManager tokens)
     {
+        if (context.Request.Path.StartsWithSegments("/dav") || context.Request.Path.Equals("/.well-known/caldav", StringComparison.OrdinalIgnoreCase))
+        { await next(context); return; }
         var endpoint = context.GetEndpoint();
         if (endpoint?.Metadata.GetMetadata<ControllerActionDescriptor>() is null ||
             endpoint.Metadata.GetMetadata<AllowAnonymousAttribute>() is not null)

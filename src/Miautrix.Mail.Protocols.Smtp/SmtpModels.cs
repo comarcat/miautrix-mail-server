@@ -24,4 +24,5 @@ public interface ISmtpDomainValidator
 public interface ISmtpAuthenticator
 {
     bool Authenticate(string username, string password, bool isTlsEncrypted, out Guid tenantId, out Guid userId);
+    bool Authenticate(string username, string password, bool isTlsEncrypted, string remoteIp, out Guid tenantId, out Guid userId) => Authenticate(username, password, isTlsEncrypted, out tenantId, out userId);
 }

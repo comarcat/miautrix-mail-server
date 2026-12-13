@@ -125,6 +125,46 @@ public sealed class AuthApiTests : IClassFixture<WebApplicationFactory<Miautrix.
     }
 
     [Fact]
+    public async Task Web_login_persists_shared_account_lockout_after_five_failures()
+    {
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var email = $"lockout-{Guid.NewGuid():N}@example.com";
+        await SeedUserAsync(tenantId, userId, email, "CorrectPassword!");
+        try
+        {
+            using var client = _factory.CreateClient();
+            for (var i = 0; i < 5; i++)
+            {
+                using var attempt = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/login")
+                {
+                    Content = new StringContent(JsonSerializer.Serialize(new { email_or_username = email, password = "WrongPassword!" }), Encoding.UTF8, "application/json")
+                };
+                attempt.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+                using var response = await client.SendAsync(attempt);
+                Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
+            }
+            await using var db = CreateContext();
+            var user = await db.Users.SingleAsync(u => u.TenantId == tenantId && u.Id == userId);
+            Assert.Equal(5, user.FailedLoginCount);
+            Assert.NotNull(user.LockedUntil);
+
+            using var locked = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/login")
+            {
+                Content = new StringContent(JsonSerializer.Serialize(new { email_or_username = email, password = "CorrectPassword!" }), Encoding.UTF8, "application/json")
+            };
+            locked.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+            using var lockedResponse = await client.SendAsync(locked);
+            Assert.NotEqual(HttpStatusCode.OK, lockedResponse.StatusCode);
+            Assert.DoesNotContain("locked", await lockedResponse.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            await DeleteUserAsync(tenantId);
+        }
+    }
+
+    [Fact]
     public async Task When_get_current_user_returns_200()
     {
         var tenantId = Guid.NewGuid();

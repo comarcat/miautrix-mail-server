@@ -407,7 +407,7 @@ public class SmtpListenerService : BackgroundService
                     continue;
                 }
 
-                var response = submissionHandler.HandleAuth(username, password, isTlsActive, out var authTenant, out var authUser);
+                var response = submissionHandler.HandleAuth(username, password, isTlsActive, clientIp?.ToString() ?? "unknown", out var authTenant, out var authUser);
                 if (response.IsSuccess)
                 {
                     authenticatedUsername = username;
