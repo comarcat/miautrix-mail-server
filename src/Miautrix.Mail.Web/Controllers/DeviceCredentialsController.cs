@@ -2,7 +2,6 @@ using Miautrix.Mail.Application.Auth;
 using Miautrix.Mail.Identity;
 using Miautrix.Mail.Persistence;
 using Miautrix.Mail.Web.Infrastructure;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -10,7 +9,6 @@ using Microsoft.EntityFrameworkCore;
 namespace Miautrix.Mail.Web.Controllers;
 
 [ApiController]
-[Authorize]
 [Route("api/v1/webmail/devices")]
 public sealed class DeviceCredentialsController(IDeviceCredentialService devices, AppDbContext db, IRequestContextAccessor context, IPasswordHasher passwords, ITotpService totp, IDataProtectionProvider protection, ISecurityEventSink events) : ControllerBase
 {

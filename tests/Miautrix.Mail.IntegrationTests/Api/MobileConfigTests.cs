@@ -6,6 +6,7 @@ using System.Text;
 using Miautrix.Mail.Domain;
 using Miautrix.Mail.Identity;
 using Miautrix.Mail.Persistence;
+using Miautrix.Mail.Web.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.DataProtection;
@@ -161,7 +162,7 @@ public sealed class MobileConfigTests : IClassFixture<WebApplicationFactory<Miau
             {
                 var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/webmail/devices")
                 {
-                    Content = System.Net.Http.Json.JsonContent.Create(new { name = "Reauth test", password = suppliedPassword, mfaCode })
+                    Content = System.Net.Http.Json.JsonContent.Create(new { name = "Reauth test", password = suppliedPassword, mfaCode }, options: ApiJson.Options)
                 };
                 request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
                 TestSessionHelper.Attach(request, tenantId, userId);

@@ -196,7 +196,6 @@ public class Program
                 }
             });
         builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, DavBasicAuthenticationHandler>(DavBasicAuthenticationHandler.SchemeName, _ => { });
-        builder.Services.AddAuthorization();
 
         builder.Services.Configure<ApiBehaviorOptions>(options =>
         {
@@ -248,7 +247,6 @@ public class Program
         app.UseMiddleware<RequestIdMiddleware>();
         // v2.2 API authentication: every controller action requires a persisted bearer session unless reviewed anonymous.
         app.UseMiddleware<SessionAuthenticationMiddleware>();
-        app.UseAuthorization();
         app.UseMiddleware<IdempotencyMiddleware>();
         app.UseRateLimiter();
 
