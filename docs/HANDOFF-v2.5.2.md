@@ -1,6 +1,6 @@
 # Handoff — Miautrix Mail Server v2.5.2 (security hotfix)
 
-**Status:** merged into local branch `v252-hotfix`, verified, waiting for the owner's GO to push and deploy.
+**Status:** DEPLOYED to production 2026-12-13 01:06 UTC (`v2.5.2-27eee61-202612130104`); `main` = `origin/main`.
 Production runs v2.5.1.
 
 **Resume here:**
@@ -59,3 +59,11 @@ No migrations, no `.env` changes. Version `2.5.2` (top of `CHANGELOG.md`).
     - denials are audited as `AuthPrivilegeEscalation`, like the existing helper denials.
   - **Results (fresh DB):** build 0/0, Unit 327/327, Security 9/9, Integration 195/195 (5 new), Protocol 44/44, webmail 32/32, admin 52/52.
   - **Follow-up (v2.6):** the directory-edit check is still role-based (`owner`/`admin`; it is now centralised in the helper). Move it to a permission string such as `directory.update`.
+- 2026-12-13 — Pushed `27eee61`. **Deployed:**
+  - dry run OK;
+  - DB dump verified: `/opt/miautrix-mail/backups/20261213T010553Z_v2.5.1-f1681f2-202612122250.dump`;
+  - switch, then verify OK (units, ports, health, net10.0, IMAPS);
+  - cleanup removed v2.5.0.
+  - Active: `releases/v2.5.2-27eee61-202612130104` (RELEASE.json version 2.5.2), services active. Rollback target: v2.5.1.
+  - Note: `RELEASE.json` lives in `releases/<id>/`; there is no `/opt/miautrix-mail/current` directory.
+- **Owner check:** webmail calendar create/edit/delete and contacts still work for a normal user.
