@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <PackageReference Include="DnsClient" Version="1.8.0" />
+    <PackageReference Include="Ical.Net" Version="5.2.4" />
     <!-- The Cloudflare transport hands mail off over HTTP. The abstraction lives here because this
          is the only layer both the Worker and the Web host resolve services from. -->
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.15" />

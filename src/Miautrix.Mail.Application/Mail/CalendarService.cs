@@ -193,6 +193,7 @@ public sealed class CalendarService : ICalendarService
             Uid = CalendarIcalBuilder.BuildUid(eventId)
         };
         Apply(calendarEvent, request, now);
+        calendarEvent.IcalRaw = null;
         _db.CalendarEvents.Add(calendarEvent);
         var tokenByAttendee = await AddAttendeesAsync(tenantId, userId, calendarEvent, request.Invitees, now, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
@@ -219,6 +220,7 @@ public sealed class CalendarService : ICalendarService
 
         var timeChanged = calendarEvent.StartTime != request.StartTime.ToUniversalTime() || calendarEvent.EndTime != request.EndTime.ToUniversalTime();
         Apply(calendarEvent, request, DateTimeOffset.UtcNow);
+        calendarEvent.IcalRaw = null;
         if (timeChanged)
         {
             // A calendar client ignores an update that does not advance SEQUENCE.
@@ -1328,7 +1330,28 @@ public sealed class CalendarService : ICalendarService
             calendarEvent.RecurrenceFrequency,
             calendarEvent.RecurrenceInterval,
             calendarEvent.RecurrenceUntil,
-            canSeeDetails ? attendees?.Select(ToAttendeeDto).ToList() : Array.Empty<CalendarAttendeeDto>());
+            canSeeDetails ? attendees?.Select(ToAttendeeDto).ToList() : Array.Empty<CalendarAttendeeDto>(),
+            IsExternallyEdited(calendarEvent));
+    }
+
+    private static bool IsExternallyEdited(CalendarEvent calendarEvent)
+    {
+        if (!string.IsNullOrWhiteSpace(calendarEvent.IcalRaw))
+        {
+            var raw = calendarEvent.IcalRaw;
+            if (raw.Contains("RECURRENCE-ID", StringComparison.OrdinalIgnoreCase)) return true;
+            var rule = raw.Split('\n').Select(line => line.TrimEnd('\r')).FirstOrDefault(line => line.StartsWith("RRULE:", StringComparison.OrdinalIgnoreCase));
+            if (rule is not null)
+            {
+                var parts = rule[(rule.IndexOf(':') + 1)..].Split(';');
+                var values = parts.Select(part => part.Split('=', 2)).ToDictionary(pair => pair[0].ToUpperInvariant(), pair => pair.Length > 1 ? pair[1] : string.Empty);
+                if (values.Keys.Any(key => key is not ("FREQ" or "INTERVAL" or "UNTIL"))
+                    || !values.TryGetValue("FREQ", out var frequency)
+                    || frequency.ToUpperInvariant() is not ("DAILY" or "WEEKLY" or "MONTHLY")) return true;
+            }
+        }
+        return !string.IsNullOrWhiteSpace(calendarEvent.RecurrenceFrequency)
+            && !new[] { "daily", "weekly", "monthly" }.Contains(calendarEvent.RecurrenceFrequency, StringComparer.OrdinalIgnoreCase);
     }
 
     private static CalendarAttendeeDto ToAttendeeDto(CalendarEventAttendee attendee) => new(
