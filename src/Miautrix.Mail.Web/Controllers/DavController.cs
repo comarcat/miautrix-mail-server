@@ -7,12 +7,13 @@ using Miautrix.Mail.Web.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Miautrix.Mail.Web.Controllers;
 
 [ApiController]
 [Route("")]
-public sealed class DavController(ICalDavService dav, ICalendarSyncService sync, AppDbContext db) : ControllerBase
+public sealed class DavController(ICalDavService dav, ICalendarSyncService sync, AppDbContext db, IOptions<DavRateLimitOptions> rateLimitOptions) : ControllerBase
 {
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, Queue<DateTimeOffset>> RequestBuckets = new();
     private Guid Actor => Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : Guid.Empty;
@@ -162,9 +163,9 @@ public sealed class DavController(ICalDavService dav, ICalendarSyncService sync,
         lock (bucket)
         {
             while (bucket.Count > 0 && now - bucket.Peek() >= TimeSpan.FromMinutes(1)) bucket.Dequeue();
-            if (bucket.Count >= 120 || bucket.Count(x => now - x < TimeSpan.FromSeconds(1)) >= 30)
+            if (bucket.Count >= rateLimitOptions.Value.RequestsPerMinute || bucket.Count(x => now - x < TimeSpan.FromSeconds(1)) >= rateLimitOptions.Value.BurstRequestsPerSecond)
             {
-                Response.Headers.RetryAfter = bucket.Count >= 120 ? "60" : "1"; return false;
+                Response.Headers.RetryAfter = bucket.Count >= rateLimitOptions.Value.RequestsPerMinute ? "60" : "1"; return false;
             }
             bucket.Enqueue(now); return true;
         }

@@ -21,6 +21,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="Dav\Fixtures\apple-calendar-query.xml;Dav\Fixtures\apple-event.ics;Dav\Fixtures\davx5-calendar-query.xml;Dav\Fixtures\davx5-event.ics" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Miautrix.Mail.Protocols.Smtp\Miautrix.Mail.Protocols.Smtp.csproj" />
     <ProjectReference Include="..\..\src\Miautrix.Mail.Protocols.Imap\Miautrix.Mail.Protocols.Imap.csproj" />
     <ProjectReference Include="..\..\src\Miautrix.Mail.Storage\Miautrix.Mail.Storage.csproj" />
