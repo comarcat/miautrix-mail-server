@@ -1,8 +1,12 @@
+using Miautrix.Mail.Domain;
+
 namespace Miautrix.Mail.Application.Mail;
 
 public interface ICalendarService
 {
     Task<bool> ApplyInboundImipAsync(Guid tenantId, Guid organizerUserId, string organizerAddress, string senderAddress, string uid, string method, string? partStat, DateTimeOffset? proposedStart, DateTimeOffset? proposedEnd, CancellationToken cancellationToken = default);
+    Task<CalendarEvent?> SaveDavEventAsync(Guid tenantId, Guid actorId, Guid ownerId, CalendarEvent item, IReadOnlyList<CalendarEventAttendee> attendees, CancellationToken ct = default);
+    Task<bool> DeleteDavEventAsync(Guid tenantId, Guid actorId, Guid ownerId, Guid eventId, CancellationToken ct = default);
     Task<CalendarService.CollectionSettings> GetCollectionSettingsAsync(Guid tenantId, Guid actorId, Guid ownerId, string collection, CancellationToken cancellationToken = default);
     Task<CalendarService.CollectionSettings> UpsertCollectionSettingsAsync(Guid tenantId, Guid actorId, Guid ownerId, string collection, string? displayName, string? color, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<CalendarEventDto>> ListEventsAsync(Guid tenantId, Guid userId, DateTimeOffset? from, DateTimeOffset? to, CancellationToken cancellationToken = default);

@@ -30,7 +30,7 @@ describe('Webmail SPA UI Flow', () => {
     render(<App />);
 
     expect(screen.getByText('Miautrix Webmail')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('user@yourdomain.com or username')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('user@yourdomain.com')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/email address/i), {
       target: { value: 'alex.vance@miautrix.org' },

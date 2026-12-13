@@ -198,11 +198,8 @@ public sealed class AuthService : IAuthService
 
     private async Task<List<User>> ResolveLoginUsersAsync(string normalizedInput, CancellationToken ct)
     {
-        var query = _db.Users.AsQueryable();
-        query = normalizedInput.Contains('@')
-            ? query.Where(u => u.Email.ToLower() == normalizedInput)
-            : query.Where(u => u.Email.ToLower().StartsWith(normalizedInput + "@"));
-        return await query.OrderBy(u => u.CreatedAt).ThenBy(u => u.Id).Take(2).ToListAsync(ct);
+        return await _db.Users.Where(u => u.Email.ToLower() == normalizedInput)
+            .OrderBy(u => u.CreatedAt).ThenBy(u => u.Id).Take(2).ToListAsync(ct);
     }
 
     private static string DomainFromEmail(string email) => email[(email.LastIndexOf('@') + 1)..].ToLowerInvariant();
