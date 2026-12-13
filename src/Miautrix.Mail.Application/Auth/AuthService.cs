@@ -19,19 +19,22 @@ public sealed class AuthService : IAuthService
     private readonly ITotpService _totpService;
     private readonly ISessionManager _sessionManager;
     private readonly ISecurityEventSink _eventSink;
+    private readonly CredentialLockoutPolicy _lockoutPolicy;
 
     public AuthService(
         AppDbContext db,
         IPasswordHasher passwordHasher,
         ITotpService totpService,
         ISessionManager sessionManager,
-        ISecurityEventSink eventSink)
+        ISecurityEventSink eventSink,
+        CredentialLockoutPolicy? lockoutPolicy = null)
     {
         _db = db;
         _passwordHasher = passwordHasher;
         _totpService = totpService;
         _sessionManager = sessionManager;
         _eventSink = eventSink;
+        _lockoutPolicy = lockoutPolicy ?? new CredentialLockoutPolicy(new LockoutOptions());
     }
 
     public async Task<AuthResult> AuthenticateAsync(
@@ -60,30 +63,37 @@ public sealed class AuthService : IAuthService
 
         if (!user.IsActive)
         {
-            _eventSink.RecordEvent(user.TenantId, user.Id, SecurityEventCodes.AuthAccountLocked, $"Account '{user.Email}' is disabled.", ipAddress);
-            return new AuthResult(AuthStatus.LockedOut, "User account is disabled.", EventCode: SecurityEventCodes.AuthAccountLocked);
+            _eventSink.RecordEvent(user.TenantId, user.Id, SecurityEventCodes.AuthAccountLocked, "Inactive account authentication refused.", ipAddress);
+            return new AuthResult(AuthStatus.LockedOut, "Invalid username or password.", EventCode: SecurityEventCodes.AuthAccountLocked);
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        if (_lockoutPolicy.IsLocked(user, now))
+        {
+            _eventSink.RecordEvent(user.TenantId, user.Id, SecurityEventCodes.AuthAccountLocked, "Account is locked out.", ipAddress);
+            return new AuthResult(AuthStatus.LockedOut, "Invalid username or password.", EventCode: SecurityEventCodes.AuthAccountLocked);
         }
 
         // 2. Fetch credential
         var credential = await _db.UserCredentials
             .FirstOrDefaultAsync(c => c.TenantId == user.TenantId && c.UserId == user.Id, cancellationToken);
 
-        if (credential is null)
-        {
-            _eventSink.RecordEvent(user.TenantId, user.Id, SecurityEventCodes.AuthLoginFailed, "User has no credentials configured.", ipAddress);
-            return new AuthResult(AuthStatus.Failed, "Invalid username or password.", EventCode: SecurityEventCodes.AuthLoginFailed);
-        }
-
         // 3. Verify password hash (Argon2id)
-        bool passwordValid = _passwordHasher.VerifyPassword(password, credential.PasswordHash);
-        if (!passwordValid)
+        if (credential is null || !_passwordHasher.VerifyPassword(password, credential.PasswordHash))
         {
-            _eventSink.RecordEvent(user.TenantId, user.Id, SecurityEventCodes.AuthLoginFailed, "Invalid password attempt.", ipAddress);
-            return new AuthResult(AuthStatus.Failed, "Invalid username or password.", EventCode: SecurityEventCodes.AuthLoginFailed);
+            var at = normalizedInput.LastIndexOf('@');
+            var loginDomain = at >= 0 ? normalizedInput[(at + 1)..] : string.Empty;
+            var domain = await _db.Domains.FirstOrDefaultAsync(d => d.TenantId == user.TenantId && d.Name.ToLower() == loginDomain, cancellationToken);
+            var locked = await _lockoutPolicy.RecordFailureAsync(_db, user, domain, now, cancellationToken);
+            var code = locked ? SecurityEventCodes.AuthAccountLocked : SecurityEventCodes.AuthLoginFailed;
+            _eventSink.RecordEvent(user.TenantId, user.Id, code, "Invalid password attempt.", ipAddress);
+            return new AuthResult(locked ? AuthStatus.LockedOut : AuthStatus.Failed, "Invalid username or password.", EventCode: code);
         }
 
         // 4. Resolve roles and permissions
         var rolesAndPerms = await ResolveRolesAndPermissionsAsync(user.TenantId, user.Id, cancellationToken);
+
+        await _lockoutPolicy.ResetAsync(_db, user, cancellationToken);
 
         // 5. Check primary mailbox if exists
         var mailbox = await _db.Mailboxes

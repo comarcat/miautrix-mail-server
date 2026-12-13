@@ -18,6 +18,7 @@ using Miautrix.Mail.Storage;
 using Miautrix.Mail.Application.Mail.Mime;
 using Miautrix.Mail.Application.Mail;
 using Miautrix.Mail.Application.Licensing;
+using MimeKit;
 using Miautrix.Mail.Licensing;
 using Miautrix.Mail.Application.Transport;
 using Miautrix.Mail.MailFlow;
@@ -112,14 +113,21 @@ public sealed class InboundQueueDispatcher : BackgroundService
             var mailFlowEngine = itemScope.ServiceProvider.GetRequiredService<IMailFlowEngine>();
             var smtpQueueManager = itemScope.ServiceProvider.GetRequiredService<ISmtpQueueManager>();
             var recipientResolver = itemScope.ServiceProvider.GetRequiredService<IRecipientResolver>();
+            var calendarService = itemScope.ServiceProvider.GetService<ICalendarService>();
+            var imipMapper = itemScope.ServiceProvider.GetService<IInboundImipMapper>();
 
             var item = await db.SmtpQueue.FirstOrDefaultAsync(q => q.Id == itemId, ct);
             if (item == null) continue;
+            Mailbox? deliveredMailbox = null;
 
             try
             {
-                await ProcessItemAsync(db, quarantineService, antiMalwareScanner, storage, mimeParser, uidAllocator, sieveDeliveryService, mailFlowEngine, smtpQueueManager, recipientResolver, item, ct);
+                await ProcessItemAsync(db, quarantineService, antiMalwareScanner, storage, mimeParser, uidAllocator, sieveDeliveryService, mailFlowEngine, smtpQueueManager, recipientResolver, mailbox => deliveredMailbox = mailbox, item, ct);
                 await db.SaveChangesAsync(ct);
+                if (item.Status == "Delivered" && deliveredMailbox is not null && calendarService is not null && imipMapper is not null)
+                {
+                    await RunImipFailOpenAsync(() => ApplyInboundImipAsync(db, calendarService, imipMapper, deliveredMailbox, item, ct), _logger, item.Id);
+                }
             }
             catch (Exception ex)
             {
@@ -161,6 +169,7 @@ public sealed class InboundQueueDispatcher : BackgroundService
         IMailFlowEngine mailFlowEngine,
         ISmtpQueueManager smtpQueueManager,
         IRecipientResolver recipientResolver,
+        Action<Mailbox> onLocalDelivery,
         SmtpQueueItem item,
         CancellationToken ct)
     {
@@ -320,9 +329,14 @@ public sealed class InboundQueueDispatcher : BackgroundService
                 var actionTypes = trace.Actions?.Select(action => action.Type).ToList() ?? [];
                 db.MailFlowRuleTraces.Add(new MailFlowRuleTrace
                 {
-                    Id = Guid.NewGuid(), TenantId = item.TenantId, QueueItemId = item.Id,
-                    RuleId = rule.Id, ActionsJson = JsonSerializer.Serialize(actionTypes),
-                    FiredAt = DateTimeOffset.UtcNow, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+                    Id = Guid.NewGuid(),
+                    TenantId = item.TenantId,
+                    QueueItemId = item.Id,
+                    RuleId = rule.Id,
+                    ActionsJson = JsonSerializer.Serialize(actionTypes),
+                    FiredAt = DateTimeOffset.UtcNow,
+                    CreatedAt = DateTimeOffset.UtcNow,
+                    UpdatedAt = DateTimeOffset.UtcNow
                 });
             }
 
@@ -429,6 +443,8 @@ public sealed class InboundQueueDispatcher : BackgroundService
             return;
         }
 
+        onLocalDelivery(mailbox);
+
         // Reception issues (like missing mailbox or quota exceeded) must not look like outbound
         // transport failures. DeadLetter is the final state for these inbox problems.
         var rawMessageBytes = Encoding.UTF8.GetBytes(item.RawMessage ?? string.Empty);
@@ -521,12 +537,25 @@ public sealed class InboundQueueDispatcher : BackgroundService
         {
             var message = new Message
             {
-                Id = Guid.NewGuid(), TenantId = item.TenantId, MailboxId = mailbox.Id, FolderId = destination.Id,
+                Id = Guid.NewGuid(),
+                TenantId = item.TenantId,
+                MailboxId = mailbox.Id,
+                FolderId = destination.Id,
                 Uid = await uidAllocator.AllocateAsync(item.TenantId, destination.Id, cancellationToken: ct),
-                Sender = item.Sender, Recipient = item.Recipient, Subject = subject, Date = parsed.Date ?? now,
-                ContentHash = storageResult.ContentHash, StoragePath = storageResult.StoragePath, SizeBytes = storageResult.SizeBytes,
-                IsRead = false, RawHeaders = parsed.RawHeaders, Flags = string.Join(' ', deliveryFlags),
-                BodyText = parsed.BodyText, BodyHtml = parsed.BodyHtml, CreatedAt = now, UpdatedAt = now
+                Sender = item.Sender,
+                Recipient = item.Recipient,
+                Subject = subject,
+                Date = parsed.Date ?? now,
+                ContentHash = storageResult.ContentHash,
+                StoragePath = storageResult.StoragePath,
+                SizeBytes = storageResult.SizeBytes,
+                IsRead = false,
+                RawHeaders = parsed.RawHeaders,
+                Flags = string.Join(' ', deliveryFlags),
+                BodyText = parsed.BodyText,
+                BodyHtml = parsed.BodyHtml,
+                CreatedAt = now,
+                UpdatedAt = now
             };
             messages.Add(message);
             db.Messages.Add(message);
@@ -542,10 +571,16 @@ public sealed class InboundQueueDispatcher : BackgroundService
             {
                 db.Attachments.Add(new Attachment
                 {
-                    Id = Guid.NewGuid(), TenantId = item.TenantId, MessageId = message.Id,
-                    FileName = parsedAttachment.FileName ?? "attachment", ContentType = parsedAttachment.ContentType,
-                    SizeBytes = attachmentStorage.SizeBytes, ContentHash = attachmentStorage.ContentHash,
-                    StoragePath = attachmentStorage.StoragePath, CreatedAt = now, UpdatedAt = now
+                    Id = Guid.NewGuid(),
+                    TenantId = item.TenantId,
+                    MessageId = message.Id,
+                    FileName = parsedAttachment.FileName ?? "attachment",
+                    ContentType = parsedAttachment.ContentType,
+                    SizeBytes = attachmentStorage.SizeBytes,
+                    ContentHash = attachmentStorage.ContentHash,
+                    StoragePath = attachmentStorage.StoragePath,
+                    CreatedAt = now,
+                    UpdatedAt = now
                 });
             }
         }
@@ -554,6 +589,34 @@ public sealed class InboundQueueDispatcher : BackgroundService
 
         item.Status = "Delivered";
         item.UpdatedAt = DateTimeOffset.UtcNow;
+    }
+
+    private async Task ApplyInboundImipAsync(AppDbContext db, ICalendarService calendarService, IInboundImipMapper mapper, Mailbox mailbox, SmtpQueueItem item, CancellationToken ct)
+    {
+        if (!InboundImipAuthenticationGate.IsAuthenticated(item.RawMessage, _inboundAuthenticationOptions?.AuthservId, item.Recipient)) return;
+        await using var stream = new MemoryStream(Encoding.UTF8.GetBytes(item.RawMessage ?? string.Empty));
+        using var message = await MimeMessage.LoadAsync(stream, ct);
+        var sender = item.Sender?.Trim().Trim('<', '>');
+        if (string.IsNullOrWhiteSpace(sender) || !message.From.Mailboxes.Any(from => from.Address.Equals(sender, StringComparison.OrdinalIgnoreCase))) return;
+        var organizer = await db.Users.AsNoTracking().FirstOrDefaultAsync(user => user.TenantId == item.TenantId && user.Email.ToLower() == mailbox.Address.ToLower(), ct);
+        if (organizer is null) return;
+        foreach (var part in message.BodyParts.OfType<MimePart>().Where(part => part.ContentType.IsMimeType("text", "calendar")))
+        {
+            if (part.Content is null) continue;
+            await using var content = new MemoryStream();
+            await part.Content.DecodeToAsync(content, ct);
+            var parsed = mapper.Parse(Encoding.UTF8.GetString(content.ToArray()), part.ContentType.Parameters["method"]);
+            if (parsed is null || parsed.Method is not ("REPLY" or "COUNTER") ||
+                !string.Equals(parsed.Attendee, sender, StringComparison.OrdinalIgnoreCase)) continue;
+            await calendarService.ApplyInboundImipAsync(item.TenantId, organizer.Id, organizer.Email, sender,
+                parsed.Uid, parsed.Method, parsed.PartStat, parsed.Start, parsed.End, ct);
+        }
+    }
+
+    internal static async Task RunImipFailOpenAsync(Func<Task> apply, ILogger logger, Guid queueItemId)
+    {
+        try { await apply(); }
+        catch (Exception) { logger.LogWarning("Inbound iMIP update failed for queue item {QueueItemId}; continuing delivery", queueItemId); }
     }
 
     private static Dictionary<string, string> ParseHeaders(string rawHeaders)
@@ -606,11 +669,20 @@ public sealed class InboundQueueDispatcher : BackgroundService
         var now = DateTimeOffset.UtcNow;
         db.Quarantine.Add(new QuarantineItem
         {
-            Id = Guid.NewGuid(), TenantId = item.TenantId, Sender = item.Sender, Recipient = item.Recipient,
-            Subject = subject, RawMessage = item.RawMessage, SpamScore = score, Threshold = threshold,
+            Id = Guid.NewGuid(),
+            TenantId = item.TenantId,
+            Sender = item.Sender,
+            Recipient = item.Recipient,
+            Subject = subject,
+            RawMessage = item.RawMessage,
+            SpamScore = score,
+            Threshold = threshold,
             ReasonsJson = "[{\"RuleName\":\"mail_flow_rule\",\"Reason\":\"Quarantined by mail-flow policy\"}]",
-            Status = "Quarantined", QuarantinedAt = now, IsDelivered = false,
-            CreatedAt = now, UpdatedAt = now
+            Status = "Quarantined",
+            QuarantinedAt = now,
+            IsDelivered = false,
+            CreatedAt = now,
+            UpdatedAt = now
         });
     }
 

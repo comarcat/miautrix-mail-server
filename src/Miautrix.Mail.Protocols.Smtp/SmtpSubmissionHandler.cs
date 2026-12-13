@@ -12,6 +12,7 @@ namespace Miautrix.Mail.Protocols.Smtp;
 public interface ISmtpSubmissionHandler
 {
     SmtpResponse HandleAuth(string username, string password, bool isTlsEncrypted, out Guid? tenantId, out Guid? userId);
+    SmtpResponse HandleAuth(string username, string password, bool isTlsEncrypted, string remoteIp, out Guid? tenantId, out Guid? userId) => HandleAuth(username, password, isTlsEncrypted, out tenantId, out userId);
     Task<bool> IsEnvelopeSenderAllowedAsync(Guid tenantId, Guid userId, string sender, CancellationToken ct = default);
 
     Task<(SmtpResponse Response, SmtpQueueItem? QueueItem)> HandleSubmissionAsync(
@@ -52,6 +53,9 @@ public sealed class SmtpSubmissionHandler : ISmtpSubmissionHandler
     }
 
     public SmtpResponse HandleAuth(string username, string password, bool isTlsEncrypted, out Guid? tenantId, out Guid? userId)
+        => HandleAuth(username, password, isTlsEncrypted, "unknown", out tenantId, out userId);
+
+    public SmtpResponse HandleAuth(string username, string password, bool isTlsEncrypted, string remoteIp, out Guid? tenantId, out Guid? userId)
     {
         tenantId = null;
         userId = null;
@@ -62,7 +66,7 @@ public sealed class SmtpSubmissionHandler : ISmtpSubmissionHandler
             return SmtpResponse.EncryptionRequired;
         }
 
-        if (_authenticator.Authenticate(username, password, isTlsEncrypted, out var resolvedTenantId, out var resolvedUserId))
+        if (_authenticator.Authenticate(username, password, isTlsEncrypted, remoteIp, out var resolvedTenantId, out var resolvedUserId))
         {
             tenantId = resolvedTenantId;
             userId = resolvedUserId;

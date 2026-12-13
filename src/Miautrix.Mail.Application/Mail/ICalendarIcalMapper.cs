@@ -16,13 +16,16 @@ public sealed class ICalendarMappingException(ICalendarMappingError error, strin
 }
 
 public sealed record ICalendarMappedResource(DomainCalendarEvent Series, IReadOnlyList<DomainCalendarEvent> Exceptions,
-    IReadOnlyList<CalendarEventAttendee> Attendees, string ClientText, bool ExternallyEdited);
+    IReadOnlyList<CalendarEventAttendee> Attendees, string ClientText, bool ExternallyEdited, string? TimeZoneId = null);
 public sealed record ICalendarOccurrence(DateTimeOffset Start, DateTimeOffset End, string Uid);
 
 public interface ICalendarIcalMapper
 {
+    ICalendarMappedResource Parse(string clientText, string expectedUid);
     ICalendarMappedResource Parse(string clientText, string filenameUid, Guid tenantId, Guid userId, Guid eventId);
+    string Serialize(ICalendarMappedResource model);
     string Serialize(DomainCalendarEvent calendarEvent, IReadOnlyList<CalendarEventAttendee> attendees);
+    IReadOnlyList<ICalendarOccurrence> ExpandAsync(ICalendarMappedResource model, DateTimeOffset rangeStart, DateTimeOffset rangeEnd);
     IReadOnlyList<ICalendarOccurrence> ExpandAsync(DomainCalendarEvent calendarEvent, string clientText, DateTimeOffset rangeStart, DateTimeOffset rangeEnd);
 }
 
@@ -30,6 +33,9 @@ public interface ICalendarIcalMapper
 public sealed class IcalNetCalendarMapper : ICalendarIcalMapper
 {
     private const int MaxBytes = 1024 * 1024;
+
+    public ICalendarMappedResource Parse(string clientText, string expectedUid) =>
+        Parse(clientText, expectedUid, Guid.Empty, Guid.Empty, Guid.NewGuid());
 
     public ICalendarMappedResource Parse(string clientText, string filenameUid, Guid tenantId, Guid userId, Guid eventId)
     {
@@ -67,28 +73,34 @@ public sealed class IcalNetCalendarMapper : ICalendarIcalMapper
                 ResponseStatus = a.ParticipationStatus?.ToString().ToLowerInvariant() ?? "needs_action"
             }).ToList();
             return new ICalendarMappedResource(entity, exceptions, attendees, clientText,
-                master.RecurrenceRule is { Frequency: not FrequencyType.Daily and not FrequencyType.Weekly and not FrequencyType.Monthly } || events.Count > 1);
+                master.RecurrenceRule is { Frequency: not FrequencyType.Daily and not FrequencyType.Weekly and not FrequencyType.Monthly } || events.Count > 1,
+                master.DtStart?.TzId);
         }
         catch (ICalendarMappingException) { throw; }
         catch (Exception ex) { throw new ICalendarMappingException(ICalendarMappingError.Malformed, "Invalid iCalendar resource.", ex); }
     }
 
     public string Serialize(DomainCalendarEvent item, IReadOnlyList<CalendarEventAttendee> attendees)
+        => Serialize(item, attendees, null);
+
+    private static string Serialize(DomainCalendarEvent item, IReadOnlyList<CalendarEventAttendee> attendees, string? timeZoneId)
     {
         if (!string.IsNullOrEmpty(item.IcalRaw)) return item.IcalRaw;
         var calendar = new Calendar();
+        calendar.ProductId = "-//Miautrix//Mail Server v2.6//EN";
         var e = new Ical.Net.CalendarComponents.CalendarEvent
         {
             Uid = item.Uid,
             Summary = item.Title,
             Description = item.Description,
             Location = item.Location,
-            DtStart = new CalDateTime(item.StartTime.UtcDateTime, true),
-            DtEnd = new CalDateTime(item.EndTime.UtcDateTime, true),
+            DtStart = timeZoneId is null ? new CalDateTime(item.StartTime.UtcDateTime, true) : new CalDateTime(TimeZoneInfo.ConvertTime(item.StartTime, TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime, timeZoneId),
+            DtEnd = timeZoneId is null ? new CalDateTime(item.EndTime.UtcDateTime, true) : new CalDateTime(TimeZoneInfo.ConvertTime(item.EndTime, TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime, timeZoneId),
             Status = item.Status.Equals("cancelled", StringComparison.OrdinalIgnoreCase) ? "CANCELLED" : item.Status.ToUpperInvariant(),
             Transparency = item.ShowAs.Equals("free", StringComparison.OrdinalIgnoreCase) ? "TRANSPARENT" : "OPAQUE",
             Sequence = item.Sequence
         };
+        if (timeZoneId is not null) calendar.TimeZones.Add(Ical.Net.CalendarComponents.VTimeZone.FromDateTimeZone(timeZoneId));
         if (!string.IsNullOrWhiteSpace(item.Organizer)) e.Organizer = new Organizer("mailto:" + item.Organizer);
         foreach (var a in attendees)
         {
@@ -112,7 +124,20 @@ public sealed class IcalNetCalendarMapper : ICalendarIcalMapper
             }
         }
         calendar.Events.Add(e);
-        return new CalendarSerializer().SerializeToString(calendar)!;
+        return FoldLines(new CalendarSerializer().SerializeToString(calendar)!);
+    }
+
+    public string Serialize(ICalendarMappedResource model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        if (!string.IsNullOrEmpty(model.Series.IcalRaw)) return model.Series.IcalRaw;
+        return Serialize(model.Series, model.Attendees, model.TimeZoneId);
+    }
+
+    public IReadOnlyList<ICalendarOccurrence> ExpandAsync(ICalendarMappedResource model, DateTimeOffset rangeStart, DateTimeOffset rangeEnd)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        return ExpandAsync(model.Series, model.Series.IcalRaw ?? Serialize(model), rangeStart, rangeEnd);
     }
 
     public IReadOnlyList<ICalendarOccurrence> ExpandAsync(DomainCalendarEvent item, string clientText, DateTimeOffset rangeStart, DateTimeOffset rangeEnd)
@@ -174,6 +199,28 @@ public sealed class IcalNetCalendarMapper : ICalendarIcalMapper
 
     private static DateTimeOffset ToOffset(CalDateTime value) => new(DateTime.SpecifyKind(value.AsUtc, DateTimeKind.Utc));
 
+    private static string FoldLines(string text)
+    {
+        var output = new System.Text.StringBuilder(text.Length + 32);
+        foreach (var line in text.Split("\r\n", StringSplitOptions.None))
+        {
+            var bytes = 0;
+            foreach (var rune in line.EnumerateRunes())
+            {
+                var runeBytes = rune.Utf8SequenceLength;
+                if (bytes + runeBytes > 75)
+                {
+                    output.Append("\r\n ");
+                    bytes = 1;
+                }
+                output.Append(rune.ToString());
+                bytes += runeBytes;
+            }
+            output.Append("\r\n");
+        }
+        return output.ToString();
+    }
+
     private static bool IsExcluded(string text, DateTimeOffset start)
     {
         var stamp = start.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'", System.Globalization.CultureInfo.InvariantCulture);
@@ -183,3 +230,4 @@ public sealed class IcalNetCalendarMapper : ICalendarIcalMapper
             .Any(value => string.Equals(value.Trim(), stamp, StringComparison.OrdinalIgnoreCase));
     }
 }
+

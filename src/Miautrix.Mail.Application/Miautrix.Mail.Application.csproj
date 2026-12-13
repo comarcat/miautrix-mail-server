@@ -21,6 +21,7 @@
     <!-- The Cloudflare transport hands mail off over HTTP. The abstraction lives here because this
          is the only layer both the Worker and the Web host resolve services from. -->
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
   </ItemGroup>
 
   <ItemGroup>

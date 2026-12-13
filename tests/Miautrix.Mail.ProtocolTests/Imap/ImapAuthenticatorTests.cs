@@ -1,4 +1,5 @@
 using Miautrix.Mail.Domain;
+using Miautrix.Mail.Application.Auth;
 using Miautrix.Mail.Identity;
 using Miautrix.Mail.Persistence;
 using Miautrix.Mail.Worker;
@@ -18,6 +19,8 @@ public sealed class ImapAuthenticatorTests : IDisposable
 
     private readonly AppDbContext _dbContext;
     private readonly ImapAuthenticator _authenticator;
+    private readonly CredentialValidator _validator;
+    private readonly InMemorySecurityEventSink _events;
     private readonly List<Guid> _tenantIds = new();
 
     public ImapAuthenticatorTests()
@@ -30,7 +33,9 @@ public sealed class ImapAuthenticatorTests : IDisposable
             .Options;
 
         _dbContext = new AppDbContext(options);
-        _authenticator = new ImapAuthenticator(_dbContext, new Argon2idPasswordHasher(), new InMemorySecurityEventSink());
+        _events = new InMemorySecurityEventSink();
+        _validator = new CredentialValidator(_dbContext, new Argon2idPasswordHasher(), _events, new CredentialLockoutPolicy(new LockoutOptions()), new NoOpDeviceTokenVerifier(), new InMemoryCredentialAttemptLimiter());
+        _authenticator = new ImapAuthenticator(_validator, _dbContext);
     }
 
     public void Dispose()
@@ -39,6 +44,7 @@ public sealed class ImapAuthenticatorTests : IDisposable
         foreach (var tenantId in _tenantIds)
         {
             _dbContext.Mailboxes.RemoveRange(_dbContext.Mailboxes.Where(m => m.TenantId == tenantId));
+            _dbContext.Memberships.RemoveRange(_dbContext.Memberships.Where(m => m.TenantId == tenantId));
             _dbContext.UserCredentials.RemoveRange(_dbContext.UserCredentials.Where(c => c.TenantId == tenantId));
             _dbContext.Users.RemoveRange(_dbContext.Users.Where(u => u.TenantId == tenantId));
             _dbContext.Domains.RemoveRange(_dbContext.Domains.Where(d => d.TenantId == tenantId));
@@ -105,6 +111,66 @@ public sealed class ImapAuthenticatorTests : IDisposable
         Assert.False(result.IsSuccess);
     }
 
+    [Fact]
+    public async Task Rejects_UserWithoutMembership()
+    {
+        var seed = await SeedAsync();
+        _dbContext.Memberships.RemoveRange(_dbContext.Memberships.Where(m => m.TenantId == seed.TenantId));
+        await _dbContext.SaveChangesAsync();
+        var result = await _validator.ValidateAsync(seed.Address, CorrectPassword, CredentialProtocol.Imap, "127.0.0.1");
+        Assert.Equal(CredentialReason.Inactive, result.Reason);
+        Assert.Null(result.Principal);
+    }
+
+    [Fact]
+    public async Task LocksAccountAfterFiveFailedAttempts()
+    {
+        var seed = await SeedAsync();
+        for (var i = 0; i < 5; i++)
+            await _validator.ValidateAsync(seed.Address, "incorrect", CredentialProtocol.Imap, "127.0.0.1");
+        var result = await _validator.ValidateAsync(seed.Address, CorrectPassword, CredentialProtocol.Imap, "127.0.0.1");
+        Assert.Equal(CredentialReason.Locked, result.Reason);
+        Assert.Contains(_events.GetEvents(), e => e.EventCode == SecurityEventCodes.AuthAccountLocked);
+    }
+
+    [Fact]
+    public async Task SuccessfulAuthenticationResetsPersistedFailureCount()
+    {
+        var seed = await SeedAsync();
+        await _validator.ValidateAsync(seed.Address, "incorrect", CredentialProtocol.Imap, "127.0.0.1");
+        var result = await _validator.ValidateAsync(seed.Address, CorrectPassword, CredentialProtocol.Imap, "127.0.0.1");
+        var user = await _dbContext.Users.SingleAsync(u => u.TenantId == seed.TenantId);
+        Assert.Equal(CredentialReason.AcceptedPassword, result.Reason);
+        Assert.Equal(0, user.FailedLoginCount);
+        Assert.Null(user.LockedUntil);
+    }
+
+    [Fact]
+    public async Task FirstFailureAfterLockoutExpiryStartsANewWindow()
+    {
+        var seed = await SeedAsync();
+        var user = await _dbContext.Users.SingleAsync(u => u.TenantId == seed.TenantId);
+        user.FailedLoginCount = 5;
+        user.LockedUntil = DateTimeOffset.UtcNow.AddMinutes(-1);
+        await _dbContext.SaveChangesAsync();
+
+        var result = await _validator.ValidateAsync(seed.Address, "incorrect", CredentialProtocol.Imap, "127.0.0.1");
+
+        Assert.Equal(CredentialReason.Invalid, result.Reason);
+        Assert.Equal(1, user.FailedLoginCount);
+        Assert.Null(user.LockedUntil);
+    }
+
+    [Fact]
+    public async Task AcceptsPasswordForMfaEnforcedDomainAndAudits()
+    {
+        var seed = await SeedAsync(mfaEnforced: true);
+        var result = await _validator.ValidateAsync(seed.Address, CorrectPassword, CredentialProtocol.Dav, "127.0.0.1");
+        Assert.Equal(CredentialReason.MfaPasswordAuditOnly, result.Reason);
+        Assert.NotNull(result.Principal);
+        Assert.Contains(_events.GetEvents(), e => e.EventCode == SecurityEventCodes.AuthMfaBypassAudit);
+    }
+
     /// <summary>
     /// A mailbox that exists in another tenant must never be reachable, even with valid
     /// credentials for a user in the first tenant.
@@ -124,7 +190,7 @@ public sealed class ImapAuthenticatorTests : IDisposable
         Assert.NotEqual(other.MailboxId, result.MailboxId);
     }
 
-    private async Task<SeedResult> SeedAsync(string? address = null)
+    private async Task<SeedResult> SeedAsync(string? address = null, bool mfaEnforced = false)
     {
         var tenantId = Guid.NewGuid();
         var domainId = Guid.NewGuid();
@@ -148,6 +214,7 @@ public sealed class ImapAuthenticatorTests : IDisposable
             TenantId = tenantId,
             Name = "miautrix.local",
             IsVerified = true,
+            MfaEnforced = mfaEnforced,
             CreatedAt = now,
             UpdatedAt = now,
         });
@@ -162,6 +229,7 @@ public sealed class ImapAuthenticatorTests : IDisposable
             CreatedAt = now,
             UpdatedAt = now,
         });
+        _dbContext.Memberships.Add(new Membership { TenantId = tenantId, UserId = userId, CreatedAt = now, UpdatedAt = now });
 
         _dbContext.UserCredentials.Add(new UserCredential
         {
