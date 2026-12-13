@@ -190,12 +190,10 @@ public sealed class CalendarService : ICalendarService
             UserId = userId,
             CreatedAt = now,
             UpdatedAt = now,
-            Uid = CalendarIcalBuilder.BuildUid(eventId),
-            Etag = NewEtag()
+            Uid = CalendarIcalBuilder.BuildUid(eventId)
         };
         Apply(calendarEvent, request, now);
         _db.CalendarEvents.Add(calendarEvent);
-        _db.CalendarChanges.Add(Change(tenantId, userId, calendarEvent.Uid, "upsert", now));
         var tokenByAttendee = await AddAttendeesAsync(tenantId, userId, calendarEvent, request.Invitees, now, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         if (request.SendInvitations != false)
@@ -221,7 +219,6 @@ public sealed class CalendarService : ICalendarService
 
         var timeChanged = calendarEvent.StartTime != request.StartTime.ToUniversalTime() || calendarEvent.EndTime != request.EndTime.ToUniversalTime();
         Apply(calendarEvent, request, DateTimeOffset.UtcNow);
-        calendarEvent.Etag = NewEtag();
         if (timeChanged)
         {
             // A calendar client ignores an update that does not advance SEQUENCE.
@@ -229,7 +226,6 @@ public sealed class CalendarService : ICalendarService
         }
 
         var tokenByAttendee = await SyncAttendeesAsync(tenantId, userId, calendarEvent, request.Invitees, timeChanged, cancellationToken);
-        _db.CalendarChanges.Add(Change(tenantId, userId, calendarEvent.Uid, "upsert", DateTimeOffset.UtcNow));
         await _db.SaveChangesAsync(cancellationToken);
         if (request.SendInvitations != false)
         {
@@ -256,24 +252,19 @@ public sealed class CalendarService : ICalendarService
         // messages carry no RSVP link, so the empty token map is correct.
         calendarEvent.Sequence++;
         calendarEvent.DeletedAt = DateTimeOffset.UtcNow;
-        calendarEvent.Etag = NewEtag();
         await SendInvitationsAsync(tenantId, userId, calendarEvent, new Dictionary<CalendarEventAttendee, string>(), CalendarIcalMethod.Cancel, cancellationToken);
 
         var mirroredIds = attendees.Where(a => a.MirroredEventId.HasValue).Select(a => a.MirroredEventId!.Value).ToList();
         if (mirroredIds.Count > 0)
         {
             var mirrors = await _db.CalendarEvents.Where(e => e.DeletedAt == null).Where(e => e.TenantId == tenantId && mirroredIds.Contains(e.Id)).ToListAsync(cancellationToken);
-            _db.CalendarEvents.RemoveRange(mirrors);
+            foreach (var mirror in mirrors) mirror.DeletedAt = DateTimeOffset.UtcNow;
         }
 
         _db.CalendarEventAttendees.RemoveRange(attendees);
-        _db.CalendarChanges.Add(Change(tenantId, userId, calendarEvent.Uid, "delete", calendarEvent.DeletedAt.Value));
         await _db.SaveChangesAsync(cancellationToken);
         return true;
     }
-
-    private static string NewEtag() => $"\"{Guid.NewGuid():N}\"";
-    private static CalendarChange Change(Guid tenantId, Guid ownerId, string uid, string type, DateTimeOffset at) => new() { TenantId = tenantId, OwnerUserId = ownerId, Collection = "default", Uid = uid, ChangeType = type, ChangedAt = at.ToUniversalTime() };
 
     public async Task<IReadOnlyList<CalendarAttendeeDto>?> ListAttendeesAsync(Guid tenantId, Guid userId, Guid eventId, CancellationToken cancellationToken = default)
     {
@@ -1028,6 +1019,7 @@ public sealed class CalendarService : ICalendarService
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
                 UserId = user.Id,
+                Uid = source.Uid,
                 CreatedAt = DateTimeOffset.UtcNow
             };
             _db.CalendarEvents.Add(mirror);
@@ -1055,7 +1047,7 @@ public sealed class CalendarService : ICalendarService
         var mirror = await _db.CalendarEvents.Where(e => e.DeletedAt == null).FirstOrDefaultAsync(e => e.TenantId == tenantId && e.Id == mirrorId, cancellationToken);
         if (mirror is not null)
         {
-            _db.CalendarEvents.Remove(mirror);
+            mirror.DeletedAt = DateTimeOffset.UtcNow;
         }
 
         attendee.MirroredEventId = null;
@@ -1076,6 +1068,7 @@ public sealed class CalendarService : ICalendarService
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
                 UserId = resourceUserId,
+                Uid = source.Uid,
                 CreatedAt = now
             };
             _db.CalendarEvents.Add(mirror);

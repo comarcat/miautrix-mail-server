@@ -14,14 +14,100 @@ public class AppDbContext : DbContext
 
     public DbSet<Tenant> Tenants => Set<Tenant>();
 
-    public override int SaveChanges() { StampCalendarEvents(); return base.SaveChanges(); }
-    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) { StampCalendarEvents(); return base.SaveChangesAsync(cancellationToken); }
-    private void StampCalendarEvents()
+    public override int SaveChanges() => SaveChanges(acceptAllChangesOnSuccess: true);
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
-        foreach (var entry in ChangeTracker.Entries<CalendarEvent>().Where(e => e.State == EntityState.Added))
+        PrepareCalendarChanges();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
+        SaveChangesAsync(acceptAllChangesOnSuccess: true, cancellationToken);
+
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        await PrepareCalendarChangesAsync(cancellationToken);
+        return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void PrepareCalendarChanges()
+    {
+        var changedEvents = ChangeTracker.Entries<CalendarEvent>()
+            .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .ToList();
+        foreach (var attendee in ChangeTracker.Entries<CalendarEventAttendee>()
+                     .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
         {
-            if (string.IsNullOrEmpty(entry.Entity.Uid)) entry.Entity.Uid = $"{entry.Entity.Id:D}@miautrix.mail";
-            if (string.IsNullOrEmpty(entry.Entity.Etag)) entry.Entity.Etag = $"\"{Guid.NewGuid():N}\"";
+            var calendarEvent = ChangeTracker.Entries<CalendarEvent>()
+                .FirstOrDefault(entry => entry.Entity.TenantId == attendee.Entity.TenantId && entry.Entity.Id == attendee.Entity.EventId);
+            if (calendarEvent is null)
+            {
+                var entity = CalendarEvents.IgnoreQueryFilters().AsNoTracking()
+                    .FirstOrDefault(entry => entry.TenantId == attendee.Entity.TenantId && entry.Id == attendee.Entity.EventId);
+                if (entity is not null)
+                {
+                    CalendarEvents.Attach(entity);
+                    calendarEvent = Entry(entity);
+                }
+            }
+            if (calendarEvent is not null && !changedEvents.Contains(calendarEvent)) changedEvents.Add(calendarEvent);
+        }
+        PersistCalendarChanges(changedEvents);
+    }
+
+    private async Task PrepareCalendarChangesAsync(CancellationToken cancellationToken)
+    {
+        var changedEvents = ChangeTracker.Entries<CalendarEvent>()
+            .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .ToList();
+        foreach (var attendee in ChangeTracker.Entries<CalendarEventAttendee>()
+                     .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
+        {
+            var calendarEvent = ChangeTracker.Entries<CalendarEvent>()
+                .FirstOrDefault(entry => entry.Entity.TenantId == attendee.Entity.TenantId && entry.Entity.Id == attendee.Entity.EventId);
+            if (calendarEvent is null)
+            {
+                var entity = await CalendarEvents.IgnoreQueryFilters().AsNoTracking()
+                    .FirstOrDefaultAsync(entry => entry.TenantId == attendee.Entity.TenantId && entry.Id == attendee.Entity.EventId, cancellationToken);
+                if (entity is not null)
+                {
+                    CalendarEvents.Attach(entity);
+                    calendarEvent = Entry(entity);
+                }
+            }
+            if (calendarEvent is not null && !changedEvents.Contains(calendarEvent)) changedEvents.Add(calendarEvent);
+        }
+        PersistCalendarChanges(changedEvents);
+    }
+
+    private void PersistCalendarChanges(IReadOnlyList<Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry<CalendarEvent>> changedEvents)
+    {
+        var now = DateTimeOffset.UtcNow;
+        foreach (var entry in changedEvents)
+        {
+            var calendarEvent = entry.Entity;
+            if (entry.State == EntityState.Added && string.IsNullOrEmpty(calendarEvent.Uid))
+                calendarEvent.Uid = $"{calendarEvent.Id:D}@miautrix.mail";
+
+            calendarEvent.Etag = $"\"{Guid.NewGuid():N}\"";
+            if (entry.State != EntityState.Deleted)
+                calendarEvent.UpdatedAt = now;
+        }
+
+        foreach (var group in changedEvents.GroupBy(entry => (entry.Entity.TenantId, entry.Entity.UserId, entry.Entity.Uid)))
+        {
+            var entry = group.First();
+            var calendarEvent = entry.Entity;
+            CalendarChanges.Add(new CalendarChange
+            {
+                TenantId = calendarEvent.TenantId,
+                OwnerUserId = calendarEvent.UserId,
+                Collection = "default",
+                Uid = calendarEvent.Uid,
+                ChangeType = group.Any(item => item.State == EntityState.Deleted || item.Entity.DeletedAt is not null) ? "delete" : "upsert",
+                ChangedAt = now
+            });
         }
     }
     public DbSet<DomainEntity> Domains => Set<DomainEntity>();

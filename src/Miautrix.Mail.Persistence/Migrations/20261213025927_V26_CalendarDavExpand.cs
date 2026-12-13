@@ -14,6 +14,13 @@ public sealed partial class V26_CalendarDavExpand : Migration
         ALTER TABLE calendar_events ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
         UPDATE calendar_events SET uid = id::text || '@miautrix.mail' WHERE uid IS NULL;
         UPDATE calendar_events SET etag = '"' || md5(id::text || clock_timestamp()::text) || '"' WHERE etag IS NULL;
+        UPDATE calendar_events mirror
+        SET uid = organizer.uid
+        FROM calendar_event_attendees attendee
+        JOIN calendar_events organizer ON organizer.tenant_id = attendee.tenant_id AND organizer.id = attendee.event_id
+        WHERE mirror.tenant_id = attendee.tenant_id
+          AND mirror.id = attendee.mirrored_event_id
+          AND mirror.uid IS DISTINCT FROM organizer.uid;
         ALTER TABLE calendar_events ALTER COLUMN uid SET NOT NULL;
         ALTER TABLE calendar_events ALTER COLUMN etag SET NOT NULL;
         CREATE UNIQUE INDEX IF NOT EXISTS uq_calendar_events_tenant_user_uid ON calendar_events(tenant_id,user_id,uid);
