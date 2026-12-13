@@ -14,15 +14,13 @@ public sealed class CalendarService : ICalendarService
     public sealed record CollectionSettings(string DisplayName, string Color);
     public async Task<CollectionSettings> GetCollectionSettingsAsync(Guid tenantId, Guid actorId, Guid ownerId, string collection, CancellationToken ct = default)
     {
-        if (actorId != ownerId) throw new ResourceNotFoundException();
-        AssertOwnMailboxAccess(tenantId, actorId, requireWrite: false);
+        AssertCollectionAccess(tenantId, actorId, ownerId, requireWrite: false);
         var row = await _db.CalendarCollectionSettings.FirstOrDefaultAsync(x => x.TenantId == tenantId && x.UserId == ownerId && x.Collection == collection, ct);
         return new(row?.DisplayName ?? "Calendario", row?.Color ?? "#3A78C2");
     }
     public async Task<CollectionSettings> UpsertCollectionSettingsAsync(Guid tenantId, Guid actorId, Guid ownerId, string collection, string? displayName, string? color, CancellationToken ct = default)
     {
-        if (actorId != ownerId) throw new ResourceNotFoundException();
-        AssertOwnMailboxAccess(tenantId, actorId, requireWrite: true);
+        AssertCollectionAccess(tenantId, actorId, ownerId, requireWrite: true);
         var row = await _db.CalendarCollectionSettings.FirstOrDefaultAsync(x => x.TenantId == tenantId && x.UserId == ownerId && x.Collection == collection, ct);
         if (row is null) { row = new CalendarCollectionSetting { TenantId = tenantId, UserId = ownerId, Collection = collection }; _db.CalendarCollectionSettings.Add(row); }
         row.DisplayName = displayName; row.Color = color; row.UpdatedAt = DateTimeOffset.UtcNow;
@@ -184,17 +182,17 @@ public sealed class CalendarService : ICalendarService
         AssertOwnMailboxAccess(tenantId, userId, requireWrite: true);
         Validate(request);
         var now = DateTimeOffset.UtcNow;
+        var eventId = Guid.NewGuid();
         var calendarEvent = new CalendarEvent
         {
-            Id = Guid.NewGuid(),
+            Id = eventId,
             TenantId = tenantId,
             UserId = userId,
             CreatedAt = now,
             UpdatedAt = now,
-            Uid = CalendarIcalBuilder.BuildUid(Guid.NewGuid()),
+            Uid = CalendarIcalBuilder.BuildUid(eventId),
             Etag = NewEtag()
         };
-        calendarEvent.Id = Guid.Parse(calendarEvent.Uid[..36]);
         Apply(calendarEvent, request, now);
         _db.CalendarEvents.Add(calendarEvent);
         _db.CalendarChanges.Add(Change(tenantId, userId, calendarEvent.Uid, "upsert", now));
@@ -1285,6 +1283,14 @@ public sealed class CalendarService : ICalendarService
         var mailbox = userEmail is null ? null : _db.Mailboxes
             .FirstOrDefault(m => m.TenantId == tenantId && m.Kind == "user" && m.Address.ToLower() == userEmail.ToLower());
         _auth.AssertMailboxAccess(tenantId, userId, mailbox, requireWrite);
+    }
+
+    private void AssertCollectionAccess(Guid tenantId, Guid actorId, Guid ownerId, bool requireWrite)
+    {
+        var ownerEmail = _db.Users.Where(u => u.TenantId == tenantId && u.Id == ownerId).Select(u => u.Email).FirstOrDefault();
+        var mailbox = ownerEmail is null ? null : _db.Mailboxes.FirstOrDefault(m => m.TenantId == tenantId && m.Kind == "user" && m.Address.ToLower() == ownerEmail.ToLower());
+        _auth.AssertMailboxAccess(tenantId, actorId, mailbox, requireWrite);
+        if (actorId != ownerId) throw new ResourceNotFoundException();
     }
 
     private Task<bool> IsOwnerOrAdminAsync(Guid tenantId, Guid userId, CancellationToken cancellationToken) =>
