@@ -187,6 +187,9 @@ var host = Host.CreateDefaultBuilder(args)
         services.AddScoped<IImapAuthenticator, ImapAuthenticator>();
         services.AddScoped<IPermissionRepository, EfPermissionRepository>();
         services.AddScoped<ITenantAuthorizationHelper, TenantAuthorizationHelper>();
+        services.AddSingleton<ISessionManager, SessionManager>();
+        services.AddSingleton(new CalendarInvitationOptions { PublicBaseUrl = Environment.GetEnvironmentVariable("MIAUTRIX_PUBLIC_BASE_URL") ?? string.Empty });
+        services.AddScoped<ICalendarService, CalendarService>();
         services.AddScoped<IMailboxService, MailboxService>();
         services.AddScoped<ILicenseQuotaService, LicenseQuotaEnforcer>();
         services.AddSingleton<IHardwareFingerprintProvider, LinuxHardwareFingerprintProvider>();
@@ -202,6 +205,7 @@ var host = Host.CreateDefaultBuilder(args)
         services.AddScoped<SieveInterpreter>();
         services.AddSingleton(new SieveSenderAuthenticationGate(inboundAuthOptions.AuthservId)); // same authserv-id as inbound auth
         services.AddScoped<ISieveDeliveryService, SieveDeliveryService>();
+        services.AddSingleton<IInboundImipMapper, InboundImipMapper>();
 
         // Identity
         services.AddSingleton<IPasswordHasher, Argon2idPasswordHasher>();

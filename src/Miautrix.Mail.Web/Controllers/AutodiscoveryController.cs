@@ -89,7 +89,7 @@ public sealed class AutodiscoveryController(AppDbContext db, IConfiguration conf
         var email = await db.Users.AsNoTracking().Where(u => u.TenantId == tenantId && u.Id == userId).Select(u => u.Email).FirstOrDefaultAsync(ct);
         if (email is null) return NotFound();
         var domain = EmailDomain(email); if (domain is null) return NotFound();
-        var imap = PublicHost("IMAP"); var smtp = PublicHost("SMTP");
+        var imap = PublicHost("IMAP"); var smtp = PublicHost("SMTP"); var dav = PublicHost("DAV");
         var payloadId = DeterministicPayloadGuid(userId, "mail");
         var profileId = DeterministicPayloadGuid(userId, "configuration");
         var profile = new XDocument(
@@ -98,6 +98,17 @@ public sealed class AutodiscoveryController(AppDbContext db, IConfiguration conf
             new XElement("plist", new XAttribute("version", "1.0"),
                 new XElement("dict",
                     PlistKey("PayloadContent"), new XElement("array",
+                        new XElement("dict",
+                            PlistKey("CalDAVAccountDescription"), PlistString($"Miautrix Calendar - {domain}"),
+                            PlistKey("CalDAVHostName"), PlistString(dav),
+                            PlistKey("CalDAVPort"), PlistInteger(443),
+                            PlistKey("CalDAVPrincipalURL"), PlistString("/dav/"),
+                            PlistKey("CalDAVUsername"), PlistString(email),
+                            PlistKey("PayloadDisplayName"), PlistString($"Calendar for {email}"),
+                            PlistKey("PayloadIdentifier"), PlistString($"org.miautrix.calendar.account.{userId:N}"),
+                            PlistKey("PayloadType"), PlistString("com.apple.caldav.account"),
+                            PlistKey("PayloadUUID"), PlistString(DeterministicPayloadGuid(userId, "caldav").ToString().ToUpperInvariant()),
+                            PlistKey("PayloadVersion"), PlistInteger(1)),
                         new XElement("dict",
                             PlistKey("EmailAccountType"), PlistString("EmailTypeIMAP"),
                             PlistKey("EmailAddress"), PlistString(email),
@@ -129,7 +140,9 @@ public sealed class AutodiscoveryController(AppDbContext db, IConfiguration conf
         return File(output.ToArray(), "application/x-apple-aspen-config", $"{domain}.mobileconfig");
     }
 
-    private string PublicHost(string protocol) => configuration[$"MIAUTRIX_PUBLIC_{protocol}_HOST"] ?? Environment.GetEnvironmentVariable("MIAUTRIX_HOSTNAME") ?? throw new InvalidOperationException("MIAUTRIX_HOSTNAME is required for client discovery.");
+    private string PublicHost(string protocol) => configuration[$"MIAUTRIX_PUBLIC_{protocol}_HOST"] ??
+        (protocol == "DAV" ? configuration["MIAUTRIX_PUBLIC_SMTP_HOST"] : null) ??
+        Environment.GetEnvironmentVariable("MIAUTRIX_HOSTNAME") ?? throw new InvalidOperationException("MIAUTRIX_HOSTNAME is required for client discovery.");
     private static string? EmailDomain(string? email) { var at = email?.LastIndexOf('@') ?? -1; return at <= 0 || at == email!.Length - 1 ? null : email[(at + 1)..].Trim().ToLowerInvariant(); }
     private static XElement PlistKey(string key) => new("key", key);
     private static XElement PlistString(string value) => new("string", value);

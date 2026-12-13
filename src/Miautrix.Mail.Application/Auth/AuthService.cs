@@ -60,8 +60,8 @@ public sealed class AuthService : IAuthService
         var normalizedInput = emailOrUsername.Trim().ToLowerInvariant();
 
         // 1. Locate user by email
-        var user = await _db.Users
-            .FirstOrDefaultAsync(u => u.Email.ToLower() == normalizedInput, cancellationToken);
+        var matchingUsers = await ResolveLoginUsersAsync(normalizedInput, cancellationToken);
+        var user = matchingUsers.Count == 1 ? matchingUsers[0] : null;
 
         if (user is null)
         {
@@ -89,8 +89,7 @@ public sealed class AuthService : IAuthService
         // 3. Verify password hash (Argon2id)
         if (credential is null || !_passwordHasher.VerifyPassword(password, credential.PasswordHash))
         {
-            var at = normalizedInput.LastIndexOf('@');
-            var loginDomain = at >= 0 ? normalizedInput[(at + 1)..] : string.Empty;
+            var loginDomain = DomainFromEmail(user.Email);
             var domain = await _db.Domains.FirstOrDefaultAsync(d => d.TenantId == user.TenantId && d.Name.ToLower() == loginDomain, cancellationToken);
             var locked = await _lockoutPolicy.RecordFailureAsync(_db, user, domain, now, cancellationToken);
             var code = locked ? SecurityEventCodes.AuthAccountLocked : SecurityEventCodes.AuthLoginFailed;
@@ -132,7 +131,7 @@ public sealed class AuthService : IAuthService
             }
             if (!factorValid)
             {
-                var failureDomain = await FindLoginDomainAsync(user.TenantId, normalizedInput, cancellationToken);
+                var failureDomain = await FindLoginDomainAsync(user.TenantId, user.Email, cancellationToken);
                 var lockedByMfa = await _lockoutPolicy.RecordFailureAsync(_db, user, failureDomain, now, cancellationToken);
                 var code = lockedByMfa ? SecurityEventCodes.AuthAccountLocked : SecurityEventCodes.AuthMfaFailed;
                 _eventSink.RecordEvent(user.TenantId, user.Id, code, "Invalid or replayed MFA code.", ipAddress);
@@ -143,7 +142,7 @@ public sealed class AuthService : IAuthService
         }
         else
         {
-            var loginDomain = await FindLoginDomainAsync(user.TenantId, normalizedInput, cancellationToken);
+            var loginDomain = await FindLoginDomainAsync(user.TenantId, user.Email, cancellationToken);
             if (loginDomain?.MfaEnforced == true)
             {
                 var expires = DateTimeOffset.UtcNow.AddMinutes(10).ToUnixTimeSeconds();
@@ -194,12 +193,19 @@ public sealed class AuthService : IAuthService
             SecurityEventCodes.AuthLoginSuccess);
     }
 
-    private Task<Domain.Domain?> FindLoginDomainAsync(Guid tenantId, string normalizedInput, CancellationToken ct)
+    private async Task<List<User>> ResolveLoginUsersAsync(string normalizedInput, CancellationToken ct)
     {
-        var at = normalizedInput.LastIndexOf('@');
-        var name = at >= 0 ? normalizedInput[(at + 1)..] : string.Empty;
-        return _db.Domains.FirstOrDefaultAsync(d => d.TenantId == tenantId && d.Name.ToLower() == name, ct);
+        var query = _db.Users.AsQueryable();
+        query = normalizedInput.Contains('@')
+            ? query.Where(u => u.Email.ToLower() == normalizedInput)
+            : query.Where(u => u.Email.ToLower().StartsWith(normalizedInput + "@"));
+        return await query.OrderBy(u => u.CreatedAt).ThenBy(u => u.Id).Take(2).ToListAsync(ct);
     }
+
+    private static string DomainFromEmail(string email) => email[(email.LastIndexOf('@') + 1)..].ToLowerInvariant();
+
+    private Task<Domain.Domain?> FindLoginDomainAsync(Guid tenantId, string userEmail, CancellationToken ct) =>
+        _db.Domains.FirstOrDefaultAsync(d => d.TenantId == tenantId && d.Name.ToLower() == DomainFromEmail(userEmail), ct);
 
     public async Task<AuthUserDto?> GetCurrentUserAsync(
         Guid tenantId,

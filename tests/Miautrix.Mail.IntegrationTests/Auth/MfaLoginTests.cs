@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Miautrix.Mail.Application.Auth;
 using Miautrix.Mail.Domain;
 using Miautrix.Mail.Identity;
 using Miautrix.Mail.Persistence;
@@ -77,8 +78,16 @@ public sealed class MfaLoginTests(WebApplicationFactory<global::Miautrix.Mail.We
         await SeedAsync(tenant, user, email, password, null, enforced: true);
         try
         {
+            var username = email[..email.IndexOf('@')];
+            using (var scope = factory.Services.CreateScope())
+            {
+                var validator = scope.ServiceProvider.GetRequiredService<ICredentialValidator>();
+                var protocolResult = await validator.ValidateAsync(username, password, CredentialProtocol.Imap, "127.0.0.1");
+                Assert.Equal(CredentialReason.MfaPasswordAuditOnly, protocolResult.Reason);
+                Assert.Equal(user, protocolResult.Principal?.UserId);
+            }
             using var client = factory.CreateClient();
-            using var response = await LoginAsync(client, email, password, null);
+            using var response = await LoginAsync(client, username, password, null);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
             using var login = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             var token = login.RootElement.GetProperty("enrollment_token").GetString()!;
@@ -97,7 +106,7 @@ public sealed class MfaLoginTests(WebApplicationFactory<global::Miautrix.Mail.We
             Assert.Equal(HttpStatusCode.OK, confirm.StatusCode);
             using var result = JsonDocument.Parse(await confirm.Content.ReadAsStringAsync());
             Assert.Equal(10, result.RootElement.GetProperty("data").GetProperty("recoveryCodes").GetArrayLength());
-            using var normal = await LoginAsync(client, email, password, code);
+            using var normal = await LoginAsync(client, username, password, code);
             Assert.Equal(HttpStatusCode.OK, normal.StatusCode);
         }
         finally { await CleanupAsync(tenant); }

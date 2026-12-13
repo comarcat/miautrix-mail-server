@@ -72,12 +72,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
 
         {!enrollmentToken && <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label htmlFor="email">Email address</label>
+            <label htmlFor="email">Email address or username</label>
             <input
               id="email"
               className="input-base"
-              type="email"
-              placeholder="user@yourdomain.com"
+              type="text"
+              placeholder="user@yourdomain.com or username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               disabled={loading}
