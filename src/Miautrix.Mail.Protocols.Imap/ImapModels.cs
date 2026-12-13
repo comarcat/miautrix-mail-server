@@ -14,4 +14,5 @@ public sealed record ImapAuthenticationResult(bool IsSuccess, Guid TenantId, Gui
 public interface IImapAuthenticator
 {
     Task<ImapAuthenticationResult> AuthenticateAsync(string username, string password, CancellationToken cancellationToken = default);
+    Task<ImapAuthenticationResult> AuthenticateAsync(string username, string password, string remoteIp, CancellationToken cancellationToken = default) => AuthenticateAsync(username, password, cancellationToken);
 }

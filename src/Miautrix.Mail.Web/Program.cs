@@ -23,6 +23,7 @@ using Miautrix.Mail.Storage;
 using Miautrix.Mail.Web.Contracts;
 using Miautrix.Mail.Web.Infrastructure;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.RateLimiting;
@@ -40,6 +41,11 @@ public class Program
     public static void Main(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
+        builder.Logging.UseSensitiveDataRedaction();
+        builder.Services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        });
         builder.Services.AddSingleton(new ReleaseInfo(builder.Environment.ContentRootPath));
         if (!builder.Environment.IsDevelopment())
         {
@@ -106,6 +112,10 @@ public class Program
         builder.Services.AddScoped<IInboundAuthenticationService, InboundAuthenticationService>();
 
         builder.Services.AddSingleton<IPasswordHasher, Argon2idPasswordHasher>();
+        builder.Services.AddScoped<ICredentialValidator, CredentialValidator>();
+        builder.Services.AddSingleton<CredentialLockoutPolicy>();
+        builder.Services.AddSingleton<IDeviceTokenVerifier, NoOpDeviceTokenVerifier>();
+        builder.Services.AddSingleton<ICredentialAttemptLimiter, InMemoryCredentialAttemptLimiter>();
         builder.Services.AddSingleton<ITotpService, TotpService>();
         builder.Services.AddSingleton<ISessionManager, SessionManager>();
         builder.Services.AddSingleton<LockoutOptions>();
@@ -177,6 +187,7 @@ public class Program
                     json.Converters.Add(converter);
                 }
             });
+        builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, DavBasicAuthenticationHandler>(DavBasicAuthenticationHandler.SchemeName, _ => { });
 
         builder.Services.Configure<ApiBehaviorOptions>(options =>
         {
@@ -207,6 +218,7 @@ public class Program
 
         var app = builder.Build();
 
+        app.UseForwardedHeaders();
         app.UseMiddleware<LicenseSuspensionGateMiddleware>();
         app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
@@ -222,6 +234,7 @@ public class Program
         StaticFrontendHosting.Configure(app, adminDirectory, webmailDirectory);
 
         app.UseRouting();
+        app.UseMiddleware<DavAuthenticationMiddleware>();
         app.UseMiddleware<ApiExceptionMiddleware>();
         app.UseMiddleware<RequestIdMiddleware>();
         // v2.2 API authentication: every controller action requires a persisted bearer session unless reviewed anonymous.
@@ -230,6 +243,9 @@ public class Program
         app.UseRateLimiter();
 
         app.MapControllers();
+        if (app.Environment.IsEnvironment("Testing"))
+            app.MapGet("/dav/_auth-test", (HttpContext context) => Results.Ok(new { user = context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value }))
+                .AllowAnonymous();
         if (app.Environment.IsDevelopment())
             app.MapGet("/openapi/v1.json", () => Results.Ok(new
             {

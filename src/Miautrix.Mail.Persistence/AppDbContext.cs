@@ -154,6 +154,8 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Name).HasColumnName("name");
             entity.Property(e => e.IsActive).HasColumnName("is_active");
             entity.Property(e => e.IsService).HasColumnName("is_service");
+            entity.Property(e => e.FailedLoginCount).HasColumnName("failed_login_count").HasDefaultValue(0).IsRequired();
+            entity.Property(e => e.LockedUntil).HasColumnName("locked_until");
         });
 
         ConfigureTenantScoped<UserCredential>(modelBuilder, "user_credentials");

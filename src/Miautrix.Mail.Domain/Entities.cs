@@ -95,6 +95,8 @@ public class User : TenantScopedEntityBase
     public string Name { get; set; } = string.Empty;
     public bool IsActive { get; set; } = true;
     public bool IsService { get; set; }
+    public int FailedLoginCount { get; set; }
+    public DateTimeOffset? LockedUntil { get; set; }
 }
 public class UserCredential : TenantScopedEntityBase
 {

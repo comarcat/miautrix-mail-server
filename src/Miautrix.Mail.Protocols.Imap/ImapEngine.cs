@@ -45,6 +45,7 @@ public sealed partial class ImapSession
     private readonly IMessageService? _messageService;
     private readonly IImapMimeFormatter? _mimeFormatter;
     private readonly IMessageUidAllocator? _uidAllocator;
+    private readonly string _remoteIp;
     private List<uint> _selectedUidSnapshot = new();
     private readonly Dictionary<uint, string> _selectedFlagsSnapshot = new();
     private readonly Dictionary<Guid, HashSet<uint>> _sessionRecentUidsByFolder = new();
@@ -73,7 +74,7 @@ public sealed partial class ImapSession
     private string? _saslTag;
 
     public ImapSession(AppDbContext dbContext, IMailStorage storage, IImapAuthenticator authenticator,
-        ITenantAuthorizationHelper authorization, IMailboxService? mailboxService = null, IMessageService? messageService = null, IImapMimeFormatter? mimeFormatter = null, IMessageUidAllocator? uidAllocator = null)
+        ITenantAuthorizationHelper authorization, IMailboxService? mailboxService = null, IMessageService? messageService = null, IImapMimeFormatter? mimeFormatter = null, IMessageUidAllocator? uidAllocator = null, string remoteIp = "unknown")
     {
         _dbContext = dbContext;
         _storage = storage;
@@ -83,6 +84,7 @@ public sealed partial class ImapSession
         _messageService = messageService;
         _mimeFormatter = mimeFormatter;
         _uidAllocator = uidAllocator;
+        _remoteIp = remoteIp;
     }
 
     public async Task<ImapCommandResult> ExecuteCommandAsync(
@@ -526,7 +528,7 @@ public sealed partial class ImapSession
             var decodedResponse = initialResponse == "=" ? Array.Empty<byte>() : Convert.FromBase64String(initialResponse);
             var fields = Encoding.UTF8.GetString(decodedResponse).Split('\0');
             if (fields.Length != 3) return new ImapCommandResult(tag, "NO", "[AUTHENTICATIONFAILED] Authentication failed", Array.Empty<string>());
-            var auth = await _authenticator.AuthenticateAsync(fields[1], fields[2], ct);
+            var auth = await _authenticator.AuthenticateAsync(fields[1], fields[2], _remoteIp, ct);
             if (!auth.IsSuccess) return new ImapCommandResult(tag, "NO", "[AUTHENTICATIONFAILED] Authentication failed", Array.Empty<string>());
             if (fields[0].Length > 0 && !fields[0].Equals(fields[1], StringComparison.OrdinalIgnoreCase))
                 return new ImapCommandResult(tag, "NO", "[AUTHORIZATIONFAILED] Cannot act as the requested authorization identity", Array.Empty<string>());
@@ -1019,7 +1021,7 @@ public sealed partial class ImapSession
         var user = parts[0].Text;
         var password = parts[1].Text;
 
-        var auth = await _authenticator.AuthenticateAsync(user, password, cancellationToken);
+        var auth = await _authenticator.AuthenticateAsync(user, password, _remoteIp, cancellationToken);
         if (!auth.IsSuccess)
         {
             return new ImapCommandResult(tag, "NO", "[AUTHENTICATIONFAILED] LOGIN failed", Array.Empty<string>());

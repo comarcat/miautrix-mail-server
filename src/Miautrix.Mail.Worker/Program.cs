@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Miautrix.Mail.AntiMalware;
 using Miautrix.Mail.AntiSpam;
 using Miautrix.Mail.Application.Transport;
+using Miautrix.Mail.Application.Auth;
 using Miautrix.Mail.Identity;
 using Miautrix.Mail.Persistence;
 using Miautrix.Mail.Security;
@@ -110,12 +111,7 @@ var host = Host.CreateDefaultBuilder(args)
     .UseWindowsService()
     .ConfigureLogging(logging =>
     {
-        logging.ClearProviders();
-        logging.AddConsole();
-        if (OperatingSystem.IsWindows())
-        {
-            logging.AddEventLog();
-        }
+        logging.UseSensitiveDataRedaction();
         if (isDevelopment)
         {
             logging.SetMinimumLevel(LogLevel.Debug);
@@ -135,6 +131,11 @@ var host = Host.CreateDefaultBuilder(args)
         services.AddDataProtection().SetApplicationName("Miautrix.Mail").PersistKeysToFileSystem(new DirectoryInfo(keyRingPath));
         services.AddSingleton(licensingOptions);
         services.AddSingleton<ISecurityEventSink, InMemorySecurityEventSink>();
+        services.AddScoped<ICredentialValidator, CredentialValidator>();
+        services.AddSingleton<CredentialLockoutPolicy>();
+        services.AddSingleton<IDeviceTokenVerifier, NoOpDeviceTokenVerifier>();
+        services.AddSingleton<ICredentialAttemptLimiter, InMemoryCredentialAttemptLimiter>();
+        services.AddSingleton<LockoutOptions>();
 
         // Storage
         services.AddSingleton<IMailStorage>(new FileSystemMailStorage(storageDirectory));
