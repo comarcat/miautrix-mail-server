@@ -7,7 +7,7 @@ public static partial class SensitiveDataRedactor
 {
     private static readonly HashSet<string> SensitiveKeys = new(StringComparer.OrdinalIgnoreCase)
     {
-        "authorization", "cookie", "setcookie", "password", "passwordOrDeviceToken", "totp", "totpsecret", "totpsecretencrypted", "code", "recoverycode", "recoverycodes", "otpauthuri", "enrollmenttoken", "token", "accesstoken", "refreshtoken", "tokenhash", "secret", "apikey", "credential", "credentials", "basic", "decodedbasiccredentials", "body", "requestbody", "eventbody", "ical", "calendardata"
+        "authorization", "cookie", "setcookie", "password", "passwordOrDeviceToken", "deviceToken", "plaintextToken", "totp", "totpsecret", "totpsecretencrypted", "code", "recoverycode", "recoverycodes", "otpauthuri", "enrollmenttoken", "token", "accesstoken", "refreshtoken", "tokenhash", "secret", "apikey", "credential", "credentials", "basic", "decodedbasiccredentials", "body", "requestbody", "eventbody", "ical", "calendardata"
     };
 
     public static bool IsSensitiveKey(string key)

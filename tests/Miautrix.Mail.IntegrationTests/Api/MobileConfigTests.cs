@@ -1,6 +1,8 @@
 using System.Net;
 using System.Xml;
 using System.Xml.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using Miautrix.Mail.Domain;
 using Miautrix.Mail.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -92,6 +94,42 @@ public sealed class MobileConfigTests : IClassFixture<WebApplicationFactory<Miau
         using var response = await client.SendAsync(request);
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.NotEqual(tenantId, otherTenant);
+    }
+
+    [Fact]
+    public async Task Device_profile_embeds_token_only_in_password_fields_and_is_no_store()
+    {
+        var (tenantId, userId, email) = await SeedUserAsync();
+        var credentialId = Guid.NewGuid(); var secret = new string('a', 43); var token = $"mdv_{credentialId:N}_{secret}";
+        await using (var db = CreateContext())
+        {
+            db.DeviceCredentials.Add(new DeviceCredential { Id = credentialId, TenantId = tenantId, UserId = userId, Name = "Test phone", TokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(secret))) });
+            await db.SaveChangesAsync();
+        }
+        using var client = _factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "https://localhost/api/v1/webmail/mobileconfig/device") { Content = System.Net.Http.Json.JsonContent.Create(new { token }) };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        TestSessionHelper.Attach(request, tenantId, userId);
+        using var response = await client.SendAsync(request);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, $"Unexpected device-profile response: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        Assert.True(response.Headers.CacheControl?.NoCache);
+        Assert.True(response.Headers.CacheControl?.MustRevalidate);
+        var profile = ParseProfile(await response.Content.ReadAsByteArrayAsync()).Root!.Element("dict")!;
+        var payloads = profile.Element("array")!.Elements("dict").ToArray();
+        var calendar = payloads.Single(payload => PlistValue(payload, "PayloadType")?.Value == "com.apple.caldav.account");
+        var mail = payloads.Single(payload => PlistValue(payload, "PayloadType")?.Value == "com.apple.mail.managed");
+        Assert.Equal(email, PlistValue(calendar, "CalDAVUsername")!.Value);
+        Assert.Equal(token, PlistValue(calendar, "CalDAVPassword")!.Value);
+        Assert.Equal(token, PlistValue(mail, "IncomingMailServerPassword")!.Value);
+        Assert.Equal(token, PlistValue(mail, "OutgoingMailServerPassword")!.Value);
+        foreach (var payload in payloads)
+        {
+            var fields = payload.Elements().ToArray();
+            for (var index = 0; index + 1 < fields.Length; index += 2)
+                if (fields[index + 1].Value == token)
+                    Assert.Contains(fields[index].Value, new[] { "CalDAVPassword", "IncomingMailServerPassword", "OutgoingMailServerPassword" });
+        }
     }
 
     private static async Task<(Guid Tenant, Guid User, string Email)> SeedUserAsync()

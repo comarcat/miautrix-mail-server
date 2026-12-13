@@ -104,6 +104,55 @@ namespace Miautrix.Mail.Persistence.Migrations
                     b.ToTable("calendar_collection_settings", (string)null);
                 });
 
+            modelBuilder.Entity("Miautrix.Mail.Domain.DeviceCredential", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_used_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("token_hash");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("uq_device_credentials_tenant_token_hash");
+
+                    b.HasIndex("TenantId", "UserId", "RevokedAt")
+                        .HasDatabaseName("idx_device_credentials_user_active");
+
+                    b.ToTable("device_credentials", (string)null);
+                });
+
             modelBuilder.Entity("Miautrix.Mail.Domain.InstallationLicense", b =>
                 {
                     b.Property<Guid>("Id")

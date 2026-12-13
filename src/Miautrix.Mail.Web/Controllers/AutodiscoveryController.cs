@@ -81,11 +81,16 @@ public sealed class AutodiscoveryController(AppDbContext db, IConfiguration conf
     }
 
     [HttpGet("/api/v1/webmail/mobileconfig")]
-    public async Task<IActionResult> MobileConfig(CancellationToken ct)
+    [HttpPost("/api/v1/webmail/mobileconfig/device")]
+    public async Task<IActionResult> MobileConfig([FromBody] DeviceProfileRequest? request, CancellationToken ct)
     {
         // Identity comes only from the authenticated session (SessionAuthenticationMiddleware).
         var userId = context.CurrentUserId;
         var tenantId = context.CurrentTenantId;
+        if (request is not null && !HttpContext.Request.IsHttps) return StatusCode(StatusCodes.Status403Forbidden);
+        if (request is not null && (request.Token is null || !await HttpContext.RequestServices.GetRequiredService<Miautrix.Mail.Application.Auth.IDeviceCredentialService>().VerifyAsync(tenantId, userId, request.Token, ct))) return Unauthorized();
+        Response.Headers.CacheControl = "no-store, no-cache, must-revalidate";
+        Response.Headers.Pragma = "no-cache";
         var email = await db.Users.AsNoTracking().Where(u => u.TenantId == tenantId && u.Id == userId).Select(u => u.Email).FirstOrDefaultAsync(ct);
         if (email is null) return NotFound();
         var domain = EmailDomain(email); if (domain is null) return NotFound();
@@ -104,6 +109,7 @@ public sealed class AutodiscoveryController(AppDbContext db, IConfiguration conf
                             PlistKey("CalDAVPort"), PlistInteger(443),
                             PlistKey("CalDAVPrincipalURL"), PlistString("/dav/"),
                             PlistKey("CalDAVUsername"), PlistString(email),
+                            request is null ? Array.Empty<XElement>() : new[] { PlistKey("CalDAVPassword"), PlistString(request.Token!) },
                             PlistKey("PayloadDisplayName"), PlistString($"Calendar for {email}"),
                             PlistKey("PayloadIdentifier"), PlistString($"org.miautrix.calendar.account.{userId:N}"),
                             PlistKey("PayloadType"), PlistString("com.apple.caldav.account"),
@@ -118,11 +124,13 @@ public sealed class AutodiscoveryController(AppDbContext db, IConfiguration conf
                             PlistKey("IncomingMailServerPortNumber"), PlistInteger(993),
                             PlistKey("IncomingMailServerUseSSL"), new XElement("true"),
                             PlistKey("IncomingMailServerUsername"), PlistString(email),
+                            request is null ? Array.Empty<XElement>() : new[] { PlistKey("IncomingMailServerPassword"), PlistString(request.Token!) },
                             PlistKey("OutgoingMailServerAuthentication"), PlistString("EmailAuthPassword"),
                             PlistKey("OutgoingMailServerHostName"), PlistString(smtp),
                             PlistKey("OutgoingMailServerPortNumber"), PlistInteger(465),
                             PlistKey("OutgoingMailServerUseSSL"), new XElement("true"),
                             PlistKey("OutgoingMailServerUsername"), PlistString(email),
+                            request is null ? Array.Empty<XElement>() : new[] { PlistKey("OutgoingMailServerPassword"), PlistString(request.Token!) },
                             PlistKey("OutgoingPasswordSameAsIncomingPassword"), new XElement("true"),
                             PlistKey("PayloadDisplayName"), PlistString($"Mail account for {email}"),
                             PlistKey("PayloadIdentifier"), PlistString($"org.miautrix.mail.account.{userId:N}"),
@@ -158,3 +166,5 @@ public sealed class AutodiscoveryController(AppDbContext db, IConfiguration conf
     private static XElement Server(string type, string name, string host, int port, string socket, string username, string auth) => new(type, new XAttribute("type", name), new XElement("hostname", host), new XElement("port", port), new XElement("socketType", socket), new XElement("username", username), new XElement("authentication", auth));
     private static XElement Protocol(XNamespace ns, string type, string host, int port) => new(ns + "Protocol", new XElement(ns + "Type", type), new XElement(ns + "Server", host), new XElement(ns + "Port", port), new XElement(ns + "SSL", "on"), new XElement(ns + "SPA", "off"), new XElement(ns + "AuthRequired", "on"));
 }
+
+public sealed record DeviceProfileRequest(string? Token);

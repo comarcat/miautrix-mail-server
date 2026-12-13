@@ -123,6 +123,18 @@ public class UserCredential : TenantScopedEntityBase
     public string Algorithm { get; set; } = "argon2id";
     public bool MustChangePassword { get; set; }
 }
+
+public class DeviceCredential
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    public Guid UserId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string TokenHash { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? LastUsedAt { get; set; }
+    public DateTimeOffset? RevokedAt { get; set; }
+}
 public class UserIdentity : TenantScopedEntityBase { }
 public class IdentityProvider : TenantScopedEntityBase { }
 public class IdentityProviderGroup : TenantScopedEntityBase { }
