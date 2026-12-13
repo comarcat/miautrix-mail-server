@@ -13,6 +13,7 @@ internal static class DiscoveryHostTestFactory
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["MIAUTRIX_PUBLIC_IMAP_HOST"] = "imap.mailhost.test",
-                ["MIAUTRIX_PUBLIC_SMTP_HOST"] = "smtp.mailhost.test"
+                ["MIAUTRIX_PUBLIC_SMTP_HOST"] = "smtp.mailhost.test",
+                ["MIAUTRIX_PUBLIC_DAV_HOST"] = "dav.mailhost.test"
             })));
 }
