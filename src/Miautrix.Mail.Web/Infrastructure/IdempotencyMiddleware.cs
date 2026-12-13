@@ -33,6 +33,13 @@ public sealed class IdempotencyMiddleware
 
         // Exempt authentication endpoints from idempotency requirements
         var path = context.Request.Path.Value ?? string.Empty;
+        // CalDAV uses HTTP's native If-Match / If-None-Match preconditions for safe retries;
+        // third-party DAV clients do not send this application's API idempotency header.
+        if (path.StartsWith("/dav", StringComparison.OrdinalIgnoreCase))
+        {
+            await _next(context);
+            return;
+        }
         if (path.StartsWith("/api/v1/auth", StringComparison.OrdinalIgnoreCase) ||
             path.StartsWith("/auth", StringComparison.OrdinalIgnoreCase))
         {

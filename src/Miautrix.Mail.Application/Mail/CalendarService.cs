@@ -11,6 +11,58 @@ namespace Miautrix.Mail.Application.Mail;
 
 public sealed class CalendarService : ICalendarService
 {
+    public async Task<CalendarEvent?> SaveDavEventAsync(Guid tenantId, Guid actorId, Guid ownerId, CalendarEvent item, IReadOnlyList<CalendarEventAttendee> attendees, CancellationToken ct = default)
+    {
+        AssertCollectionWriteAccess(tenantId, actorId, ownerId);
+        var current = await _db.CalendarEvents.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.UserId == ownerId && e.Uid == item.Uid && e.DeletedAt == null, ct);
+        if (current is null)
+        {
+            item.TenantId = tenantId; item.UserId = ownerId; item.CreatedAt = DateTimeOffset.UtcNow; item.UpdatedAt = item.CreatedAt;
+            _db.CalendarEvents.Add(item);
+        }
+        else
+        {
+            current.Title = item.Title; current.StartTime = item.StartTime; current.EndTime = item.EndTime;
+            current.Location = item.Location; current.Description = item.Description; current.Organizer = item.Organizer;
+            current.Status = item.Status; current.ShowAs = item.ShowAs; current.Sequence = item.Sequence;
+            current.RecurrenceFrequency = item.RecurrenceFrequency; current.RecurrenceInterval = item.RecurrenceInterval;
+            current.RecurrenceUntil = item.RecurrenceUntil; current.IcalRaw = item.IcalRaw; current.UpdatedAt = DateTimeOffset.UtcNow;
+            item = current;
+            var old = await _db.CalendarEventAttendees.Where(a => a.TenantId == tenantId && a.EventId == current.Id).ToListAsync(ct);
+            _db.CalendarEventAttendees.RemoveRange(old);
+        }
+        foreach (var attendee in attendees) { attendee.TenantId = tenantId; attendee.EventId = item.Id; _db.CalendarEventAttendees.Add(attendee); }
+        await _db.SaveChangesAsync(ct);
+        return item;
+    }
+
+    public async Task<bool> DeleteDavEventAsync(Guid tenantId, Guid actorId, Guid ownerId, Guid eventId, CancellationToken ct = default)
+    {
+        AssertCollectionWriteAccess(tenantId, actorId, ownerId);
+        var item = await _db.CalendarEvents.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.UserId == ownerId && e.Id == eventId && e.DeletedAt == null, ct);
+        if (item is null) return false;
+        item.DeletedAt = DateTimeOffset.UtcNow; item.UpdatedAt = item.DeletedAt.Value;
+        item.Sequence++;
+        var attendees = await _db.CalendarEventAttendees.Where(a => a.TenantId == tenantId && a.EventId == eventId).ToListAsync(ct);
+        var mirrorIds = attendees.Where(a => a.MirroredEventId.HasValue).Select(a => a.MirroredEventId!.Value).ToList();
+        if (mirrorIds.Count > 0)
+        {
+            var mirrors = await _db.CalendarEvents.Where(e => e.TenantId == tenantId && mirrorIds.Contains(e.Id) && e.DeletedAt == null).ToListAsync(ct);
+            foreach (var mirror in mirrors) { mirror.DeletedAt = DateTimeOffset.UtcNow; mirror.UpdatedAt = mirror.DeletedAt.Value; }
+        }
+        _db.CalendarEventAttendees.RemoveRange(attendees);
+        await _db.SaveChangesAsync(ct); return true;
+    }
+
+    private void AssertCollectionWriteAccess(Guid tenantId, Guid actorId, Guid ownerId)
+    {
+        _auth.AssertActiveTenantMembership(tenantId, actorId);
+        _auth.AssertActiveTenantMembership(tenantId, ownerId);
+        var ownerEmail = _db.Users.Where(u => u.TenantId == tenantId && u.Id == ownerId && u.IsActive).Select(u => u.Email).FirstOrDefault();
+        var mailbox = ownerEmail is null ? null : _db.Mailboxes.FirstOrDefault(m => m.TenantId == tenantId && m.Kind == "user" && m.Address.ToLower() == ownerEmail.ToLower());
+        if (actorId != ownerId && mailbox is not null && _db.MailboxDelegates.Any(d => d.TenantId == tenantId && d.UserId == actorId && d.MailboxId == mailbox.Id && d.AccessLevel.ToLower() == "write")) return;
+        _auth.AssertMailboxAccess(tenantId, actorId, mailbox, requireWrite: true);
+    }
     public async Task<bool> ApplyInboundImipAsync(Guid tenantId, Guid organizerUserId, string organizerAddress, string senderAddress, string uid, string method, string? partStat, DateTimeOffset? proposedStart, DateTimeOffset? proposedEnd, CancellationToken ct = default)
     {
         if (!string.Equals(method, "REPLY", StringComparison.OrdinalIgnoreCase) && !string.Equals(method, "COUNTER", StringComparison.OrdinalIgnoreCase)) return false;
