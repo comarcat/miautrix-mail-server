@@ -6,6 +6,7 @@ param(
     [switch]$SkipTests,
     [switch]$RunMigrations,
     [switch]$DryRun,
+    [switch]$ForceRebuild,
     [switch]$Rollback,
     [switch]$RestoreDatabase,
     [switch]$Status,
@@ -16,17 +17,48 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $Repo = Split-Path -Parent $PSScriptRoot
+$BundledDotnet = Join-Path $env:TEMP 'miautrix-dotnet-sdk/dotnet.exe'
+if (Test-Path -LiteralPath $BundledDotnet) {
+    $pathDotnetVersion = (& dotnet --version 2>$null | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $pathDotnetVersion -notmatch '^10\.') {
+        $env:PATH = (Split-Path -Parent $BundledDotnet) + [IO.Path]::PathSeparator + $env:PATH
+    }
+}
 function Invoke-Checked([string]$Label, [scriptblock]$Action) {
     Write-Host "== $Label =="
     & $Action
     if ($LASTEXITCODE -ne 0) { throw "$Label failed with exit code $LASTEXITCODE" }
 }
-function Get-ReleaseId {
-    $version = Select-String -Path (Join-Path $Repo 'CHANGELOG.md') -Pattern '^## \[([^\]]+)\]' | Select-Object -First 1
+function Get-ReleaseVersion {
+    $version = Select-String -Path (Join-Path $Repo 'CHANGELOG.md') -Pattern '^## \[([^\]]+)\]' |
+        Where-Object { $_.Matches[0].Groups[1].Value -notmatch '^Unreleased' } | Select-Object -First 1
     if (-not $version) { throw 'Could not read top CHANGELOG version.' }
+    return $version.Matches[0].Groups[1].Value
+}
+function Get-ReleaseId {
+    $version = Get-ReleaseVersion
     $sha = (& git -C $Repo rev-parse --short HEAD).Trim()
     if ($LASTEXITCODE -ne 0 -or -not $sha) { throw 'HEAD is unavailable.' }
-    return "v$($version.Matches[0].Groups[1].Value)-$sha-$([DateTime]::UtcNow.ToString('yyyyMMddHHmm'))"
+    return "v$version-$sha-$([DateTime]::UtcNow.ToString('yyyyMMddHHmm'))"
+}
+function Get-ReleaseTreeHash {
+    $status = (& git -C $Repo status --porcelain --untracked-files=no -- . ':(exclude)graphify-out') -join "`n"
+    if ($LASTEXITCODE -ne 0) { throw 'git status failed while hashing the release tree.' }
+    $diff = (& git -C $Repo diff --binary HEAD -- . ':(exclude)graphify-out' | Out-String)
+    if ($LASTEXITCODE -ne 0) { throw 'git diff failed while hashing the release tree.' }
+    $bytes = [Text.Encoding]::UTF8.GetBytes($status + "`n" + $diff)
+    return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
+}
+function Test-ReleaseManifest([object]$Manifest, [string]$Head, [string]$TreeHash,
+    [string]$ArtifactPath, [string]$MigrationPath) {
+    if (-not $Manifest -or $Manifest.head -ne $Head -or $Manifest.treeHash -ne $TreeHash) { return $false }
+    if (-not (Test-Path -LiteralPath $ArtifactPath -PathType Leaf)) { return $false }
+    if ((Get-FileHash -Algorithm SHA256 -LiteralPath $ArtifactPath).Hash.ToLowerInvariant() -ne $Manifest.artifactSha256) { return $false }
+    if ($Manifest.migrationSha256) {
+        if (-not (Test-Path -LiteralPath $MigrationPath -PathType Leaf)) { return $false }
+        if ((Get-FileHash -Algorithm SHA256 -LiteralPath $MigrationPath).Hash.ToLowerInvariant() -ne $Manifest.migrationSha256) { return $false }
+    }
+    return $true
 }
 function Test-PublishLayout([string]$Path) {
     foreach ($file in @('app/Miautrix.Mail.Web','worker/Miautrix.Mail.Worker','cli/Miautrix.Mail.Cli','admin/index.html','webmail/index.html')) {
@@ -51,6 +83,17 @@ if ($LocalTest) {
         foreach ($d in @('app','worker')) { Set-Content (Join-Path $temp "$d/MiautrixLicensingClient.dll") 'test dll' }
         Set-Content (Join-Path $temp 'admin/index.html') 'admin'; Set-Content (Join-Path $temp 'webmail/index.html') 'webmail'
         Test-PublishLayout $temp
+        $artifactTest = Join-Path $temp 'release.tar.gz'
+        $migrationTest = Join-Path $temp 'migration-bundle'
+        Set-Content $artifactTest 'artifact'; Set-Content $migrationTest 'bundle'
+        $manifestTest = [pscustomobject]@{
+            head='abc123'; treeHash='tree'; artifactSha256=(Get-FileHash -Algorithm SHA256 $artifactTest).Hash.ToLowerInvariant()
+            migrationSha256=(Get-FileHash -Algorithm SHA256 $migrationTest).Hash.ToLowerInvariant()
+        }
+        if (-not (Test-ReleaseManifest $manifestTest 'abc123' 'tree' $artifactTest $migrationTest)) { throw 'Manifest matching test failed.' }
+        if (Test-ReleaseManifest $manifestTest 'different' 'tree' $artifactTest $migrationTest) { throw 'Manifest HEAD mismatch test failed.' }
+        Set-Content $artifactTest 'changed'
+        if (Test-ReleaseManifest $manifestTest 'abc123' 'tree' $artifactTest $migrationTest) { throw 'Manifest checksum mismatch test failed.' }
         Write-Host "Local release plan test passed: $id; publish layout is complete. No network was used."
     } finally { if (Test-Path $temp) { Remove-Item -LiteralPath $temp -Recurse -Force } }
     exit 0
@@ -82,8 +125,36 @@ if (-not $AllowDirty) {
 }
 $head = (& git -C $Repo rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0 -or -not $head) { throw 'HEAD is unknown.' }
-Invoke-Checked 'Build' { dotnet build (Join-Path $Repo 'Miautrix.Mail.sln') -warnaserror }
-if (-not $SkipTests) {
+$treeHash = Get-ReleaseTreeHash
+$sdkVersion = (& dotnet --version).Trim()
+if ($LASTEXITCODE -ne 0) { throw 'Could not read the .NET SDK version.' }
+$manifest = $null
+$reuse = $false
+if (-not $ForceRebuild) {
+    $manifests = Get-ChildItem (Join-Path $Repo 'publish') -Filter '*.manifest.json' -File -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTimeUtc -Descending
+    foreach ($candidate in $manifests) {
+        try { $candidateManifest = Get-Content -Raw $candidate.FullName | ConvertFrom-Json } catch { continue }
+        $candidateArtifact = Join-Path $Repo "publish/$($candidateManifest.releaseId).tar.gz"
+        $candidateMigration = Join-Path $Repo "publish/$($candidateManifest.releaseId)/migration-bundle"
+        if ($candidateManifest.sdkVersion -eq $sdkVersion -and
+            (Test-ReleaseManifest $candidateManifest $head $treeHash $candidateArtifact $candidateMigration)) {
+            $manifest = $candidateManifest; $reuse = $true; break
+        }
+    }
+}
+if ($reuse) {
+    $ReleaseId = $manifest.releaseId
+    Write-Host "Reusing dry-run artifact and migration bundle for $ReleaseId (HEAD/tree/checksums match); build and tests skipped."
+    $PublishRoot = Join-Path $Repo "publish/$ReleaseId"
+    $archive = Join-Path $Repo "publish/$ReleaseId.tar.gz"
+    $hash = $manifest.artifactSha256
+} else {
+    if ($ForceRebuild) { Write-Host 'ForceRebuild requested; rebuilding artifact and migration bundle.' }
+    else { Write-Host 'No matching dry-run manifest; building and testing a fresh release.' }
+    Invoke-Checked 'Build' { dotnet build (Join-Path $Repo 'Miautrix.Mail.sln') -warnaserror }
+}
+if (-not $reuse -and -not $SkipTests) {
     Invoke-Checked 'Unit tests' { dotnet test (Join-Path $Repo 'tests/Miautrix.Mail.UnitTests') }
     Invoke-Checked 'Security tests' { dotnet test (Join-Path $Repo 'tests/Miautrix.Mail.SecurityTests') }
     $db = $env:MIAUTRIX_DB_CONNECTION
@@ -95,10 +166,10 @@ if (-not $SkipTests) {
     Invoke-Checked 'Webmail tests' { pnpm --filter webmail test }
     Invoke-Checked 'Admin tests' { pnpm --filter admin test -- --run }
 }
+if (-not $reuse) {
 $PublishRoot = Join-Path $Repo "publish/$ReleaseId"
 if (Test-Path $PublishRoot) { throw "Publish output already exists: $PublishRoot" }
 New-Item -ItemType Directory -Path $PublishRoot -Force | Out-Null
-try {
     foreach ($pair in @(@('Web','src/Miautrix.Mail.Web/Miautrix.Mail.Web.csproj','app'),@('Worker','src/Miautrix.Mail.Worker/Miautrix.Mail.Worker.csproj','worker'),@('CLI','src/Miautrix.Mail.Cli/Miautrix.Mail.Cli.csproj','cli'))) {
         $dest = Join-Path $PublishRoot $pair[2]
         Invoke-Checked "Publish $($pair[0])" { dotnet publish (Join-Path $Repo $pair[1]) -c Release -r linux-x64 --self-contained true -o $dest }
@@ -108,16 +179,31 @@ try {
     Copy-Item (Join-Path $Repo 'admin/dist') (Join-Path $PublishRoot 'admin') -Recurse
     Copy-Item (Join-Path $Repo 'webmail/dist') (Join-Path $PublishRoot 'webmail') -Recurse
     Test-PublishLayout $PublishRoot
-    $version = (Select-String -Path (Join-Path $Repo 'CHANGELOG.md') -Pattern '^## \[([^\]]+)\]' |
-        Select-Object -First 1).Matches[0].Groups[1].Value
+    $version = Get-ReleaseVersion
     $metadata = @{ id=$ReleaseId; version=$version; gitSha=$head; builtAtUtc=[DateTime]::UtcNow.ToString('o') } | ConvertTo-Json
     Set-Content -Path (Join-Path $PublishRoot 'RELEASE.json') -Value $metadata -Encoding utf8
     $archive = Join-Path $Repo "publish/$ReleaseId.tar.gz"
-    tar -czf $archive -C (Split-Path $PublishRoot) $ReleaseId
+    $migrationPath = Join-Path $PublishRoot 'migration-bundle'
+    $previousDbConnection = $env:MIAUTRIX_DB_CONNECTION
+    $env:MIAUTRIX_DB_CONNECTION = 'Host=bundle-build.invalid;Database=unused;Username=unused'
+    try {
+        Invoke-Checked 'Build migration bundle' { dotnet ef migrations bundle --project (Join-Path $Repo 'src/Miautrix.Mail.Persistence') --startup-project (Join-Path $Repo 'src/Miautrix.Mail.Web') -r linux-x64 --self-contained --output $migrationPath }
+    } finally { $env:MIAUTRIX_DB_CONNECTION = $previousDbConnection }
+    $windowsTar = Join-Path $env:WINDIR 'System32/tar.exe'
+    if (-not (Test-Path $windowsTar)) { $windowsTar = (Get-Command tar.exe -ErrorAction Stop).Source }
+    & $windowsTar -czf $archive -C (Split-Path $PublishRoot) $ReleaseId
     if ($LASTEXITCODE -ne 0) { throw 'Artifact tar failed.' }
     $hash = (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLowerInvariant()
-    $remoteTmp = "/tmp/miautrix-release-$ReleaseId"
-    $scpOpts = @('-o','StrictHostKeyChecking=accept-new'); if ($SshKey) { $scpOpts += @('-o','BatchMode=yes','-i',$SshKey) }
+    $migrationHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $migrationPath).Hash.ToLowerInvariant()
+    $manifest = [ordered]@{ releaseId=$ReleaseId; head=$head; treeHash=$treeHash; sdkVersion=$sdkVersion;
+        timestampUtc=[DateTime]::UtcNow.ToString('o'); artifactSha256=$hash; migrationSha256=$migrationHash }
+    $manifestPath = Join-Path $Repo "publish/$ReleaseId.manifest.json"
+    Set-Content -LiteralPath $manifestPath -Value ($manifest | ConvertTo-Json) -Encoding utf8
+}
+$migrationPath = Join-Path $PublishRoot 'migration-bundle'
+$remoteTmp = "/tmp/miautrix-release-$ReleaseId"
+$scpOpts = @('-o','StrictHostKeyChecking=accept-new'); if ($SshKey) { $scpOpts += @('-o','BatchMode=yes','-i',$SshKey) }
+try {
     & ssh @($scpOpts + @("$TargetUser@$TargetIp", "mkdir -p '$remoteTmp'"))
     if ($LASTEXITCODE -ne 0) { throw 'Remote temporary directory creation failed.' }
     & scp @($scpOpts + @((Join-Path $PSScriptRoot 'lxc-release.sh'), "$TargetUser@$TargetIp`:$remoteTmp/lxc-release.sh"))
@@ -136,15 +222,7 @@ try {
     & ssh @($scpOpts + @("$TargetUser@$TargetIp", "$remote; bash lxc-release.sh backup --release-id '$ReleaseId'"))
     if ($LASTEXITCODE -ne 0) { throw 'Remote preflight or backup failed.' }
     if ($RunMigrations) {
-        # The design-time factory only needs a non-empty value; no connection is opened while bundling.
-        $previousDbConnection = $env:MIAUTRIX_DB_CONNECTION
-        $env:MIAUTRIX_DB_CONNECTION = 'Host=bundle-build.invalid;Database=unused;Username=unused'
-        try {
-            Invoke-Checked 'Build migration bundle' { dotnet ef migrations bundle --project (Join-Path $Repo 'src/Miautrix.Mail.Persistence') --startup-project (Join-Path $Repo 'src/Miautrix.Mail.Web') -r linux-x64 --self-contained --output (Join-Path $PublishRoot 'migration-bundle') }
-        } finally {
-            $env:MIAUTRIX_DB_CONNECTION = $previousDbConnection
-        }
-        & scp @($scpOpts + @((Join-Path $PublishRoot 'migration-bundle'), "$TargetUser@$TargetIp`:$remoteTmp/migration-bundle"))
+        & scp @($scpOpts + @($migrationPath, "$TargetUser@$TargetIp`:$remoteTmp/migration-bundle"))
         if ($LASTEXITCODE -ne 0) { throw 'Migration bundle upload failed.' }
         $migration = "cd '$remoteTmp'; bash lxc-release.sh migrate --bundle '$remoteTmp/migration-bundle'"
         & ssh @($scpOpts + @("$TargetUser@$TargetIp", $migration))

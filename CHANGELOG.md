@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased] — v2.6
+
+### Added
+- Rejected-log entries can create or open a disabled, pending-review sender-domain rejection rule in the Rule Designer.
+- Release dry runs save a checksummed artifact manifest and migration bundle for reuse when the commit and tracked tree are unchanged.
+
 ## [2.5.2] - 2026-12-12
 
 No migrations, no new `.env` settings. Handoff: `docs/HANDOFF-v2.5.2.md`.

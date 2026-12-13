@@ -145,6 +145,21 @@ public sealed class MailReviewController(MailReviewService service,
         catch (ResourceNotFoundException) { return NotFoundError("mail_review_not_found"); }
     }
 
+    [HttpPost("rejections/{id:guid}/block-sender-domain")]
+    public async Task<IResult> BlockRejectedSenderDomain(Guid id, CancellationToken ct)
+    {
+        try
+        {
+            var result = await service.BlockRejectedSenderDomainAsync(context.CurrentTenantId,
+                context.CurrentUserId, id, ct);
+            return result is null ? NotFoundError("mail_review_not_found") :
+                Results.Json(new ApiResponse<BlockRejectedDomainResult>(result), ApiJson.Options);
+        }
+        catch (ResourceNotFoundException) { return NotFoundError("mail_review_not_found"); }
+        catch (HostedSenderDomainException ex) { return BadRequestError(ex.Message); }
+        catch (InvalidOperationException ex) { return BadRequestError(ex.Message); }
+    }
+
     [HttpPost("ack")]
     public async Task<IResult> Acknowledge(CancellationToken ct)
     {

@@ -9,9 +9,9 @@ type PendingAction = { kind: 'release' | 'delete' | 'retry' | 'bounce-delete' |
   'bulk-delete' | 'bulk-release';
   id?: string } | null;
 
-interface SpamBouncesScreenProps { onBack: () => void }
+interface SpamBouncesScreenProps { onBack: () => void; onOpenRule: (rule: import('../types').MailFlowRuleItem) => void }
 
-export const SpamBouncesScreen: React.FC<SpamBouncesScreenProps> = ({ onBack }) => {
+export const SpamBouncesScreen: React.FC<SpamBouncesScreenProps> = ({ onBack, onOpenRule }) => {
   const [acknowledged, setAcknowledged] = useState(
     () => sessionStorage.getItem('mail-review-warning-ack') === 'yes',
   );
@@ -30,6 +30,7 @@ export const SpamBouncesScreen: React.FC<SpamBouncesScreenProps> = ({ onBack }) 
   const [to, setTo] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [pending, setPending] = useState<PendingAction>(null);
+  const [blockRejection, setBlockRejection] = useState<MailReviewRejection | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -86,6 +87,18 @@ export const SpamBouncesScreen: React.FC<SpamBouncesScreenProps> = ({ onBack }) 
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Action failed.');
       setPending(null);
+    }
+  };
+
+  const blockSenderDomain = async () => {
+    if (!blockRejection) return;
+    try {
+      const response = await apiClient.blockRejectedSenderDomain(blockRejection.id);
+      setBlockRejection(null);
+      onOpenRule(response.data.rule);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Sender domain could not be blocked.');
+      setBlockRejection(null);
     }
   };
 
@@ -200,12 +213,14 @@ export const SpamBouncesScreen: React.FC<SpamBouncesScreenProps> = ({ onBack }) 
           </tbody></>}
           {tab === 'rejections' && <>
             <thead><tr><th>Time</th><th>Stage</th><th>Reason</th><th>Reply</th>
-              <th>Remote IP</th><th>MAIL FROM</th><th>RCPT TO</th><th>Rule</th></tr></thead>
+              <th>Remote IP</th><th>MAIL FROM</th><th>RCPT TO</th><th>Rule</th><th>Actions</th></tr></thead>
             <tbody>{rejections.map(item => <tr key={item.id}>
               <td>{new Date(item.occurred_at).toLocaleString()}</td>
               <td>{item.stage}</td><td>{item.reason}</td><td>{item.reply_code}</td>
               <td>{item.remote_ip}</td><td>{item.mail_from}</td>
-              <td>{item.rcpt_to}</td><td>{item.rule_name}</td></tr>)}
+              <td>{item.rcpt_to}</td><td>{item.rule_name}</td><td>
+                <button className="btn btn-secondary" disabled={!item.mail_from || !item.mail_from.includes('@')}
+                  onClick={() => setBlockRejection(item)}>Block sender domain</button></td></tr>)}
           </tbody></>}
         </table></div>}
     </div>
@@ -225,6 +240,9 @@ export const SpamBouncesScreen: React.FC<SpamBouncesScreenProps> = ({ onBack }) 
       message={actionMessage} tone="danger" confirmLabel="Confirm"
       requireText={pending?.kind === 'bulk-delete' ? 'DELETE' : undefined}
       onConfirm={runAction} onCancel={() => setPending(null)} />
+    <ConfirmDialog open={Boolean(blockRejection)} title="Create rule draft"
+      message={blockRejection ? <>Create a disabled rule to reject mail from <strong>{blockRejection.mail_from?.split('@').pop()?.replace(/[<>]/g, '')}</strong>? You can review and enable it in the Rule Designer.</> : ''}
+      confirmLabel="Create draft" onConfirm={blockSenderDomain} onCancel={() => setBlockRejection(null)} />
     {detail && <div className="modal-backdrop" data-testid="mail-review-preview">
       <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="preview-title">
         <div className="modal-header"><h2 className="modal-title" id="preview-title">{detailTitle}</h2>

@@ -140,7 +140,10 @@ export const App: React.FC = () => {
       case 'quarantine':
         return <QuarantineScreen domainFilter={selectedDomain} />;
       case 'mail-review':
-        return <SpamBouncesScreen onBack={() => setActiveScreen('dashboard')} />;
+        return <SpamBouncesScreen onBack={() => setActiveScreen('dashboard')} onOpenRule={(rule) => {
+          setEditingRule(rule);
+          setActiveScreen('rule-designer');
+        }} />;
       case 'logs':
         return <LogsScreen />;
       case 'reports':
