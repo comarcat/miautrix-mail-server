@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased] — v2.6
+
+- Add direction-aware schema validation and outbound rules contract documentation.
+
 ## [2.5.2] - 2026-12-12
 
 No migrations, no new `.env` settings. Handoff: `docs/HANDOFF-v2.5.2.md`.

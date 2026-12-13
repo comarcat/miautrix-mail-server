@@ -27,7 +27,7 @@ public sealed class MailFlowEngine : IMailFlowEngine
     }
 
     public async Task<RuleSimulationResultV1> SimulateRulesAsync(Guid tenantId, RuleSampleV1 sample,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, string direction = "inbound")
     {
         var recipientDomain = sample.Recipient.Split('@').LastOrDefault()?.Trim();
         var domainId = recipientDomain is null ? null : await _dbContext.Domains.AsNoTracking()
@@ -35,7 +35,7 @@ public sealed class MailFlowEngine : IMailFlowEngine
             .Select(domain => (Guid?)domain.Id).FirstOrDefaultAsync(cancellationToken);
         sample = sample with { RecipientIsInternal = domainId is not null, RecipientDomainId = domainId };
         var entities = await _dbContext.MailFlowRules.AsNoTracking()
-            .Where(rule => rule.TenantId == tenantId && rule.IsEnabled && !rule.PendingReview && rule.Direction == "inbound" && (rule.DomainId == null || rule.DomainId == domainId))
+            .Where(rule => rule.TenantId == tenantId && rule.IsEnabled && !rule.PendingReview && rule.Direction == direction && (rule.DomainId == null || rule.DomainId == domainId))
             .OrderBy(rule => rule.Priority).ThenBy(rule => rule.CreatedAt).ThenBy(rule => rule.Id).ToListAsync(cancellationToken);
         return EvaluateRules(entities.Select(ToContract).ToList(), sample, _logger);
     }
