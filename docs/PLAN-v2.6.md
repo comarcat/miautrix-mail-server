@@ -196,3 +196,7 @@ Answered 2026-12-12:
 - **E7:** the PWA moves to v2.7 with a new mobile-first UI.
 
 No open questions. Waiting for the owner's GO, starting with v2.5.2.
+
+## Next: v2.7 (noted 2026-12-12)
+
+v2.7 is a **general webmail redesign**: a new mobile-first UI for the whole webmail, and on top of it the installable PWA (E7). It needs its own plan and owner design review before any work starts.
