@@ -55,7 +55,8 @@ public sealed record CalendarEventDto(
     string? RecurrenceFrequency = null,
     int RecurrenceInterval = 1,
     DateTimeOffset? RecurrenceUntil = null,
-    IReadOnlyList<CalendarAttendeeDto>? Attendees = null);
+    IReadOnlyList<CalendarAttendeeDto>? Attendees = null,
+    bool ExternallyEdited = false);
 
 public sealed record DirectoryParticipantDto(
     Guid UserId,

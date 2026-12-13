@@ -46,6 +46,7 @@ export const CalendarEventDialog: React.FC<CalendarEventDialogProps> = ({
       </div>
 
       <div style={{ overflowY: 'auto', padding: '16px 18px', display: 'grid', gap: '8px' }}>
+        {event.externallyEdited && <p role="status" style={{ margin: 0, fontSize: '13px', color: 'var(--neutral-label)' }}>Editado en un cliente externo</p>}
         {detailsVisible ? (
           <>
             <p style={{ margin: 0, fontSize: '13px', color: 'var(--neutral-body)' }}>
@@ -132,7 +133,7 @@ export const CalendarEventDialog: React.FC<CalendarEventDialogProps> = ({
       <div className="wm-modal-footer">
         <span />
         <div style={{ display: 'flex', gap: '6px' }}>
-          {canEdit && (
+          {canEdit && !event.externallyEdited && (
             <>
               <button type="button" className="btn btn-secondary" style={{ padding: '4px 10px', fontSize: '12px' }} onClick={() => onResend(event)}>
                 Resend invitations

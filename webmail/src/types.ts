@@ -150,6 +150,7 @@ export interface CalendarEvent {
   recurrenceFrequency?: 'none' | 'daily' | 'weekly' | 'monthly' | null;
   recurrenceInterval?: number;
   recurrenceUntil?: string | null;
+  externallyEdited?: boolean;
 }
 
 export interface DirectoryParticipant {
