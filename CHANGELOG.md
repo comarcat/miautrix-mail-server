@@ -4,7 +4,7 @@ All notable changes to this project are documented here.
 
 ## [2.6.0] - 2026-12-13
 
-Four expansion migrations: deploy with `-RunMigrations` — `V26_AuthLockout`, `V26_CalendarDavExpand`, `V26_UserMfa`, and `V26_DeviceCredentialsExpand`. No new or changed `.env` settings.
+Four expansion migrations: deploy with `-RunMigrations` — `V26_AuthLockout`, `V26_CalendarDavExpand`, `V26_UserMfa`, and `V26_DeviceCredentialsExpand`. No new or changed `.env` settings. Handoff: `docs/HANDOFF-v2.6.md`.
 
 **Owner steps:** Configure nginx to forward the Cloudflare Tunnel's `X-Forwarded-Proto` and proxy `/.well-known/caldav` and `/dav/` to the app; see [CALDAV.md](docs/CALDAV.md) and [DEPLOYMENT.md](docs/DEPLOYMENT.md). Optional CalDAV DNS SRV/TXT records are documented in `docs/CALDAV.md`. Keep the Data Protection key ring persistent across releases: with production `MIAUTRIX_STORAGE_DIR=/opt/miautrix-mail/mail_data`, the app writes `/opt/miautrix-mail/mail_data/data-protection-keyring`, outside the release directory. Users in MFA-enforced domains will be prompted to enroll TOTP at their next login.
 
@@ -28,6 +28,7 @@ Four expansion migrations: deploy with `-RunMigrations` — `V26_AuthLockout`, `
 - DAV request limits are per Web process; outbound mail-flow rules do not have a dry-run mode yet.
 
 ### Security
+- **MFA and lockout were not enforced before 2.6:** the web login accepted a password without checking the TOTP code, and the admin's per-domain "MFA enforced" and lockout settings were stored but never applied. Both are now enforced (lockout also on IMAP, SMTP and DAV).
 - Webmail MFA enrollment and login use TOTP, recovery codes, replay protection, encrypted secrets, and audited administrator reset. MFA enforcement remains audit-only on IMAP, SMTP, and DAV.
 - Shared IMAP, SMTP, and CalDAV credential validation adds persisted lockout; IP and DAV rate limits are per process.
 
