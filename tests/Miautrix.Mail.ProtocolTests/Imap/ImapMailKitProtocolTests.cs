@@ -174,6 +174,9 @@ public sealed class ImapMailKitListenerFixture : IAsyncLifetime
 
     private sealed class AllowTestMailboxAccess : ITenantAuthorizationHelper
     {
+        public void AssertActiveTenantMembership(Guid tenantId, Guid userId) { }
+        public void AssertTenantOwnerOrAdmin(Guid tenantId, Guid userId) { }
+        public Miautrix.Mail.Domain.Contact AuthorizePersonalContact(Guid tenantId, Guid userId, Miautrix.Mail.Domain.Contact? contact) => contact!;
         public TResource AuthorizeAccess<TResource>(Guid currentTenantId, Guid currentUserId, TResource? resource, string requiredPermissionCode) where TResource : TenantScopedEntityBase => resource!;
         public void AssertPermission(Guid tenantId, Guid userId, string permissionCode) { }
         public void AssertMailboxAccess(Guid tenantId, Guid userId, Mailbox? mailbox, bool requireWrite) { if (mailbox is null) throw new ResourceNotFoundException(); }

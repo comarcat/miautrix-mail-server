@@ -15,6 +15,8 @@ public class LastOwnerDemotionException : InvalidOperationException
 
 public interface IPermissionRepository
 {
+    bool IsActiveTenantMember(Guid tenantId, Guid userId);
+    bool IsTenantOwnerOrAdmin(Guid tenantId, Guid userId);
     bool HasPermission(Guid tenantId, Guid userId, string permissionCode);
     int GetTenantOwnerCount(Guid tenantId);
     bool IsUserTenantOwner(Guid tenantId, Guid userId);
@@ -25,6 +27,9 @@ public interface IPermissionRepository
 
 public interface ITenantAuthorizationHelper
 {
+    void AssertActiveTenantMembership(Guid tenantId, Guid userId);
+    void AssertTenantOwnerOrAdmin(Guid tenantId, Guid userId);
+    Contact AuthorizePersonalContact(Guid tenantId, Guid userId, Contact? contact);
     TResource AuthorizeAccess<TResource>(
         Guid currentTenantId,
         Guid currentUserId,
@@ -105,9 +110,64 @@ public sealed class TenantAuthorizationHelper : ITenantAuthorizationHelper
         }
     }
 
+    public void AssertActiveTenantMembership(Guid tenantId, Guid userId)
+    {
+        if (_permissionRepo.IsActiveTenantMember(tenantId, userId))
+        {
+            return;
+        }
+
+        _eventSink.RecordEvent(
+            tenantId,
+            userId,
+            SecurityEventCodes.AuthPrivilegeEscalation,
+            $"Tenant membership denied for user {userId} in tenant {tenantId}");
+        throw new ResourceNotFoundException();
+    }
+
+    public Contact AuthorizePersonalContact(Guid tenantId, Guid userId, Contact? contact)
+    {
+        if (contact is null || contact.TenantId != tenantId || contact.UserId != userId || !_permissionRepo.IsActiveTenantMember(tenantId, userId))
+        {
+            _eventSink.RecordEvent(
+                tenantId,
+                userId,
+                SecurityEventCodes.AuthPrivilegeEscalation,
+                $"Personal contact access denied for user {userId} in tenant {tenantId}");
+            throw new ResourceNotFoundException();
+        }
+
+        return contact;
+    }
+
+    public void AssertTenantOwnerOrAdmin(Guid tenantId, Guid userId)
+    {
+        if (_permissionRepo.IsTenantOwnerOrAdmin(tenantId, userId))
+        {
+            return;
+        }
+
+        _eventSink.RecordEvent(
+            tenantId,
+            userId,
+            SecurityEventCodes.AuthPrivilegeEscalation,
+            $"Tenant administrator access denied for user {userId} in tenant {tenantId}");
+        throw new ResourceNotFoundException();
+    }
+
     public void AssertMailboxAccess(Guid tenantId, Guid userId, Mailbox? mailbox, bool requireWrite)
     {
-        if (mailbox is null || mailbox.TenantId != tenantId)
+        if (mailbox is null)
+        {
+            _eventSink.RecordEvent(
+                tenantId,
+                userId,
+                SecurityEventCodes.AuthLoginFailed,
+                $"Mailbox access denied for user {userId} in tenant {tenantId}");
+            throw new ResourceNotFoundException();
+        }
+
+        if (mailbox.TenantId != tenantId)
         {
             AuthorizeAccess(tenantId, userId, mailbox, requireWrite ? "mailbox.update" : "mailbox.read");
             return;

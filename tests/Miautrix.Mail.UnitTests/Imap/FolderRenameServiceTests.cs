@@ -55,6 +55,9 @@ public sealed class FolderRenameServiceTests
 
     private sealed class AllowMailboxAccess : ITenantAuthorizationHelper
     {
+        public void AssertActiveTenantMembership(Guid tenantId, Guid userId) { }
+        public void AssertTenantOwnerOrAdmin(Guid tenantId, Guid userId) { }
+        public Miautrix.Mail.Domain.Contact AuthorizePersonalContact(Guid tenantId, Guid userId, Miautrix.Mail.Domain.Contact? contact) => contact!;
         public TResource AuthorizeAccess<TResource>(Guid currentTenantId, Guid currentUserId, TResource? resource, string requiredPermissionCode) where TResource : TenantScopedEntityBase => resource!;
         public void AssertPermission(Guid tenantId, Guid userId, string permissionCode) { }
         public void AssertMailboxAccess(Guid tenantId, Guid userId, Mailbox? mailbox, bool requireWrite) { if (mailbox is null) throw new ResourceNotFoundException(); }
@@ -63,6 +66,8 @@ public sealed class FolderRenameServiceTests
 
     private sealed class NoopPermissions : IPermissionRepository
     {
+        public bool IsActiveTenantMember(Guid tenantId, Guid userId) => true;
+        public bool IsTenantOwnerOrAdmin(Guid tenantId, Guid userId) => false;
         public bool HasPermission(Guid tenantId, Guid userId, string permissionCode) => false;
         public int GetTenantOwnerCount(Guid tenantId) => 0;
         public bool IsUserTenantOwner(Guid tenantId, Guid userId) => false;

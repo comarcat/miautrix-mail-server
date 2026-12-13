@@ -193,14 +193,29 @@ public sealed class ImapUidStabilityTests
 
         Folder Folder(Guid id, string name, string role, uint uidNext, uint validity) => new()
         {
-            Id = id, TenantId = tenantId, MailboxId = mailboxId, Name = name, Role = role, UidNext = uidNext, UidValidity = validity
+            Id = id,
+            TenantId = tenantId,
+            MailboxId = mailboxId,
+            Name = name,
+            Role = role,
+            UidNext = uidNext,
+            UidValidity = validity
         };
 
         Message Message(Guid id, Guid folderId, uint uid, string subject, string flags) => new()
         {
-            Id = id, TenantId = tenantId, MailboxId = mailboxId, FolderId = folderId, Uid = uid,
-            Sender = "sender@example.test", Recipient = address, Subject = subject, Flags = flags,
-            Date = DateTimeOffset.UtcNow, ContentHash = "hash-" + id.ToString("N"), StoragePath = "/message.eml"
+            Id = id,
+            TenantId = tenantId,
+            MailboxId = mailboxId,
+            FolderId = folderId,
+            Uid = uid,
+            Sender = "sender@example.test",
+            Recipient = address,
+            Subject = subject,
+            Flags = flags,
+            Date = DateTimeOffset.UtcNow,
+            ContentHash = "hash-" + id.ToString("N"),
+            StoragePath = "/message.eml"
         };
     }
 
@@ -229,6 +244,9 @@ public sealed class ImapUidStabilityTests
 
     private sealed class AllowAuthorization : ITenantAuthorizationHelper
     {
+        public void AssertActiveTenantMembership(Guid tenantId, Guid userId) { }
+        public void AssertTenantOwnerOrAdmin(Guid tenantId, Guid userId) { }
+        public Miautrix.Mail.Domain.Contact AuthorizePersonalContact(Guid tenantId, Guid userId, Miautrix.Mail.Domain.Contact? contact) => contact!;
         public TResource AuthorizeAccess<TResource>(Guid currentTenantId, Guid currentUserId, TResource? resource, string requiredPermissionCode) where TResource : TenantScopedEntityBase => resource!;
         public void AssertPermission(Guid tenantId, Guid userId, string permissionCode) { }
         public void AssertMailboxAccess(Guid tenantId, Guid userId, Mailbox? mailbox, bool requireWrite) { if (mailbox is null) throw new ResourceNotFoundException(); }

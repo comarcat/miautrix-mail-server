@@ -10,6 +10,8 @@ public class IsolationTests
 {
     private class MockPermissionRepo : IPermissionRepository
     {
+        public bool IsActiveTenantMember(Guid tenantId, Guid userId) => true;
+        public bool IsTenantOwnerOrAdmin(Guid tenantId, Guid userId) => true;
         public bool HasPermission(Guid tenantId, Guid userId, string permissionCode)
         {
             return permissionCode != "forbidden.action";
@@ -143,6 +145,8 @@ public class IsolationTests
 
     private sealed class RoleOnlyPermissionRepo : IPermissionRepository
     {
+        public bool IsActiveTenantMember(Guid tenantId, Guid userId) => true;
+        public bool IsTenantOwnerOrAdmin(Guid tenantId, Guid userId) => true;
         public bool HasPermission(Guid tenantId, Guid userId, string permissionCode) => true;
         public int GetTenantOwnerCount(Guid tenantId) => 1;
         public bool IsUserTenantOwner(Guid tenantId, Guid userId) => true;
@@ -153,6 +157,8 @@ public class IsolationTests
 
     private sealed class DelegatePermissionRepo(string? access) : IPermissionRepository
     {
+        public bool IsActiveTenantMember(Guid tenantId, Guid userId) => true;
+        public bool IsTenantOwnerOrAdmin(Guid tenantId, Guid userId) => false;
         public bool HasPermission(Guid tenantId, Guid userId, string permissionCode) => false;
         public int GetTenantOwnerCount(Guid tenantId) => 0;
         public bool IsUserTenantOwner(Guid tenantId, Guid userId) => false;

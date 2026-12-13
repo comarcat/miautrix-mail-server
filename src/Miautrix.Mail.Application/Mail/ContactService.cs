@@ -20,11 +20,13 @@ public sealed class ContactService : IContactService
     {
         var userEmail = await AssertUserContactAccessAsync(tenantId, userId, cancellationToken);
 
-        var personal = await _db.Contacts
+        var personalRows = await _db.Contacts
             .Where(c => c.TenantId == tenantId && c.UserId == userId)
             .OrderBy(c => c.Name)
-            .Select(c => ToDto(c, "personal"))
             .ToListAsync(cancellationToken);
+        var personal = personalRows
+            .Select(c => ToDto(_auth.AuthorizePersonalContact(tenantId, userId, c), "personal"))
+            .ToList();
 
         var directoryDomain = GetDomainPart(userEmail);
 
@@ -109,11 +111,8 @@ public sealed class ContactService : IContactService
     public async Task<ContactDto?> UpdateContactAsync(Guid tenantId, Guid userId, Guid contactId, ContactRequest request, CancellationToken cancellationToken = default)
     {
         await AssertUserContactAccessAsync(tenantId, userId, cancellationToken);
-        var contact = await _db.Contacts.FirstOrDefaultAsync(c => c.TenantId == tenantId && c.UserId == userId && c.Id == contactId, cancellationToken);
-        if (contact is null)
-        {
-            return null;
-        }
+        var contact = _auth.AuthorizePersonalContact(tenantId, userId,
+            await _db.Contacts.FirstOrDefaultAsync(c => c.Id == contactId, cancellationToken));
 
         Apply(contact, request, DateTimeOffset.UtcNow);
         await _db.SaveChangesAsync(cancellationToken);
@@ -123,19 +122,7 @@ public sealed class ContactService : IContactService
     public async Task<ContactDto?> UpdateDirectoryContactAsync(Guid tenantId, Guid userId, Guid contactId, ContactRequest request, CancellationToken cancellationToken = default)
     {
         var userDomain = GetDomainPart(await AssertUserContactAccessAsync(tenantId, userId, cancellationToken));
-        var canEditDirectory = await _db.Memberships
-            .Where(m => m.TenantId == tenantId && m.UserId == userId && m.RoleId.HasValue)
-            .Join(
-                _db.Roles.Where(r => r.TenantId == tenantId && (r.Code == "owner" || r.Code == "admin")),
-                m => m.RoleId!.Value,
-                r => r.Id,
-                (_, _) => true)
-            .AnyAsync(cancellationToken);
-
-        if (!canEditDirectory)
-        {
-            throw new ResourceNotFoundException();
-        }
+        _auth.AssertTenantOwnerOrAdmin(tenantId, userId);
 
         var directoryDomain = userDomain;
 
@@ -163,11 +150,8 @@ public sealed class ContactService : IContactService
     public async Task<bool> DeleteContactAsync(Guid tenantId, Guid userId, Guid contactId, CancellationToken cancellationToken = default)
     {
         await AssertUserContactAccessAsync(tenantId, userId, cancellationToken);
-        var contact = await _db.Contacts.FirstOrDefaultAsync(c => c.TenantId == tenantId && c.UserId == userId && c.Id == contactId, cancellationToken);
-        if (contact is null)
-        {
-            return false;
-        }
+        var contact = _auth.AuthorizePersonalContact(tenantId, userId,
+            await _db.Contacts.FirstOrDefaultAsync(c => c.Id == contactId, cancellationToken));
 
         _db.Contacts.Remove(contact);
         await _db.SaveChangesAsync(cancellationToken);
@@ -176,6 +160,7 @@ public sealed class ContactService : IContactService
 
     private async Task<string> AssertUserContactAccessAsync(Guid tenantId, Guid userId, CancellationToken cancellationToken)
     {
+        _auth.AssertActiveTenantMembership(tenantId, userId);
         var userEmail = await _db.Users
             .Where(u => u.TenantId == tenantId && u.Id == userId)
             .Select(u => u.Email)
