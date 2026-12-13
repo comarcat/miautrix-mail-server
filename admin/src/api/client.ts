@@ -42,6 +42,7 @@ import {
   AliasItem,
   ReportSummary,
   IdentityStatus,
+  MfaUserStatus,
 } from '../types';
 
 const guidPattern =
@@ -862,6 +863,14 @@ export class AdminApiClient {
 
   async getIdentityStatus(): Promise<ApiResponse<IdentityStatus>> {
     return this.request<ApiResponse<IdentityStatus>>('/admin/identity/status');
+  }
+
+  async getMfaUsers(): Promise<ApiResponse<MfaUserStatus[]>> {
+    return this.request<ApiResponse<MfaUserStatus[]>>('/admin/identity/mfa-users');
+  }
+
+  async resetUserMfa(userId: string): Promise<void> {
+    await this.request<void>(`/users/${encodeURIComponent(userId)}/mfa/reset`, { method: 'POST' });
   }
 
   async downloadReport(range: string, format: 'csv' | 'json'): Promise<void> {

@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Added
 - Added Ical.Net based CalDAV event mapping, original iCalendar retention, and a read-only webmail indicator for externally edited recurrence.
+- Real TOTP MFA for webmail login, including replay protection, one-time recovery codes, enforced-domain enrollment, per-user encrypted secrets, and audited admin reset.
 - CalDAV discovery, principal/home/collection PROPFIND, OPTIONS, collection property updates, and XXE-safe bounded DAV XML handling.
 - CalDAV client discovery and deployment guidance, Apple profile payload, and inbound authenticated iMIP REPLY/COUNTER processing.
 - Shared IMAP, SMTP and CalDAV credential validation with persisted lockout, MFA audit-only events, DAV Basic auth over TLS, and central secret redaction.

@@ -98,6 +98,24 @@ public class User : TenantScopedEntityBase
     public int FailedLoginCount { get; set; }
     public DateTimeOffset? LockedUntil { get; set; }
 }
+
+public class UserMfa
+{
+    public Guid TenantId { get; set; }
+    public Guid UserId { get; set; }
+    public string TotpSecretEncrypted { get; set; } = string.Empty;
+    public DateTimeOffset? EnabledAt { get; set; }
+    public long LastUsedStep { get; set; } = -1;
+}
+
+public class UserMfaRecoveryCode
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    public Guid UserId { get; set; }
+    public string CodeHash { get; set; } = string.Empty;
+    public DateTimeOffset? UsedAt { get; set; }
+}
 public class UserCredential : TenantScopedEntityBase
 {
     public Guid UserId { get; set; }

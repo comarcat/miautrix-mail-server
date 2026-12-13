@@ -116,11 +116,16 @@ public sealed class AdminReportsApiTests(WebApplicationFactory<Miautrix.Mail.Web
     }
 
     private static Task<int> InsertQueueItemAsync(
-        AppDbContext db, Guid tenantId, QueueDirection direction, string status, int attempts, DateTimeOffset createdAt) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"""
+        AppDbContext db, Guid tenantId, QueueDirection direction, string status, int attempts, DateTimeOffset createdAt)
+    {
+        // Keep the pending report fixture out of any background sender's due window so the
+        // test result depends only on its seeded CreatedAt values.
+        var nextAttemptAt = status == "Pending" ? DateTimeOffset.UtcNow.AddDays(30) : createdAt;
+        return db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO smtp_queue (id, tenant_id, created_at, updated_at, direction, sender, recipient, raw_message,
                 status, attempts, next_attempt_at, last_attempt_at)
             VALUES ({Guid.NewGuid()}, {tenantId}, {createdAt}, {createdAt}, {direction.ToString()}, 'sender@test.local',
-                'recipient@test.local', '', {status}, {attempts}, {createdAt}, {createdAt})
+                'recipient@test.local', '', {status}, {attempts}, {nextAttemptAt}, {createdAt})
             """);
+    }
 }

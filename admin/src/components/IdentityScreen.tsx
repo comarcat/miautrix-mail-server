@@ -1,16 +1,24 @@
 import React, { useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
-import { IdentityStatus } from '../types';
+import { IdentityStatus, MfaUserStatus } from '../types';
 
 export const IdentityScreen: React.FC = () => {
   const [status, setStatus] = useState<IdentityStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [users, setUsers] = useState<MfaUserStatus[]>([]);
+  const [resetTarget, setResetTarget] = useState<MfaUserStatus | null>(null);
 
   useEffect(() => {
-    apiClient.getIdentityStatus()
-      .then((response) => setStatus(response.data))
+    Promise.all([apiClient.getIdentityStatus(), apiClient.getMfaUsers()])
+      .then(([identity, mfaUsers]) => { setStatus(identity.data); setUsers(mfaUsers.data); })
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'Unable to load identity status.'));
   }, []);
+
+  const resetMfa = async () => {
+    if (!resetTarget) return;
+    try { await apiClient.resetUserMfa(resetTarget.user_id); setUsers((current) => current.map((user) => user.user_id === resetTarget.user_id ? { ...user, enabled: false, enabled_at: null } : user)); setResetTarget(null); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'Unable to reset MFA.'); }
+  };
 
   const metrics = [
     ['Local Accounts', status?.local_accounts],
@@ -67,6 +75,13 @@ export const IdentityScreen: React.FC = () => {
           </div>
         </div>
       </div>
+      <div className="card" style={{ marginTop: 20 }}>
+        <h2 className="card-title">User MFA</h2>
+        <div className="table-container"><table><thead><tr><th>User</th><th>Status</th><th>Enabled</th><th>Action</th></tr></thead><tbody>
+          {users.map((user) => <tr key={user.user_id}><td>{user.email}</td><td>{user.enabled ? 'Enabled' : 'Not enrolled'}</td><td>{user.enabled_at ? new Date(user.enabled_at).toLocaleDateString() : '—'}</td><td>{user.enabled && <button className="btn btn-secondary" onClick={() => setResetTarget(user)}>Reset MFA</button>}</td></tr>)}
+        </tbody></table></div>
+      </div>
+      {resetTarget && <div className="modal-backdrop" role="presentation"><div className="modal" role="dialog" aria-modal="true" aria-labelledby="mfa-reset-title"><h2 id="mfa-reset-title">Reset MFA?</h2><p>Remove MFA for {resetTarget.email}. They will need to enroll again if their domain requires it.</p><button className="btn btn-secondary" onClick={() => setResetTarget(null)}>Cancel</button><button className="btn btn-primary" onClick={() => void resetMfa()}>Reset MFA</button></div></div>}
     </div>
   );
 };

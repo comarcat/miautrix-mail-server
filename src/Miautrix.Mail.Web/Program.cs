@@ -150,6 +150,7 @@ public class Program
         builder.Services.AddScoped<SieveCompiler>();
         builder.Services.AddScoped<SieveScriptService>();
         builder.Services.AddScoped<IAuthService, AuthService>();
+        builder.Services.AddScoped<IMfaService, MfaService>();
         builder.Services.AddScoped<IAdminService, AdminService>();
         builder.Services.AddScoped<MailReviewService>();
         builder.Services.AddScoped<IRejectionStats, RejectionStats>();

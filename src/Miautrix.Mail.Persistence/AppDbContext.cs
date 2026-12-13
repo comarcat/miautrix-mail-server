@@ -113,6 +113,8 @@ public class AppDbContext : DbContext
     public DbSet<DomainEntity> Domains => Set<DomainEntity>();
     public DbSet<User> Users => Set<User>();
     public DbSet<UserCredential> UserCredentials => Set<UserCredential>();
+    public DbSet<UserMfa> UserMfa => Set<UserMfa>();
+    public DbSet<UserMfaRecoveryCode> UserMfaRecoveryCodes => Set<UserMfaRecoveryCode>();
     public DbSet<UserIdentity> UserIdentities => Set<UserIdentity>();
     public DbSet<IdentityProvider> IdentityProviders => Set<IdentityProvider>();
     public DbSet<IdentityProviderGroup> IdentityProviderGroups => Set<IdentityProviderGroup>();
@@ -170,8 +172,8 @@ public class AppDbContext : DbContext
     public DbSet<IdempotencyKey> IdempotencyKeys => Set<IdempotencyKey>();
     public DbSet<Deploy> Deploys => Set<Deploy>();
 
-    #pragma warning disable CS0618 // Legacy empty shell sets retained for backwards compatibility.
-    #pragma warning restore CS0618
+#pragma warning disable CS0618 // Legacy empty shell sets retained for backwards compatibility.
+#pragma warning restore CS0618
     public DbSet<InstallationLicense> InstallationLicenses => Set<InstallationLicense>();
     public DbSet<InstallationLicenseEvent> InstallationLicenseEvents => Set<InstallationLicenseEvent>();
 
@@ -258,6 +260,28 @@ public class AppDbContext : DbContext
         });
 
         ConfigureTenantScoped<UserCredential>(modelBuilder, "user_credentials");
+        modelBuilder.Entity<UserMfa>(entity =>
+        {
+            entity.ToTable("user_mfa");
+            entity.HasKey(x => new { x.TenantId, x.UserId });
+            entity.Property(x => x.TenantId).HasColumnName("tenant_id");
+            entity.Property(x => x.UserId).HasColumnName("user_id");
+            entity.Property(x => x.TotpSecretEncrypted).HasColumnName("totp_secret_encrypted").IsRequired();
+            entity.Property(x => x.EnabledAt).HasColumnName("enabled_at");
+            entity.Property(x => x.LastUsedStep).HasColumnName("last_used_step").HasDefaultValue(-1L);
+        });
+        modelBuilder.Entity<UserMfaRecoveryCode>(entity =>
+        {
+            entity.ToTable("user_mfa_recovery_codes");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasColumnName("id");
+            entity.Property(x => x.TenantId).HasColumnName("tenant_id").IsRequired();
+            entity.Property(x => x.UserId).HasColumnName("user_id").IsRequired();
+            entity.Property(x => x.CodeHash).HasColumnName("code_hash").IsRequired();
+            entity.Property(x => x.UsedAt).HasColumnName("used_at");
+            entity.HasIndex(x => x.TenantId).HasDatabaseName("idx_user_mfa_recovery_codes_tenant_id");
+            entity.HasIndex(x => new { x.TenantId, x.UserId, x.UsedAt }).HasDatabaseName("idx_user_mfa_recovery_codes_user_used");
+        });
         modelBuilder.Entity<UserCredential>(entity =>
         {
             entity.Property(e => e.UserId).HasColumnName("user_id");
