@@ -52,12 +52,28 @@ public sealed class CalendarDavMigrationTests
             var mirror = await db.CalendarEvents.IgnoreQueryFilters().SingleAsync(x => x.Id == mirrorId);
             Assert.Equal(result.Uid, mirror.Uid);
             var originalEtag = result.Etag;
+
+            // Simulate an insert from v2.5.2, whose EF model does not send the V26 columns.
+            var rollbackEventId = Guid.NewGuid();
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO calendar_events(id, tenant_id, user_id, title, start_time, end_time, status, visibility,
+                    show_as, recurrence_interval, sequence, created_at, updated_at)
+                VALUES ({rollbackEventId}, {tenant.Id}, {Guid.NewGuid()}, 'Rollback insert', now(), now()+interval '1 hour',
+                    'confirmed', 'private', 'busy', 1, 0, now(), now())
+                """);
+            var rollbackEvent = await db.CalendarEvents.IgnoreQueryFilters().SingleAsync(x => x.Id == rollbackEventId);
+            Assert.Equal(CalendarIcalBuilder.BuildUid(rollbackEventId), rollbackEvent.Uid);
+            Assert.False(string.IsNullOrWhiteSpace(rollbackEvent.Etag));
+
             await db.Database.ExecuteSqlRawAsync(V26_CalendarDavExpand.UpSql);
             db.ChangeTracker.Clear();
             var afterRerun = await db.CalendarEvents.IgnoreQueryFilters().SingleAsync(x => x.Id == eventId);
             Assert.Equal(originalEtag, afterRerun.Etag);
             Assert.Equal(CalendarIcalBuilder.BuildUid(eventId), afterRerun.Uid);
             Assert.Equal(afterRerun.Uid, (await db.CalendarEvents.IgnoreQueryFilters().SingleAsync(x => x.Id == mirrorId)).Uid);
+            var rollbackEventAfterRerun = await db.CalendarEvents.IgnoreQueryFilters().SingleAsync(x => x.Id == rollbackEventId);
+            Assert.Equal(CalendarIcalBuilder.BuildUid(rollbackEventId), rollbackEventAfterRerun.Uid);
+            Assert.False(string.IsNullOrWhiteSpace(rollbackEventAfterRerun.Etag));
             Assert.Equal(1, await db.CalendarEvents.IgnoreQueryFilters().CountAsync(x => x.Id == eventId));
         }
         finally { await DropAsync(maintenance, database); }

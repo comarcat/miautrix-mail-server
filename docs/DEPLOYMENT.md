@@ -31,6 +31,7 @@ On a switch or verification failure the client attempts automatic rollback and e
 
 ## Rollback
 
+- Rollback to v2.5.2 is supported after v2.6 migrations: v2.5.2 ignores CalDAV tombstones (deleted events can reappear in webmail) and writes no `calendar_changes`, so devices need a full resync after rolling forward.
 - `scripts/deploy-release.ps1 -Rollback` switches to `.previous`, restarts the services, and verifies the result. This does not restore the database.
 - Restore the database only when the owner explicitly approves it: run `scripts/deploy-release.ps1 -Rollback -RestoreDatabase`. The remote operation requires typing `RESTORE DATABASE` before executing `pg_restore --clean --if-exists --no-owner` against the dump. Database restore is destructive and is never automatic.
 - A manual restore can use the exact `pg_restore` command printed by `lxc-release.sh rollback`; the server `.env` supplies credentials via a temporary mode-0600 `PGPASSFILE`, not command arguments. Confirm the correct dump and target database with the owner first.

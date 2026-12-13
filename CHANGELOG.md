@@ -8,6 +8,8 @@ Four expansion migrations: deploy with `-RunMigrations` — `V26_AuthLockout`, `
 
 **Owner steps:** Configure nginx to forward the Cloudflare Tunnel's `X-Forwarded-Proto` and proxy `/.well-known/caldav` and `/dav/` to the app; see [CALDAV.md](docs/CALDAV.md) and [DEPLOYMENT.md](docs/DEPLOYMENT.md). Optional CalDAV DNS SRV/TXT records are documented in `docs/CALDAV.md`. Keep the Data Protection key ring persistent across releases: with production `MIAUTRIX_STORAGE_DIR=/opt/miautrix-mail/mail_data`, the app writes `/opt/miautrix-mail/mail_data/data-protection-keyring`, outside the release directory. Users in MFA-enforced domains will be prompted to enroll TOTP at their next login.
 
+Rollback to v2.5.2 is supported after these migrations; v2.5.2 ignores CalDAV tombstones (deleted events may reappear in webmail) and writes no `calendar_changes`, so devices need a full resync after rolling forward. See [DEPLOYMENT.md](docs/DEPLOYMENT.md#rollback).
+
 ### Added
 - Added Ical.Net based CalDAV event mapping, original iCalendar retention, and a read-only webmail indicator for externally edited recurrence.
 - Real TOTP MFA for webmail login, including replay protection, one-time recovery codes, enforced-domain enrollment, per-user encrypted secrets, and audited admin reset.
