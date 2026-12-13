@@ -10,6 +10,9 @@ namespace Miautrix.Mail.MailFlow;
 public interface IMailFlowEngine
 {
     Task<RuleSimulationResultV1> EvaluateAsync(Guid tenantId, RuleSampleV1 sample, CancellationToken cancellationToken = default);
+    Task<RuleSimulationResultV1> EvaluateOutboundAsync(Guid tenantId, RuleSampleV1 sample, CancellationToken cancellationToken = default) => EvaluateAsync(tenantId, sample, cancellationToken);
+    Task RecordFiresAsync(Guid tenantId, Guid queueItemId, RuleSimulationResultV1 result, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    Task<bool> IsLocalMailboxAsync(Guid tenantId, string address, CancellationToken cancellationToken = default) => Task.FromResult(false);
 }
 
 public sealed class MailFlowEngine : IMailFlowEngine
@@ -27,21 +30,53 @@ public sealed class MailFlowEngine : IMailFlowEngine
     }
 
     public async Task<RuleSimulationResultV1> SimulateRulesAsync(Guid tenantId, RuleSampleV1 sample,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, string direction = "inbound")
     {
-        var recipientDomain = sample.Recipient.Split('@').LastOrDefault()?.Trim();
+        var scopedAddress = direction == "outbound" ? sample.Sender : sample.Recipient;
+        var recipientDomain = scopedAddress.Split('@').LastOrDefault()?.Trim();
         var domainId = recipientDomain is null ? null : await _dbContext.Domains.AsNoTracking()
             .Where(domain => domain.TenantId == tenantId && domain.Name.ToLower() == recipientDomain.ToLower())
             .Select(domain => (Guid?)domain.Id).FirstOrDefaultAsync(cancellationToken);
-        sample = sample with { RecipientIsInternal = domainId is not null, RecipientDomainId = domainId };
+        sample = sample with { RecipientIsInternal = direction == "outbound" ? false : domainId is not null, RecipientDomainId = domainId };
         var entities = await _dbContext.MailFlowRules.AsNoTracking()
-            .Where(rule => rule.TenantId == tenantId && rule.IsEnabled && !rule.PendingReview && rule.Direction == "inbound" && (rule.DomainId == null || rule.DomainId == domainId))
+            .Where(rule => rule.TenantId == tenantId && rule.IsEnabled && !rule.PendingReview && rule.Direction == direction && (rule.DomainId == null || rule.DomainId == domainId))
             .OrderBy(rule => rule.Priority).ThenBy(rule => rule.CreatedAt).ThenBy(rule => rule.Id).ToListAsync(cancellationToken);
         return EvaluateRules(entities.Select(ToContract).ToList(), sample, _logger);
     }
 
     public Task<RuleSimulationResultV1> EvaluateAsync(Guid tenantId, RuleSampleV1 sample, CancellationToken cancellationToken = default) =>
         SimulateRulesAsync(tenantId, sample, cancellationToken);
+
+    public Task<RuleSimulationResultV1> EvaluateOutboundAsync(Guid tenantId, RuleSampleV1 sample, CancellationToken cancellationToken = default) =>
+        SimulateRulesAsync(tenantId, sample, cancellationToken, "outbound");
+
+    public async Task RecordFiresAsync(Guid tenantId, Guid queueItemId, RuleSimulationResultV1 result, CancellationToken cancellationToken = default)
+    {
+        var fired = result.Rules.Where(trace => trace.Matched && trace.RuleId.HasValue).ToList();
+        var ids = fired.Select(trace => trace.RuleId!.Value).ToArray();
+        var entities = await _dbContext.MailFlowRules.Where(rule => rule.TenantId == tenantId && ids.Contains(rule.Id)).ToDictionaryAsync(rule => rule.Id, cancellationToken);
+        foreach (var trace in fired)
+        {
+            if (!entities.TryGetValue(trace.RuleId!.Value, out var rule)) continue;
+            var now = DateTimeOffset.UtcNow;
+            rule.FireCount++; rule.LastFiredAt = now; rule.UpdatedAt = now;
+            _dbContext.MailFlowRuleTraces.Add(new MailFlowRuleTrace
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                QueueItemId = queueItemId,
+                RuleId = rule.Id,
+                ActionsJson = JsonSerializer.Serialize(trace.Actions.Select(action => action.Type)),
+                FiredAt = now,
+                CreatedAt = now,
+                UpdatedAt = now
+            });
+        }
+        if (fired.Count > 0) await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public Task<bool> IsLocalMailboxAsync(Guid tenantId, string address, CancellationToken cancellationToken = default) =>
+        _dbContext.Mailboxes.AsNoTracking().AnyAsync(mailbox => mailbox.TenantId == tenantId && mailbox.Address.ToLower() == address.Trim().ToLower(), cancellationToken);
 
     public static RuleSimulationResultV1 EvaluateRules(IReadOnlyList<MailFlowRuleContract> rules, RuleSampleV1 sample, ILogger? logger = null)
     {
@@ -80,7 +115,7 @@ public sealed class MailFlowEngine : IMailFlowEngine
             }
             var didMatch = conditions.Count > 0 && (rule.MatchMode == "any" ? conditions.Any(c => c.Result) : conditions.All(c => c.Result));
             var actions = didMatch ? rule.Actions.Select(action => new RuleActionTrace(action.Type)).ToList() : [];
-            traces.Add(new RuleEvaluationTrace(rule.Id, rule.Name, didMatch, conditions.Count == 0 ? "Rule has no valid conditions." : null, conditions, actions));
+            traces.Add(new RuleEvaluationTrace(rule.Id, rule.Name, didMatch, conditions.Count == 0 ? "Rule has no valid conditions." : null, conditions, actions, didMatch ? rule.Actions : []));
             if (!didMatch) continue;
             finalActions.AddRange(actions);
             var rejectAction = rule.Actions.FirstOrDefault(action => action.Type == "reject");
@@ -128,6 +163,7 @@ public sealed class MailFlowEngine : IMailFlowEngine
             "body_text" => sample.BodyText,
             "header" => sample.Headers.GetValueOrDefault(condition.HeaderName ?? string.Empty),
             "size_bytes" => sample.SizeBytes.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            "recipient_count" => sample.RecipientCount.ToString(System.Globalization.CultureInfo.InvariantCulture),
             "has_attachment" => sample.Attachments.Count > 0 ? "true" : "false",
             "attachment_name" => string.Join(",", sample.Attachments.Select(attachment => attachment.Name)),
             "attachment_extension" => string.Join(",", sample.Attachments.Select(attachment => Path.GetExtension(attachment.Name))),
@@ -149,7 +185,9 @@ public sealed class MailFlowEngine : IMailFlowEngine
         };
         var expects = value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : value.ToString();
         bool match;
-        if (condition.Operator == "in_list")
+        if (condition.Operator == "exists")
+            match = actual is not null;
+        else if (condition.Operator == "in_list")
             match = value.ValueKind == JsonValueKind.Array && actualCandidates.Any(candidate => value.EnumerateArray().Any(entry => Compare(candidate, entry.ToString(), "equals", logger)));
         else if (condition.Operator is "greater_than" or "less_than")
         {

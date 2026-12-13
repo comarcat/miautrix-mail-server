@@ -11,6 +11,7 @@ import {
 
 interface RuleConditionRowProps {
   condition: RuleCondition;
+  direction?: 'inbound' | 'outbound';
   index: number;
   domainNames: string[];
   errors: Record<string, string>;
@@ -20,6 +21,7 @@ interface RuleConditionRowProps {
 
 export const RuleConditionRow: React.FC<RuleConditionRowProps> = ({
   condition,
+  direction = 'inbound',
   index,
   domainNames,
   errors,
@@ -43,7 +45,7 @@ export const RuleConditionRow: React.FC<RuleConditionRowProps> = ({
     event: React.ChangeEvent<HTMLSelectElement>,
   ) => {
     const operator = event.target.value as RuleOperator;
-    const value =
+    const value = operator === 'exists' ? true :
       operator === 'in_list'
         ? Array.isArray(condition.value)
           ? condition.value
@@ -65,7 +67,7 @@ export const RuleConditionRow: React.FC<RuleConditionRowProps> = ({
         onChange={handleFieldChange}
         aria-invalid={!!errors[`${path}.field`]}
       >
-        {RULE_FIELD_NAMES.map((field) => (
+        {RULE_FIELD_NAMES.filter((field) => direction === 'inbound' || ['sender_address','sender_domain','recipient_address','recipient_domain','subject','header','size_bytes','has_attachment','recipient_count'].includes(field)).map((field) => (
           <option key={field} value={field}>
             {RULE_FIELDS[field].label}
           </option>
@@ -151,7 +153,7 @@ const ValueEditor: React.FC<ValueEditorProps> = ({
     'aria-invalid': !!error,
   };
 
-  if (definition.valueKind === 'boolean') {
+  if (definition.valueKind === 'boolean' || condition.field === 'header' && condition.operator === 'exists') {
     return (
       <select
         className="input-select"

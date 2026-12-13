@@ -115,8 +115,17 @@ public sealed class AdminService : IAdminService
             || await _db.Groups.IgnoreQueryFilters().AnyAsync(g => g.Address.ToLower() == normalizedAddress, ct);
         if (taken) throw new AliasAddressTakenException();
         var now = DateTimeOffset.UtcNow;
-        var alias = new Alias { Id = Guid.NewGuid(), TenantId = tenantId, Address = address,
-            MailboxId = mailbox.Id, DomainId = domain.Id, IsEnabled = request.IsEnabled, CreatedAt = now, UpdatedAt = now };
+        var alias = new Alias
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Address = address,
+            MailboxId = mailbox.Id,
+            DomainId = domain.Id,
+            IsEnabled = request.IsEnabled,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
         _db.Aliases.Add(alias);
         AddAliasAudit(tenantId, userId, "alias.created", alias, new { alias.Address, alias.MailboxId, alias.IsEnabled });
         await _db.SaveChangesAsync(ct);
@@ -170,8 +179,18 @@ public sealed class AdminService : IAdminService
     private void AddAliasAudit(Guid tenantId, Guid userId, string action, Alias alias, object details)
     {
         var now = DateTimeOffset.UtcNow;
-        _db.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), TenantId = tenantId, ActorId = userId, Action = action,
-            TargetType = "alias", TargetId = alias.Id, DetailsJson = JsonSerializer.Serialize(details), CreatedAt = now, UpdatedAt = now });
+        _db.AuditLogs.Add(new AuditLog
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            ActorId = userId,
+            Action = action,
+            TargetType = "alias",
+            TargetId = alias.Id,
+            DetailsJson = JsonSerializer.Serialize(details),
+            CreatedAt = now,
+            UpdatedAt = now
+        });
     }
 
     // -------------------------------------------------------------
@@ -990,9 +1009,18 @@ public sealed class AdminService : IAdminService
         mailbox.UpdatedAt = now;
 
         await ReplaceMailboxDelegatesAsync(tenantId, mailbox, delegates, now, ct);
-        _db.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), TenantId = tenantId, ActorId = userId,
-            Action = "mailbox.converted_to_shared", TargetType = "mailbox", TargetId = mailbox.Id,
-            DetailsJson = JsonSerializer.Serialize(new { mailbox.Address }), CreatedAt = now, UpdatedAt = now });
+        _db.AuditLogs.Add(new AuditLog
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            ActorId = userId,
+            Action = "mailbox.converted_to_shared",
+            TargetType = "mailbox",
+            TargetId = mailbox.Id,
+            DetailsJson = JsonSerializer.Serialize(new { mailbox.Address }),
+            CreatedAt = now,
+            UpdatedAt = now
+        });
         await _db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
@@ -1531,6 +1559,14 @@ public sealed class AdminService : IAdminService
     private void ValidateRuleWrite(Guid tenantId, MailFlowRuleWrite request)
     {
         var errors = RuleSchemaV1Validator.Validate(request).ToList();
+        if (request.Direction == "outbound")
+        {
+            foreach (var (action, index) in request.Actions.Select((action, index) => (action, index)).Where(pair => pair.action.Type == "bcc"))
+            {
+                if (action.Address is null || !_db.Mailboxes.Any(mailbox => mailbox.TenantId == tenantId && mailbox.Address.ToLower() == action.Address.Trim().ToLower()))
+                    errors.Add(new RuleValidationError($"actions[{index}].address", "BCC address must be a local mailbox in this tenant."));
+            }
+        }
         if (errors.Count != 0) throw new RuleValidationException(errors);
         if (request.Scope.DomainId is Guid domainId && !_db.Domains.Any(domain => domain.TenantId == tenantId && domain.Id == domainId))
             throw new KeyNotFoundException("Domain not found.");
@@ -1600,9 +1636,15 @@ public sealed class AdminService : IAdminService
         var now = DateTimeOffset.UtcNow;
         _db.AuditLogs.Add(new AuditLog
         {
-            Id = Guid.NewGuid(), TenantId = tenantId, ActorId = userId, Action = action,
-            TargetType = "mail_flow_rule", TargetId = ruleId, DetailsJson = JsonSerializer.Serialize(details),
-            CreatedAt = now, UpdatedAt = now
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            ActorId = userId,
+            Action = action,
+            TargetType = "mail_flow_rule",
+            TargetId = ruleId,
+            DetailsJson = JsonSerializer.Serialize(details),
+            CreatedAt = now,
+            UpdatedAt = now
         });
     }
 
@@ -2284,8 +2326,15 @@ public sealed class AdminService : IAdminService
         _db.MailboxDelegates.RemoveRange(existing);
         _db.MailboxDelegates.AddRange(normalized.Select(d => new MailboxDelegate
         {
-            Id = Guid.NewGuid(), TenantId = tenantId, MailboxId = mailbox.Id, UserId = d.UserId,
-            AccessLevel = d.AccessLevel, CanSendAs = d.CanSendAs, CanSendOnBehalf = d.CanSendOnBehalf, CreatedAt = now, UpdatedAt = now
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            MailboxId = mailbox.Id,
+            UserId = d.UserId,
+            AccessLevel = d.AccessLevel,
+            CanSendAs = d.CanSendAs,
+            CanSendOnBehalf = d.CanSendOnBehalf,
+            CreatedAt = now,
+            UpdatedAt = now
         }));
     }
 

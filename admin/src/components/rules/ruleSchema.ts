@@ -9,7 +9,8 @@ export type RuleOperator =
   | 'in_list'
   | 'greater_than'
   | 'less_than'
-  | 'in_cidr';
+  | 'in_cidr'
+  | 'exists';
 
 export type RuleField =
   | 'sender_address'
@@ -21,6 +22,7 @@ export type RuleField =
   | 'header'
   | 'body_text'
   | 'size_bytes'
+  | 'recipient_count'
   | 'has_attachment'
   | 'attachment_name'
   | 'attachment_extension'
@@ -87,7 +89,7 @@ export const RULE_FIELDS: Record<RuleField, FieldDefinition> = {
   header: {
     label: 'Header value',
     valueKind: 'text',
-    operators: textOperators,
+    operators: ['exists', ...textOperators],
   },
   body_text: {
     label: 'Body text',
@@ -99,6 +101,7 @@ export const RULE_FIELDS: Record<RuleField, FieldDefinition> = {
     valueKind: 'number',
     operators: ['greater_than', 'less_than'],
   },
+  recipient_count: { label: 'Recipient count', valueKind: 'number', operators: ['greater_than', 'less_than'] },
   has_attachment: {
     label: 'Has attachment',
     valueKind: 'boolean',
@@ -210,6 +213,7 @@ export function defaultValueForField(
   field: RuleField,
   operator: RuleOperator,
 ): RuleValue {
+  if (operator === 'exists') return true;
   if (operator === 'in_list') return [];
   const valueKind = RULE_FIELDS[field].valueKind;
   if (valueKind === 'boolean') return false;
@@ -275,7 +279,7 @@ export function validateRule(rule: RuleWrite): Record<string, string> {
         errors[`${path}.value`] = 'Enter a valid regular expression';
       }
     }
-    validateConditionValue(condition, definition.valueKind, path, errors);
+    validateConditionValue(condition, condition.field === 'header' && condition.operator === 'exists' ? 'boolean' : definition.valueKind, path, errors);
   });
 
   rule.actions.forEach((action, index) =>

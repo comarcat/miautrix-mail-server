@@ -178,7 +178,7 @@ public sealed class RuleSchemaV1Tests
     [Fact]
     public void Validator_rejects_empty_conditions_invalid_fields_and_mixed_reject_actions()
     {
-        var request = new MailFlowRuleWrite("", null, new("tenant"), "outbound", "sometimes", 10, true, false,
+        var request = new MailFlowRuleWrite("", null, new("tenant"), "invalid", "sometimes", 10, true, false,
             [], [new("reject", 250, "4.2.0", "bad"), new("quarantine")]);
         var errors = RuleSchemaV1Validator.Validate(request);
         Assert.Contains(errors, error => error.Path == "conditions");
@@ -186,6 +186,37 @@ public sealed class RuleSchemaV1Tests
         Assert.Contains(errors, error => error.Path == "match_mode");
         Assert.Contains(errors, error => error.Path == "actions");
         Assert.Contains(errors, error => error.Path == "actions[0].smtp_code");
+    }
+
+    [Fact]
+    public void Outbound_rules_accept_supported_fields_and_actions_and_reject_inbound_only_features()
+    {
+        var allowed = new MailFlowRuleWrite("out", null, new("tenant"), "outbound", "all", 10, true, false,
+            [new("sender_domain", "equals", Element("example.com")), new("has_attachment", "equals", Element("true")), new("recipient_count", "greater_than", Element("1"))],
+            [new("add_header", Name: "X-Policy", Value: "yes"), new("prepend_subject", Text: "[tag] "), new("bcc", Address: "archive@example.com")]);
+        Assert.Empty(RuleSchemaV1Validator.Validate(allowed));
+        var rejected = RuleSchemaV1Validator.Validate(allowed with
+        {
+            Conditions = [new("source_ip", "equals", Element("203.0.113.1"))],
+            Actions = [new("quarantine")]
+        });
+        Assert.Contains(rejected, e => e.Path == "conditions[0].field");
+        Assert.Contains(rejected, e => e.Path == "actions[0].type");
+    }
+
+    [Fact]
+    public void Header_exists_is_valid_and_matches_presence_for_both_directions()
+    {
+        var condition = new RuleConditionV1("header", "exists", Element("true"), HeaderName: "X-Color");
+        foreach (var direction in new[] { "inbound", "outbound" })
+        {
+            var write = new MailFlowRuleWrite("header", null, new("tenant"), direction, "all", 1, true, false,
+                [condition], [new("reject", 550, "5.7.1", "blocked")]);
+            Assert.Empty(RuleSchemaV1Validator.Validate(write));
+            var contract = Rule() with { Direction = direction, Conditions = [condition], Actions = write.Actions };
+            Assert.True(MailFlowEngine.EvaluateRules([contract], Sample).Rules.Single().Matched);
+            Assert.False(MailFlowEngine.EvaluateRules([contract], Sample with { Headers = new Dictionary<string, string>() }).Rules.Single().Matched);
+        }
     }
 
     private static MailFlowRuleContract Rule(IReadOnlyList<RuleConditionV1>? conditions = null,

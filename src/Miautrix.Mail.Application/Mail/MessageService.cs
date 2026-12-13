@@ -13,6 +13,7 @@ using Miautrix.Mail.Domain;
 using Miautrix.Mail.Persistence;
 using Miautrix.Mail.Security;
 using Miautrix.Mail.Storage;
+using Miautrix.Mail.MailFlow;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -29,6 +30,7 @@ public sealed class MessageService : IMessageService
     private readonly ILogger<MessageService> _logger;
     private readonly ISenderAuthorizationService? _senderAuthorization;
     private readonly IMimeMessageParser? _mimeParser;
+    private readonly IMailFlowEngine? _mailFlowEngine;
 
     public MessageService(
         AppDbContext db,
@@ -38,7 +40,8 @@ public sealed class MessageService : IMessageService
         IMailStorage storage,
         ILogger<MessageService> logger,
         ISenderAuthorizationService? senderAuthorization = null,
-        IMimeMessageParser? mimeParser = null)
+        IMimeMessageParser? mimeParser = null,
+        IMailFlowEngine? mailFlowEngine = null)
     {
         _db = db;
         _auth = auth;
@@ -48,6 +51,7 @@ public sealed class MessageService : IMessageService
         _logger = logger;
         _senderAuthorization = senderAuthorization;
         _mimeParser = mimeParser;
+        _mailFlowEngine = mailFlowEngine;
     }
 
     public async Task<uint> AppendStoredMessageAsync(Guid tenantId, Guid userId, Guid mailboxId, Guid folderId,
@@ -66,13 +70,25 @@ public sealed class MessageService : IMessageService
         var messageId = Guid.NewGuid();
         _db.Messages.Add(new Miautrix.Mail.Domain.Message
         {
-            Id = messageId, TenantId = tenantId, MailboxId = mailboxId, FolderId = folderId,
-            Sender = parsed.From ?? string.Empty, Recipient = parsed.To ?? string.Empty,
-            Subject = parsed.Subject ?? "(No Subject)", Date = parsed.Date ?? internalDate,
-            ContentHash = stored.ContentHash, StoragePath = stored.StoragePath, SizeBytes = stored.SizeBytes,
-            RawHeaders = parsed.RawHeaders, BodyText = parsed.BodyText, BodyHtml = parsed.BodyHtml,
-            Flags = flags, Uid = uid, IsRead = flags.Contains("\\Seen", StringComparison.OrdinalIgnoreCase),
-            CreatedAt = now, UpdatedAt = now
+            Id = messageId,
+            TenantId = tenantId,
+            MailboxId = mailboxId,
+            FolderId = folderId,
+            Sender = parsed.From ?? string.Empty,
+            Recipient = parsed.To ?? string.Empty,
+            Subject = parsed.Subject ?? "(No Subject)",
+            Date = parsed.Date ?? internalDate,
+            ContentHash = stored.ContentHash,
+            StoragePath = stored.StoragePath,
+            SizeBytes = stored.SizeBytes,
+            RawHeaders = parsed.RawHeaders,
+            BodyText = parsed.BodyText,
+            BodyHtml = parsed.BodyHtml,
+            Flags = flags,
+            Uid = uid,
+            IsRead = flags.Contains("\\Seen", StringComparison.OrdinalIgnoreCase),
+            CreatedAt = now,
+            UpdatedAt = now
         });
         foreach (var (addresses, type) in new[] { (parsed.To, "to"), (parsed.Cc, "cc"), (parsed.Bcc, "bcc") })
         {
@@ -84,10 +100,19 @@ public sealed class MessageService : IMessageService
         {
             await using var attachmentStream = new MemoryStream(attachment.Content, writable: false);
             var storedAttachment = await _storage.StoreAsync(attachmentStream, cancellationToken);
-            _db.Attachments.Add(new Attachment { Id = Guid.NewGuid(), TenantId = tenantId, MessageId = messageId,
-                FileName = attachment.FileName ?? "attachment", ContentType = attachment.ContentType,
-                SizeBytes = attachment.Content.LongLength, ContentHash = storedAttachment.ContentHash,
-                StoragePath = storedAttachment.StoragePath, CreatedAt = now, UpdatedAt = now });
+            _db.Attachments.Add(new Attachment
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                MessageId = messageId,
+                FileName = attachment.FileName ?? "attachment",
+                ContentType = attachment.ContentType,
+                SizeBytes = attachment.Content.LongLength,
+                ContentHash = storedAttachment.ContentHash,
+                StoragePath = storedAttachment.StoragePath,
+                CreatedAt = now,
+                UpdatedAt = now
+            });
         }
         await _db.SaveChangesAsync(cancellationToken);
         return uid;
@@ -292,11 +317,25 @@ public sealed class MessageService : IMessageService
         var uid = await _uidAllocator.AllocateAsync(tenantId, folder.Id, cancellationToken: cancellationToken);
         var copy = new Message
         {
-            Id = Guid.NewGuid(), TenantId = tenantId, MailboxId = mailboxId, FolderId = targetFolderId,
-            Sender = source.Sender, Recipient = source.Recipient, Subject = source.Subject, Date = source.Date,
-            ContentHash = source.ContentHash, StoragePath = source.StoragePath, SizeBytes = source.SizeBytes,
-            Flags = source.Flags, IsRead = source.IsRead, BodyText = source.BodyText, BodyHtml = source.BodyHtml,
-            RawHeaders = source.RawHeaders, Uid = uid, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            MailboxId = mailboxId,
+            FolderId = targetFolderId,
+            Sender = source.Sender,
+            Recipient = source.Recipient,
+            Subject = source.Subject,
+            Date = source.Date,
+            ContentHash = source.ContentHash,
+            StoragePath = source.StoragePath,
+            SizeBytes = source.SizeBytes,
+            Flags = source.Flags,
+            IsRead = source.IsRead,
+            BodyText = source.BodyText,
+            BodyHtml = source.BodyHtml,
+            RawHeaders = source.RawHeaders,
+            Uid = uid,
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
         };
         _db.Messages.Add(copy);
         foreach (var recipient in await _db.MessageRecipients.Where(r => r.TenantId == tenantId && r.MessageId == source.Id).ToListAsync(cancellationToken))
@@ -658,6 +697,37 @@ public sealed class MessageService : IMessageService
         var senderAuthorization = await _senderAuthorization.AuthorizeWebmailAsync(tenantId, userId, request.From, built.RawMessage, cancellationToken);
         if (!senderAuthorization.IsAuthorized)
             return new SendMessageResult(false, null, null, "Sender address is not authorized.");
+        var ruleBcc = new List<string>();
+        var finalSubject = request.Subject;
+        RuleSimulationResultV1? ruleDecision = null;
+        if (_mailFlowEngine is not null)
+        {
+            try
+            {
+                var headers = ParseMessageHeaders(senderAuthorization.RawMessage);
+                var target = request.To.FirstOrDefault() ?? string.Empty;
+                var evaluated = await _mailFlowEngine.EvaluateOutboundAsync(tenantId,
+                    new RuleSampleV1(senderAuthorization.EnvelopeSender, target, request.Subject, headers, null,
+                        Encoding.UTF8.GetByteCount(senderAuthorization.RawMessage),
+                        storedMimeAttachments.Concat(generatedAttachments).Select(a => new RuleAttachmentSample(a.FileName, a.ContentType)).ToList(),
+                        0, "none", "none", "none", string.Empty, RecipientCount: request.To.Count + (request.Cc?.Count ?? 0)), cancellationToken);
+                ruleDecision = evaluated;
+                if (evaluated.Reject is { } rejected)
+                    return new SendMessageResult(false, null, null, rejected.Message);
+                foreach (var action in evaluated.Rules.Where(r => r.Matched).SelectMany(r => r.ActionDetails ?? []))
+                {
+                    if (action.Type == "add_header") senderAuthorization = senderAuthorization with { RawMessage = InsertMessageHeader(senderAuthorization.RawMessage, action.Name!, action.Value!) };
+                    else if (action.Type == "prepend_subject") { finalSubject = action.Text + finalSubject; senderAuthorization = senderAuthorization with { RawMessage = PrefixMessageSubject(senderAuthorization.RawMessage, action.Text!) }; }
+                    else if (action.Type == "bcc" && action.Address is not null && await _mailFlowEngine.IsLocalMailboxAsync(tenantId, action.Address, cancellationToken)) ruleBcc.Add(action.Address);
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+            catch (Exception ex)
+            {
+                MailFlowEngine.RecordFailure();
+                _logger.LogError(ex, "Mail-flow evaluation failed for webmail send; sending fail-open");
+            }
+        }
         var finalBytes = Encoding.UTF8.GetBytes(senderAuthorization.RawMessage);
         built = built with { RawMessage = senderAuthorization.RawMessage, TopLevelHeaders = GetTopLevelHeaders(senderAuthorization.RawMessage), SizeBytes = finalBytes.Length };
         await using var rawMessageStream = new MemoryStream(finalBytes, writable: false);
@@ -675,7 +745,7 @@ public sealed class MessageService : IMessageService
             Uid = sentUid,
             Sender = request.From,
             Recipient = string.Join(", ", request.To),
-            Subject = request.Subject,
+            Subject = finalSubject,
             Date = now,
             ContentHash = contentHash,
             StoragePath = storedMessage.StoragePath,
@@ -700,8 +770,13 @@ public sealed class MessageService : IMessageService
         {
             _db.MessageRecipients.Add(new MessageRecipient
             {
-                Id = Guid.NewGuid(), TenantId = tenantId, MessageId = messageId,
-                Type = type, Address = address, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                MessageId = messageId,
+                Type = type,
+                Address = address,
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow
             });
         }
 
@@ -709,6 +784,7 @@ public sealed class MessageService : IMessageService
         var deliveryRecipients = request.To
             .Concat(request.Cc ?? Array.Empty<string>())
             .Concat(request.Bcc ?? Array.Empty<string>())
+            .Concat(ruleBcc)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
         var localRecipients = await _db.Mailboxes
@@ -732,7 +808,7 @@ public sealed class MessageService : IMessageService
                     Uid = inboxUid,
                     Sender = request.From,
                     Recipient = recipient,
-                    Subject = request.Subject,
+                    Subject = finalSubject,
                     Date = now,
                     ContentHash = contentHash,
                     StoragePath = storedMessage.StoragePath,
@@ -758,7 +834,7 @@ public sealed class MessageService : IMessageService
                 Direction = QueueDirection.Outbound,
                 Sender = senderAuthorization.EnvelopeSender,
                 Recipient = recipient,
-                Subject = request.Subject,
+                Subject = finalSubject,
                 RawMessage = built.RawMessage,
                 Status = "Pending",
                 Attempts = 0,
@@ -801,6 +877,12 @@ public sealed class MessageService : IMessageService
         }
 
         await _db.SaveChangesAsync(cancellationToken);
+        if (ruleDecision is not null && firstQueueItemId is Guid queuedId && _mailFlowEngine is not null)
+        {
+            try { await _mailFlowEngine.RecordFiresAsync(tenantId, queuedId, ruleDecision, cancellationToken); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            { MailFlowEngine.RecordFailure(); _logger.LogError(ex, "Could not record outbound rule trace for webmail send"); }
+        }
         await AutoSaveRecipientContactsAsync(tenantId, userId, request.From, deliveryRecipients, cancellationToken);
 
         return new SendMessageResult(true, messageId, firstQueueItemId, "Message sent and queued for delivery.");
@@ -812,6 +894,34 @@ public sealed class MessageService : IMessageService
         if (split >= 0) return rawMessage[..split];
         split = rawMessage.IndexOf("\n\n", StringComparison.Ordinal);
         return split >= 0 ? rawMessage[..split] : rawMessage;
+    }
+
+    private static Dictionary<string, string> ParseMessageHeaders(string raw)
+    {
+        var block = GetTopLevelHeaders(raw);
+        return block.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => (line, colon: line.IndexOf(':'))).Where(p => p.colon > 0)
+            .ToDictionary(p => p.line[..p.colon].Trim(), p => p.line[(p.colon + 1)..].Trim(), StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static string InsertMessageHeader(string raw, string name, string value)
+    {
+        var at = raw.IndexOf("\r\n\r\n", StringComparison.Ordinal); var newline = "\r\n";
+        if (at < 0) { at = raw.IndexOf("\n\n", StringComparison.Ordinal); newline = "\n"; }
+        return at < 0 ? raw : raw.Insert(at, newline + name + ": " + value);
+    }
+
+    private static string PrefixMessageSubject(string raw, string prefix)
+    {
+        var split = raw.IndexOf("\r\n\r\n", StringComparison.Ordinal); var newline = "\r\n";
+        if (split < 0) { split = raw.IndexOf("\n\n", StringComparison.Ordinal); newline = "\n"; }
+        if (split < 0) return raw;
+        var header = raw[..split]; var body = raw[split..];
+        var lines = header.Split(newline);
+        var index = Array.FindIndex(lines, l => l.StartsWith("Subject:", StringComparison.OrdinalIgnoreCase));
+        if (index < 0) lines = [.. lines, "Subject: " + prefix.TrimEnd()];
+        else lines[index] = "Subject: " + prefix + lines[index][8..].TrimStart();
+        return string.Join(newline, lines) + body;
     }
 
     private async Task AutoSaveRecipientContactsAsync(Guid tenantId, Guid userId, string from, IReadOnlyList<string> recipients, CancellationToken cancellationToken)
@@ -1235,8 +1345,13 @@ public sealed class MessageService : IMessageService
         {
             _db.MessageRecipients.Add(new MessageRecipient
             {
-                Id = Guid.NewGuid(), TenantId = tenantId, MessageId = draft.Id,
-                Type = type, Address = address, CreatedAt = now, UpdatedAt = now
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                MessageId = draft.Id,
+                Type = type,
+                Address = address,
+                CreatedAt = now,
+                UpdatedAt = now
             });
         }
 

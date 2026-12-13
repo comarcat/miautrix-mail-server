@@ -58,12 +58,13 @@ public sealed record RuleSampleV1(
     string? BodyText, long SizeBytes,
     IReadOnlyList<RuleAttachmentSample> Attachments,
     double SpamScore, string SpfResult, string DkimResult, string DmarcResult, string SourceIp,
-    bool RecipientIsInternal = false, Guid? RecipientDomainId = null);
+    bool RecipientIsInternal = false, Guid? RecipientDomainId = null, int RecipientCount = 1);
 public sealed record RuleSimulationRequestV1(MailFlowRuleWrite? Rule, bool UseEnabledRuleset, RuleSampleV1? Sample, Guid? QueueItemId);
 public sealed record RuleConditionTrace(int Index, string Field, string Operator, JsonElement Expected, string? Actual, bool Result);
 public sealed record RuleActionTrace(string Type);
 public sealed record RuleEvaluationTrace(Guid? RuleId, string RuleName, bool Matched, string? SkippedReason,
-    IReadOnlyList<RuleConditionTrace> Conditions, IReadOnlyList<RuleActionTrace> Actions);
+    IReadOnlyList<RuleConditionTrace> Conditions, IReadOnlyList<RuleActionTrace> Actions,
+    IReadOnlyList<RuleActionV1>? ActionDetails = null);
 public sealed record RuleRejectResult(int SmtpCode, string EnhancedCode, string Message);
 public sealed record RuleSimulationResultV1(string Disposition, RuleRejectResult? Reject,
     IReadOnlyList<RuleEvaluationTrace> Rules, IReadOnlyList<RuleActionTrace> FinalActions);
@@ -87,43 +88,45 @@ public static class RuleSchemaV1Validator
         var errors = new List<RuleValidationError>();
         if (rule is null) return [new("rule", "Rule is required.")];
         if (string.IsNullOrWhiteSpace(rule.Name)) errors.Add(new("name", "Name is required."));
-        if (rule.Direction != "inbound") errors.Add(new("direction", "Only inbound rules are supported."));
+        if (rule.Direction is not ("inbound" or "outbound")) errors.Add(new("direction", "Direction must be inbound or outbound."));
         if (rule.MatchMode is not ("all" or "any")) errors.Add(new("match_mode", "Match mode must be all or any."));
         if (rule.Scope is null || rule.Scope.Type is not ("tenant" or "domain") || (rule.Scope.Type == "domain" && rule.Scope.DomainId is null))
             errors.Add(new("scope", "Scope must be tenant or a domain with domain_id."));
         if (rule.Conditions is null || rule.Conditions.Count == 0) errors.Add(new("conditions", "At least one condition is required."));
         if (rule.Actions is null || rule.Actions.Count == 0) errors.Add(new("actions", "At least one action is required."));
-        if (rule.Conditions is not null) for (var i = 0; i < rule.Conditions.Count; i++) { if (rule.Conditions[i] is null) errors.Add(new($"conditions[{i}]", "Condition is required.")); else ValidateCondition(rule.Conditions[i], i, errors); }
-        if (rule.Actions is not null) for (var i = 0; i < rule.Actions.Count; i++) { if (rule.Actions[i] is null) errors.Add(new($"actions[{i}]", "Action is required.")); else ValidateAction(rule.Actions[i], i, errors); }
+        if (rule.Conditions is not null) for (var i = 0; i < rule.Conditions.Count; i++) { if (rule.Conditions[i] is null) errors.Add(new($"conditions[{i}]", "Condition is required.")); else ValidateCondition(rule.Conditions[i], i, errors, rule.Direction); }
+        if (rule.Actions is not null) for (var i = 0; i < rule.Actions.Count; i++) { if (rule.Actions[i] is null) errors.Add(new($"actions[{i}]", "Action is required.")); else ValidateAction(rule.Actions[i], i, errors, rule.Direction); }
         if (rule.Actions?.Any(a => a?.Type == "reject") == true && rule.Actions.Any(a => a is not null && DeliveryActions.Contains(a.Type)))
             errors.Add(new("actions", "A reject action cannot be combined with delivery-stage actions."));
         return errors;
     }
 
-    private static void ValidateCondition(RuleConditionV1 condition, int index, List<RuleValidationError> errors)
+    private static void ValidateCondition(RuleConditionV1 condition, int index, List<RuleValidationError> errors, string direction)
     {
         var path = $"conditions[{index}]";
         if (string.IsNullOrWhiteSpace(condition.Field)) { errors.Add(new($"{path}.field", "Field is required.")); return; }
         if (string.IsNullOrWhiteSpace(condition.Operator)) { errors.Add(new($"{path}.operator", "Operator is required.")); return; }
         var allowed = condition.Field switch
         {
-            "sender_address" or "recipient_address" or "subject" or "body_text" or "header" => new[] { "equals", "contains", "starts_with", "ends_with", "matches_regex", "in_list" },
+            "sender_address" or "recipient_address" or "subject" or "body_text" => new[] { "equals", "contains", "starts_with", "ends_with", "matches_regex", "in_list" },
+            "header" => new[] { "exists", "equals", "contains", "starts_with", "ends_with", "matches_regex", "in_list" },
             "sender_domain" or "recipient_domain" => new[] { "equals", "ends_with", "in_list" },
             "recipient_is_internal" or "has_attachment" => new[] { "equals" },
-            "size_bytes" or "spam_score" => new[] { "greater_than", "less_than" },
+            "size_bytes" or "spam_score" or "recipient_count" => new[] { "greater_than", "less_than" },
             "attachment_name" or "attachment_extension" or "attachment_content_type" => new[] { "equals", "contains", "ends_with", "matches_regex", "in_list" },
             "spf_result" or "dkim_result" or "dmarc_result" => new[] { "equals", "in_list" },
             "source_ip" => new[] { "equals", "in_cidr", "in_list" },
             _ => Array.Empty<string>()
         };
         if (allowed.Length == 0) errors.Add(new($"{path}.field", "Unknown condition field."));
+        if (direction == "outbound" && condition.Field is "body_text" or "attachment_name" or "attachment_extension" or "attachment_content_type" or "recipient_is_internal" or "spam_score" or "spf_result" or "dkim_result" or "dmarc_result" or "source_ip") errors.Add(new($"{path}.field", "Condition is not supported for outbound rules."));
         if (!allowed.Contains(condition.Operator)) errors.Add(new($"{path}.operator", "Operator is not supported for this field."));
         if (condition.Field == "header" && string.IsNullOrWhiteSpace(condition.HeaderName)) errors.Add(new($"{path}.header_name", "Header name is required."));
         if (condition.Field == "header" && condition.HeaderName is { } headerName && !Regex.IsMatch(headerName, "^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+$"))
             errors.Add(new($"{path}.header_name", "Header name must be a valid token."));
         var isList = condition.Operator == "in_list";
-        var expectsBoolean = condition.Field is "recipient_is_internal" or "has_attachment";
-        var expectsNumber = condition.Field is "size_bytes" or "spam_score";
+        var expectsBoolean = condition.Field is "recipient_is_internal" or "has_attachment" || condition.Field == "header" && condition.Operator == "exists";
+        var expectsNumber = condition.Field is "size_bytes" or "spam_score" or "recipient_count";
         if (condition.Value.ValueKind == JsonValueKind.Undefined) errors.Add(new($"{path}.value", "Value is required."));
         else if (isList && condition.Value.ValueKind != JsonValueKind.Array) errors.Add(new($"{path}.value", "Value must be an array for in_list."));
         else if (expectsBoolean && condition.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) errors.Add(new($"{path}.value", "Value must be a boolean."));
@@ -156,10 +159,12 @@ public static class RuleSchemaV1Validator
         }
     }
 
-    private static void ValidateAction(RuleActionV1 action, int index, List<RuleValidationError> errors)
+    private static void ValidateAction(RuleActionV1 action, int index, List<RuleValidationError> errors, string direction)
     {
         var path = $"actions[{index}]";
         if (!ActionTypes.Contains(action.Type)) errors.Add(new($"{path}.type", "Unknown action type."));
+        if (direction == "outbound" && action.Type is "quarantine" or "deliver_to_folder" or "mark_as_spam" or "set_spam_score" or "remove_header" or "redirect") errors.Add(new($"{path}.type", "Action is not supported for outbound rules."));
+        if (direction == "inbound" && action.Type is "subject_tag") errors.Add(new($"{path}.type", "Action is not supported for inbound rules."));
         if (action.Type == "reject")
         {
             if (action.SmtpCode is not (550 or 554)) errors.Add(new($"{path}.smtp_code", "SMTP code must be 550 or 554."));
