@@ -7,6 +7,7 @@ All notable changes to this project are documented here.
 - Add responsive webmail shell with desktop and mobile navigation, persistent theme and language preferences, and local brand configuration.
 - Add typed Spanish and English catalogs, bundled design fonts, Tailwind CSS v4 build tooling, light and dark design tokens, and shared accessible UI primitives.
 - Remove the password recovery link pending the v2.8 server work.
+- Add paginated and searchable inbox results, shared mailbox access indicators, message actions, attachment previews, and bulk mail operations.
 
 ## [2.6.0] - 2026-12-13
 
