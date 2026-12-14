@@ -43,7 +43,7 @@ export function AttachmentViewer({ message, attachment, onClose, onSelect }: {
 
   return <div className="wm-attachment-overlay" role="dialog" aria-modal="true" aria-label={attachment.name}>
     <header><strong>{attachment.name}</strong><button type="button" onClick={onClose} aria-label={t("mail.attachmentClose")}>×</button></header>
-    <nav aria-label="Attachment navigation">
+    <nav aria-label={t("mail.attachmentNavigation")}>
       <button type="button" disabled={index <= 0} onClick={() => onSelect(previewAttachments[index - 1])}>{t("mail.attachmentPrevious")}</button>
       <span>{index + 1} / {previewAttachments.length}</span>
       <button type="button" disabled={index < 0 || index >= previewAttachments.length - 1} onClick={() => onSelect(previewAttachments[index + 1])}>{t("mail.attachmentNext")}</button>

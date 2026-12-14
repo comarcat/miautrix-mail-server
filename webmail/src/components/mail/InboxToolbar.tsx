@@ -99,7 +99,7 @@ export function InboxToolbar({
             displayedMessage && onArchiveSelected(displayedMessage.id)
           }
         >
-          <img src="/images/icons/webmail/archive.png" alt="Archive" />
+          <img src="/images/icons/webmail/archive.png" alt="" />
         </button>
         <button
           type="button"
@@ -133,7 +133,7 @@ export function InboxToolbar({
             displayedMessage && onJunkSelected(displayedMessage.id)
           }
         >
-          <img src="/images/icons/webmail/security.png" alt="Junk" />
+          <img src="/images/icons/webmail/security.png" alt="" />
         </button>
         <button
           type="button"

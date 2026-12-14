@@ -530,9 +530,9 @@ h3 {
   .msg-search-bar { max-width: 100%; gap: 6px; }
   .msg-search-bar .input-base { min-width: 0; flex: 1 1 auto; }
   .msg-row .msg-item { width: 100%; }
-  .msg-from { width: 100%; min-width: 0; gap: 4px; }
-  .msg-from > span:first-child { flex: 1 1 auto; }
-  .msg-time { max-width: 42%; flex: 0 1 42%; margin-left: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .msg-from { width: 100%; min-width: 0; gap: 4px; flex-wrap: wrap; justify-content: flex-start; }
+  .msg-from > span:first-child { flex: 1 0 100%; }
+  .msg-time { max-width: 100%; flex: 0 1 auto; margin-left: 18px; overflow: visible; text-overflow: clip; white-space: nowrap; }
   .mobile-folder-toggle { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
   .wm-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 40; width: min(300px, 84vw); transform: translateX(-105%); transition: transform 220ms cubic-bezier(.2, 0, 0, 1); box-shadow: 0 12px 36px #0003; }
   .wm-sidebar.is-mobile-open { transform: translateX(0); }

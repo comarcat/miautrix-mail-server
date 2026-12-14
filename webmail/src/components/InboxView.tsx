@@ -18,7 +18,6 @@ import {
   clampSnippet,
   compareMailboxLabels,
   FLAG_COLORS,
-  FLAG_LABELS,
   formatBytes,
   formatReceivedAt,
   hydrateMessageDetail,
@@ -126,6 +125,14 @@ export const InboxView: React.FC<InboxViewProps> = ({
   quotaBytes = 0,
 }) => {
   const { t } = useI18n();
+  const flagTranslationKeys: Record<FlagColor, "mail.flagColor.red" | "mail.flagColor.blue" | "mail.flagColor.green" | "mail.flagColor.orange" | "mail.flagColor.purple"> = {
+    red: "mail.flagColor.red",
+    blue: "mail.flagColor.blue",
+    green: "mail.flagColor.green",
+    orange: "mail.flagColor.orange",
+    purple: "mail.flagColor.purple",
+  };
+  const flagLabel = (color: FlagColor) => t(flagTranslationKeys[color]);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [folderDrawerOpen, setFolderDrawerOpen] = useState(false);
   const [mobileReadingOpen, setMobileReadingOpen] = useState(false);
@@ -252,12 +259,12 @@ export const InboxView: React.FC<InboxViewProps> = ({
   const flagGroupedMessages = [
     ...FLAG_COLORS.map((color) => ({
       key: `flag-${color}`,
-      label: `${FLAG_LABELS[color]} Flag`,
+      label: t("mail.flagGroup", { color: flagLabel(color) }),
       items: filteredMessages.filter((msg) => msg.flagColor === color),
     })).filter((group) => group.items.length > 0),
     {
       key: "flag-none",
-      label: "No Flag",
+      label: t("mail.noFlag"),
       items: filteredMessages.filter((msg) => !msg.flagColor),
     },
   ].filter((group) => group.items.length > 0);
@@ -496,7 +503,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
       : "Delete this folder?";
 
     setConfirmState({
-      title: "Delete folder",
+      title: t("mail.deleteFolder"),
       message: label,
       onConfirm: () => {
         setConfirmState(null);
@@ -573,8 +580,8 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
               if (movedFolderId === parentId) {
                 showInfoDialog(
-                  "Cannot move folder",
-                  "Folder cannot be moved inside itself.",
+                  t("mail.cannotMoveFolder"),
+                  t("mail.folderCannotMoveInsideSelf"),
                 );
                 return;
               }
@@ -586,8 +593,8 @@ export const InboxView: React.FC<InboxViewProps> = ({
                   err,
                 });
                 showInfoDialog(
-                  "Folder move failed",
-                  `Failed to move folder: ${err?.message ?? String(err)}`,
+                  t("mail.folderMoveFailed"),
+                  t("mail.folderMoveFailedDetail", { error: err?.message ?? String(err) }),
                 );
               });
               return;
@@ -680,8 +687,8 @@ export const InboxView: React.FC<InboxViewProps> = ({
                   if (movedFolderId) {
                     if (movedFolderId === mb.id) {
                       showInfoDialog(
-                        "Cannot move folder",
-                        "Folder cannot be moved inside itself.",
+                        t("mail.cannotMoveFolder"),
+                        t("mail.folderCannotMoveInsideSelf"),
                       );
                       return;
                     }
@@ -693,8 +700,8 @@ export const InboxView: React.FC<InboxViewProps> = ({
                         err,
                       });
                       showInfoDialog(
-                        "Folder move failed",
-                        `Failed to move folder: ${err?.message ?? String(err)}`,
+                        t("mail.folderMoveFailed"),
+                        t("mail.folderMoveFailedDetail", { error: err?.message ?? String(err) }),
                       );
                     });
                     return;
@@ -780,11 +787,11 @@ export const InboxView: React.FC<InboxViewProps> = ({
                 >
                   <h2 id="folder-dialog-title">
                     {folderDialogFolderId
-                      ? "Move personal folder"
-                      : "Create personal folder"}
+                      ? t("mail.movePersonalFolder")
+                      : t("mail.createPersonalFolder")}
                   </h2>
                   <label>
-                    Folder name
+                    {t("mail.folderName")}
                     <input
                       autoFocus
                       value={newFolderName}
@@ -792,7 +799,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                     />
                   </label>
                   <label>
-                    Parent folder
+                    {t("mail.parentFolder")}
                     <select
                       value={newFolderParentId}
                       onChange={(event) =>
@@ -828,7 +835,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                           setFolderDialogOpen(false);
                         }}
                       >
-                        Delete
+                        {t("common.delete")}
                       </button>
                     )}
                     {folderDialogFolderId && (
@@ -848,7 +855,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                         }}
                         disabled={!newFolderName.trim()}
                       >
-                        Rename
+                        {t("common.rename")}
                       </button>
                     )}
                     <button
@@ -856,14 +863,14 @@ export const InboxView: React.FC<InboxViewProps> = ({
                       className="btn btn-secondary"
                       onClick={() => setFolderDialogOpen(false)}
                     >
-                      Cancel
+                      {t("common.cancel")}
                     </button>
                     <button
                       type="submit"
                       className="btn btn-primary"
                       disabled={!newFolderName.trim()}
                     >
-                      {folderDialogFolderId ? "Move" : "Create"}
+                      {folderDialogFolderId ? t("common.move") : t("common.create")}
                     </button>
                   </div>
                 </form>
@@ -991,7 +998,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
               }}
             >
               Mailbox Quota ({formatBytes(quotaUsedBytes)} /{" "}
-              {quotaBytes > 0 ? formatBytes(quotaBytes) : "Unlimited"})
+              {quotaBytes > 0 ? formatBytes(quotaBytes) : t("mail.unlimited")})
             </div>
             <div
               style={{
@@ -1263,7 +1270,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
           className="wm-col-resizer"
           role="separator"
           aria-orientation="vertical"
-          aria-label="Resize message list"
+          aria-label={t("mail.resizeMessageList")}
           aria-valuenow={listWidth}
           aria-valuemin={LIST_WIDTH_MIN}
           aria-valuemax={maxListWidth()}
@@ -1331,7 +1338,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                     marginRight: "8px",
                   }}
                 />
-                {FLAG_LABELS[color]}
+                {flagLabel(color)}
               </div>
             ))}
             <div className="wm-context-separator" />
@@ -1378,7 +1385,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                     onMarkReadMany(ids, isRead);
                   }}
                 >
-                  Mark as {contextMenu.isUnread ? "Read" : "Unread"}
+                  {contextMenu.isUnread ? t("mail.markRead") : t("mail.markUnread")}
                   {selectedIds.length > 1 &&
                   selectedIds.includes(contextMenu.messageId)
                     ? ` (${selectedIds.length})`
@@ -1393,7 +1400,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
                 <div className="wm-context-submenu-wrap">
                   <div className="wm-context-item" role="menuitem">
-                    Move to Folder
+                    {t("mail.moveToFolder")}
                   </div>
                   <div className="wm-context-submenu" role="menu">
                     {(() => {
@@ -1497,7 +1504,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                     onDeleteMessages(ids, false);
                   }}
                 >
-                  Move to Trash
+                  {t("mail.moveToTrash")}
                 </div>
 
                 <div
@@ -1506,9 +1513,8 @@ export const InboxView: React.FC<InboxViewProps> = ({
                   onClick={() => {
                     setContextMenu(null);
                     setConfirmState({
-                      title: "Delete permanently",
-                      message:
-                        "Permanently delete this message? This cannot be undone.",
+                      title: t("mail.deletePermanently"),
+                      message: t("mail.deletePermanentlyConfirm"),
                       onConfirm: () => {
                         setConfirmState(null);
                         void onDeleteMessages(
@@ -1519,14 +1525,14 @@ export const InboxView: React.FC<InboxViewProps> = ({
                     });
                   }}
                 >
-                  Delete Permanently
+                  {t("mail.deletePermanently")}
                 </div>
 
                 <div className="wm-context-separator" />
 
                 <div className="wm-context-submenu-wrap">
                   <div className="wm-context-item" role="menuitem">
-                    Flag
+                    {t("mail.flag")}
                     {selectedIds.length > 1 &&
                     selectedIds.includes(contextMenu.messageId)
                       ? ` (${selectedIds.length})`
@@ -1562,7 +1568,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                             marginRight: "8px",
                           }}
                         />
-                        {FLAG_LABELS[color]}
+                        {flagLabel(color)}
                       </div>
                     ))}
                     <div className="wm-context-separator" />
@@ -1608,12 +1614,12 @@ export const InboxView: React.FC<InboxViewProps> = ({
           open={Boolean(confirmState)}
           title={confirmState?.title ?? ""}
           message={confirmState?.message ?? ""}
-          tone={confirmState?.title.startsWith("Delete") ? "danger" : "default"}
+          tone={confirmState?.title === t("mail.deletePermanently") || confirmState?.title === t("mail.deleteFolder") ? "danger" : "default"}
           confirmLabel={
-            confirmState?.title.startsWith("Cannot") ||
+            confirmState?.title === t("mail.cannotMoveFolder") ||
             confirmState?.title.endsWith("failed")
               ? "OK"
-              : "Confirm"
+              : t("common.confirm")
           }
           onConfirm={() => confirmState?.onConfirm()}
           onCancel={() => setConfirmState(null)}

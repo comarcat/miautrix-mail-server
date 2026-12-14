@@ -9,14 +9,6 @@ export const FLAG_COLORS = [
   "purple",
 ] as const;
 export type FlagColor = (typeof FLAG_COLORS)[number];
-export const FLAG_LABELS: Record<FlagColor, string> = {
-  red: "Red",
-  blue: "Blue",
-  green: "Green",
-  orange: "Orange",
-  purple: "Purple",
-};
-
 export const LIST_WIDTH_KEY = "miautrix_webmail_list_width";
 export const LIST_WIDTH_DEFAULT = 380;
 export const LIST_WIDTH_MIN = 260;
