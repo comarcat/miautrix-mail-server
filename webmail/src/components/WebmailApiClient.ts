@@ -376,6 +376,7 @@ export class WebmailApiClient {
       flagColor: msg.flag_color ?? msg.flagColor ?? undefined,
       securityChecks: { spfPass: true, dkimPass: true, dmarcPass: true },
       attachments: [],
+      hasAttachments: Boolean(msg.has_attachments),
     }));
 
     const rawMeta = res?.meta ?? res?.pagination ?? {};

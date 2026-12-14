@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { Paperclip } from "lucide-react";
 
 import type { Mailbox, SharedMailboxGroup, EmailMessage } from "../types";
 import { webmailClient } from "./WebmailApiClient";
@@ -9,6 +10,8 @@ import { MessageList } from "./mail/MessageList";
 import { ReadingPane } from "./mail/ReadingPane";
 import { InboxLayout } from "./mail/InboxLayout";
 import { MenusAndDialogs } from "./mail/MenusAndDialogs";
+import { useMessagePages } from "./mail/useMessagePages";
+import { useI18n } from "../i18n";
 import {
   clamp,
   clampSnippet,
@@ -112,9 +115,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
   quotaUsedBytes = 0,
   quotaBytes = 0,
 }) => {
-  const [selectedMessageId, setSelectedMessageId] = useState<string>(
-    messages[0]?.id || "",
-  );
+  const { t } = useI18n();
+  const page = useMessagePages(currentMailboxId, currentFolderId, messages);
+  const listMessages = page.messages;
+  const [selectedMessageId, setSelectedMessageId] = useState<string>(messages[0]?.id || "");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   // Multi-select: ids currently ticked, plus the anchor row for shift-click ranges.
@@ -178,9 +182,8 @@ export const InboxView: React.FC<InboxViewProps> = ({
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  const filteredMessages = messages.filter((msg) => {
-    // We already fetch messages for the CURRENT folder in App.tsx
-    // So we don't need extensive filtering.
+  const filteredMessages = listMessages.filter((msg) => {
+    // The active folder is paged by useMessagePages; search filtering is layered separately.
     // Every field is coerced: list payloads are untrusted JSON and optional
     // fields (notably `snippet`, from `preview`) can be absent at runtime.
     const query = searchQuery.trim().toLowerCase();
@@ -198,7 +201,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
   });
 
   const currentMessage =
-    messages.find((m) => m.id === selectedMessageId) || filteredMessages[0];
+    listMessages.find((m) => m.id === selectedMessageId) || filteredMessages[0];
 
   const pad2 = (n: number) => String(n).padStart(2, "0");
 
@@ -418,14 +421,14 @@ export const InboxView: React.FC<InboxViewProps> = ({
   };
 
   useEffect(() => {
-    // When folder changes, messages can temporarily be empty.
+    // Reset selection when the current folder's first page arrives.
     // Reset selection + clear detail to avoid rendering stale detail while currentMessage is undefined.
-    setSelectedMessageId(messages[0]?.id || "");
+    setSelectedMessageId("");
     setDetailMessage(null);
     setIsLoadingDetail(false);
     setContextMenu(null);
     setFlagMenu(null);
-  }, [currentFolderId, messages]);
+  }, [currentFolderId]);
 
   // If context menu is open, keep UX stable: don't accidentally show bulk UI
   // while the menu is being used.
@@ -441,10 +444,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
   useEffect(() => {
     setSelectedIds((prev) => {
-      const next = prev.filter((id) => messages.some((m) => m.id === id));
+      const next = prev.filter((id) => listMessages.some((m) => m.id === id));
       return next.length === prev.length ? prev : next;
     });
-  }, [messages]);
+  }, [listMessages]);
 
   // Dismiss the context menu on Escape, any outside click, or scroll/resize.
   useEffect(() => {
@@ -1160,7 +1163,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
           )}
 
           <div style={{ flex: 1, overflowY: "auto" }} role="list">
-            {filteredMessages.length === 0 ? (
+            {page.error && <div role="alert" className="wm-state-error">{t("mail.messagesLoadError")}</div>}
+            {page.loading && filteredMessages.length === 0 ? (
+              <div role="status" className="wm-state-loading">{t("mail.loadingMessages")}</div>
+            ) : filteredMessages.length === 0 ? (
               <div
                 style={{
                   padding: "24px",
@@ -1168,7 +1174,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                   color: "var(--neutral-body)",
                 }}
               >
-                No messages in this folder
+                {t("mail.noMessages")}
               </div>
             ) : (
               groupedMessages.map((group) => (
@@ -1277,6 +1283,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                             }}
                           />
                           <span>{msg.subject}</span>
+                          {msg.hasAttachments && <Paperclip aria-label={t("mail.hasAttachment")} size={14} />}
                         </div>
                         <div
                           className="msg-snippet"
@@ -1293,6 +1300,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                 </React.Fragment>
               ))
             )}
+            {page.hasMore && <div className="wm-load-more"><button type="button" className="btn btn-secondary" onClick={() => void page.loadMore()} disabled={page.loadingMore}>{page.loadingMore ? t("mail.loadingMore") : t("mail.loadMore")}</button></div>}
           </div>
         </MessageList>
 

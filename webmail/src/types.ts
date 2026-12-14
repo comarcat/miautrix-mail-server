@@ -79,6 +79,7 @@ export interface EmailMessage {
     spamScore?: number;
   };
   attachments: EmailAttachment[];
+  hasAttachments?: boolean;
   rawHeaders?: string;
 }
 
@@ -96,6 +97,7 @@ export interface RawEmailMessage {
   size_bytes: number;
   flag_color?: 'red' | 'blue' | 'green' | 'orange' | 'purple' | null;
   flagColor?: 'red' | 'blue' | 'green' | 'orange' | 'purple' | null;
+  has_attachments?: boolean;
 }
 
 export interface Contact {

@@ -55,4 +55,10 @@ export const es = {
   "state.loading": "Cargando",
   "settings.preferences": "Preferencias",
   "confirm.typeToContinue": "Escribe {value} para continuar",
+  "mail.loadMore": "Cargar más",
+  "mail.loadingMore": "Cargando más mensajes…",
+  "mail.loadingMessages": "Cargando mensajes…",
+  "mail.messagesLoadError": "No se pudieron cargar los mensajes.",
+  "mail.noMessages": "No hay mensajes en esta carpeta",
+  "mail.hasAttachment": "Tiene adjuntos",
 } as const;
