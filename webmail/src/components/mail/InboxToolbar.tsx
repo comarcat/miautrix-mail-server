@@ -1,5 +1,6 @@
 import type { EmailMessage } from "../../types";
 import { useI18n } from "../../i18n";
+import { MailCheck, MoveRight } from "lucide-react";
 
 export interface InboxToolbarProps {
   onComposeClick: () => void;
@@ -108,6 +109,7 @@ export function InboxToolbar({
           aria-label={t("mail.moveToFolder")}
           onClick={onMoveDisplayed}
         >
+          <MoveRight aria-hidden="true" size={18} />
           {t("mail.moveToFolder")}
         </button>
         <button
@@ -118,6 +120,7 @@ export function InboxToolbar({
           aria-label={displayedMessage?.isUnread ? t("mail.markRead") : t("mail.markUnread")}
           onClick={() => displayedMessage && onMarkDisplayedRead(displayedMessage.id, displayedMessage.isUnread)}
         >
+          <MailCheck aria-hidden="true" size={18} />
           {displayedMessage?.isUnread ? t("mail.markRead") : t("mail.markUnread")}
         </button>
         <button

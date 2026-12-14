@@ -27,6 +27,7 @@ import { AppShell } from "./components/AppShell";
 import { I18nProvider } from "./i18n";
 import { useI18n } from "./i18n";
 import { brand } from "./brand";
+import { installE2ScreenshotMock } from "./dev/e2ScreenshotMock";
 
 const folderIconMap: Record<string, string> = {
   inbox: "inbox.png",
@@ -284,6 +285,16 @@ const AppContent: React.FC = () => {
 
   useEffect(() => {
     const initAuth = async () => {
+      if (installE2ScreenshotMock()) {
+        const screenshotEmail = "alex@miautrix.example";
+        setCurrentUserEmail(screenshotEmail);
+        setCurrentUserId("e2-screenshot-user");
+        setCurrentUserRoles(["user"]);
+        setIsAuthenticated(true);
+        await loadAppData(screenshotEmail);
+        setIsInitializing(false);
+        return;
+      }
       const token = webmailClient.getToken();
       if (!token) {
         setIsAuthenticated(false);
