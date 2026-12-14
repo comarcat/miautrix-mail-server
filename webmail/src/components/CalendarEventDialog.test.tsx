@@ -13,9 +13,9 @@ describe('CalendarEventDialog', () => {
     render(<CalendarEventDialog event={event} canEdit detailsVisible currentUserEmail="owner@example.test"
       onClose={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onResend={vi.fn()}
       onAcceptProposal={vi.fn()} onDeclineProposal={vi.fn()} onOpenRsvp={vi.fn()} />);
-    expect(screen.getByText('Editado en un cliente externo')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Resend invitations' })).not.toBeInTheDocument();
+    expect(screen.getByText(/edited in an external client|editado en un cliente externo/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /edit event|editar evento/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /delete event|eliminar evento/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /resend invitations|reenviar invitaciones/i })).not.toBeInTheDocument();
   });
 });

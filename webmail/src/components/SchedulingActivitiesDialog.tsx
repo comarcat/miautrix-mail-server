@@ -8,6 +8,7 @@ import type {
 } from '../types';
 import { webmailClient } from './WebmailApiClient';
 import { ContactPickerDialog } from './ContactPickerDialog';
+import { useI18n } from '../i18n';
 
 interface SchedulingActivitiesDialogProps {
   currentUserEmail: string;
@@ -44,6 +45,7 @@ export const SchedulingActivitiesDialog: React.FC<SchedulingActivitiesDialogProp
   onClose,
   onSaved,
 }) => {
+  const { t } = useI18n();
   const editing = !!event;
   const [title, setTitle] = useState(event?.title ?? '');
   const [description, setDescription] = useState(event?.description ?? '');
@@ -296,43 +298,34 @@ export const SchedulingActivitiesDialog: React.FC<SchedulingActivitiesDialogProp
   };
 
   return (
-      <div className="wm-modal-backdrop" onClick={contactPickerOpen ? undefined : onClose}>
-        <div className="wm-modal-panel" onClick={(e) => e.stopPropagation()}>
-          <div className="wm-modal-header">
-            <div>
-              <h2>{editing ? 'Edit Activity' : 'Scheduling Activities'}</h2>
-              <p>
-                {editing
-                  ? 'Change the meeting and send the update to everyone invited.'
-                  : 'Plan a meeting, book a room, and compare availability.'}
-              </p>
-            </div>
-            <button type="button" className="btn btn-secondary" style={{ padding: '4px 10px' }} onClick={onClose}>
-              Close
-            </button>
-          </div>
+    <div className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto bg-light-on-background/40 p-gutter-md dark:bg-black/70" onClick={contactPickerOpen ? undefined : onClose}>
+        <div role="dialog" aria-modal="true" aria-labelledby="calendar-editor-title" className="flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface shadow-xl dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface" onClick={(e) => e.stopPropagation()}>
+          <header className="flex items-center justify-between gap-gutter-md border-b border-light-outline-variant bg-light-surface-container-low px-gutter-xl py-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low">
+            <div><h2 id="calendar-editor-title" className="font-headline !text-title-lg text-light-primary dark:text-dark-primary">{editing ? t('calendar.editor.editTitle') : t('calendar.editor.createTitle')}</h2><p className="mt-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{editing ? t('calendar.editor.editDescription') : t('calendar.editor.createDescription')}</p></div>
+            <button type="button" aria-label={t('common.close')} className="h-9 w-9 rounded text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container" onClick={onClose}>×</button>
+          </header>
 
-          <form onSubmit={handleSubmit} style={{ overflowY: 'auto', padding: '16px 18px', display: 'grid', gap: '12px' }}>
-          {error && <div style={{ color: 'var(--accent-ruby)', fontSize: '13px' }}>{error}</div>}
+          <form onSubmit={handleSubmit} className="grid gap-gutter-md overflow-y-auto p-gutter-lg md:grid-cols-[1.2fr_1fr] md:gap-gutter-xl md:p-gutter-xl">
+          {error && <div role="alert" className="rounded border border-light-error-container bg-light-error-container px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-error-container dark:border-dark-error-container dark:bg-dark-error-container dark:text-dark-on-error-container">{error}</div>}
 
           <input
             className="input-base"
-            placeholder="Title"
+            placeholder={t('calendar.editor.title')}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             required
           />
           <textarea
             className="input-base"
-            placeholder="Agenda / description"
+            placeholder={t('calendar.editor.agenda')}
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <label style={{ fontSize: '12px', color: 'var(--neutral-label)' }}>
-              Start
+          <div className="grid grid-cols-1 gap-gutter-sm sm:grid-cols-2">
+            <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {t('calendar.editor.start')}
               <input
                 className="input-base"
                 type="datetime-local"
@@ -341,8 +334,8 @@ export const SchedulingActivitiesDialog: React.FC<SchedulingActivitiesDialogProp
                 required
               />
             </label>
-            <label style={{ fontSize: '12px', color: 'var(--neutral-label)' }}>
-              End
+            <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {t('calendar.editor.end')}
               <input
                 className="input-base"
                 type="datetime-local"
@@ -353,9 +346,9 @@ export const SchedulingActivitiesDialog: React.FC<SchedulingActivitiesDialogProp
             </label>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
-            <label style={{ fontSize: '12px', color: 'var(--neutral-label)' }}>
-              Location / resource
+          <div className="grid grid-cols-1 gap-gutter-sm sm:grid-cols-2 lg:grid-cols-3">
+            <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {t('calendar.editor.location')}
               <select className="input-base" value={location} onChange={(e) => handleLocationChange(e.target.value)}>
                 <option value={REMOTE}>{REMOTE}</option>
                 {resources.map((r) => (
@@ -365,33 +358,33 @@ export const SchedulingActivitiesDialog: React.FC<SchedulingActivitiesDialogProp
                 ))}
               </select>
             </label>
-            <label style={{ fontSize: '12px', color: 'var(--neutral-label)' }}>
-              Details
+            <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {t('calendar.editor.visibility')}
               <select className="input-base" value={visibility} onChange={(e) => setVisibility(e.target.value as any)}>
-                <option value="private">Private</option>
-                <option value="public">Public</option>
+                <option value="private">{t('calendar.editor.private')}</option>
+                <option value="public">{t('calendar.editor.public')}</option>
               </select>
             </label>
-            <label style={{ fontSize: '12px', color: 'var(--neutral-label)' }}>
-              Show as
+            <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {t('calendar.editor.showAs')}
               <select className="input-base" value={showAs} onChange={(e) => setShowAs(e.target.value as ShowAs)}>
-                <option value="busy">Busy</option>
-                <option value="tentative">Tentative</option>
-                <option value="free">Free</option>
-                <option value="out_of_office">Out of office</option>
+                <option value="busy">{t('calendar.editor.busy')}</option>
+                <option value="tentative">{t('calendar.editor.tentative')}</option>
+                <option value="free">{t('calendar.editor.free')}</option>
+                <option value="out_of_office">{t('calendar.editor.outOfOffice')}</option>
               </select>
             </label>
           </div>
 
           <div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-              <div style={{ fontSize: '13px', fontWeight: 500 }}>Invite people</div>
+              <div className="font-label text-label-md">{t('calendar.editor.invitePeople')}</div>
               <button type="button" className="btn btn-secondary" onClick={() => setContactPickerOpen(true)}>
-                Add people
+                {t('calendar.editor.addPeople')}
               </button>
             </div>
-            <div style={{ fontSize: '12px', color: 'var(--neutral-label)' }}>
-              Choose from Personal Contacts and Company Directory. Rooms, shared mailboxes, groups, and service accounts are excluded.
+            <div className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {t('calendar.editor.inviteeHelp')}
             </div>
           </div>
 
@@ -400,7 +393,7 @@ export const SchedulingActivitiesDialog: React.FC<SchedulingActivitiesDialogProp
             <input
               className="input-base"
               style={{ flex: 1 }}
-              placeholder="External email address"
+              placeholder={t('calendar.editor.externalEmail')}
               value={externalInput}
               onChange={(e) => setExternalInput(e.target.value)}
               onKeyDown={(e) => {
@@ -434,23 +427,23 @@ export const SchedulingActivitiesDialog: React.FC<SchedulingActivitiesDialogProp
 
           {/* Repeat controls */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
-            <label style={{ fontSize: '12px', color: 'var(--neutral-label)' }}>
-              Repeat
+            <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {t('calendar.editor.repeat')}
               <select
                 className="input-base"
                 value={recurrenceFrequency}
                 onChange={(e) => setRecurrenceFrequency(e.target.value as any)}
               >
-                <option value="none">Does not repeat</option>
-                <option value="daily">Daily</option>
-                <option value="weekly">Weekly</option>
-                <option value="monthly">Monthly</option>
+                <option value="none">{t('calendar.editor.noRepeat')}</option>
+                <option value="daily">{t('calendar.editor.daily')}</option>
+                <option value="weekly">{t('calendar.editor.weekly')}</option>
+                <option value="monthly">{t('calendar.editor.monthly')}</option>
               </select>
             </label>
             {recurrenceFrequency !== 'none' && (
               <>
-                <label style={{ fontSize: '12px', color: 'var(--neutral-label)' }}>
-                  Interval
+                <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {t('calendar.editor.interval')}
                   <input
                     className="input-base"
                     type="number"
@@ -459,8 +452,8 @@ export const SchedulingActivitiesDialog: React.FC<SchedulingActivitiesDialogProp
                     onChange={(e) => setRecurrenceInterval(Number(e.target.value))}
                   />
                 </label>
-                <label style={{ fontSize: '12px', color: 'var(--neutral-label)' }}>
-                  Until
+                <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {t('calendar.editor.until')}
                   <input
                     className="input-base"
                     type="date"
@@ -476,7 +469,7 @@ export const SchedulingActivitiesDialog: React.FC<SchedulingActivitiesDialogProp
           {visibleComparison && (
             <div style={{ border: '1px solid var(--neutral-border)', borderRadius: 'var(--radius-md)', padding: '10px', background: 'var(--surface-canvas)' }}>
               <div style={{ fontSize: '13px', fontWeight: 600, marginBottom: '8px', color: visibleComparison.allAvailable ? 'var(--iris-violet)' : 'var(--accent-ruby)' }}>
-                {visibleComparison.allAvailable ? 'All participants are available.' : `${visibleComparison.conflicts.length} conflict(s).`}
+                {visibleComparison.allAvailable ? t('calendar.editor.allAvailable') : t('calendar.editor.conflicts', { count: visibleComparison.conflicts.length })}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '100px 1fr', gap: '8px', fontSize: '12px' }}>
                 {visibleComparison.participants.map((p) => (
@@ -504,22 +497,22 @@ export const SchedulingActivitiesDialog: React.FC<SchedulingActivitiesDialogProp
             </div>
           )}
 
-          <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
+          <label className="flex items-center gap-gutter-sm font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
             <input
               type="checkbox"
               checked={sendInvitations}
               onChange={(e) => setSendInvitations(e.target.checked)}
               style={{ accentColor: 'var(--iris-violet)' }}
             />
-            {editing ? 'Send the update to invited people' : 'Send invitation emails to invitees'}
+            {editing ? t('calendar.editor.sendUpdate') : t('calendar.editor.sendInvitations')}
           </label>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
             <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>
-              Cancel
+              {t('common.cancel')}
             </button>
             <button type="submit" className="btn btn-primary" disabled={saving}>
-              {saving ? 'Saving…' : editing ? 'Save & send update' : 'Save activity'}
+              {saving ? t('calendar.editor.saving') : editing ? t('calendar.editor.saveUpdate') : t('calendar.editor.saveEvent')}
             </button>
           </div>
         </form>
