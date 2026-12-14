@@ -13,24 +13,8 @@ import { ConfirmDialog } from "./ui";
 import type { Mailbox } from "../types";
 
 const FLAG_COLORS = ["red", "blue", "green", "orange", "purple"] as const;
-const WORK_DAY_OPTIONS = [
-  { value: 1, label: "Mon" },
-  { value: 2, label: "Tue" },
-  { value: 3, label: "Wed" },
-  { value: 4, label: "Thu" },
-  { value: 5, label: "Fri" },
-  { value: 6, label: "Sat" },
-  { value: 0, label: "Sun" },
-] as const;
+const WORK_DAY_OPTIONS = [1, 2, 3, 4, 5, 6, 0] as const;
 type FlagColor = (typeof FLAG_COLORS)[number];
-
-const FLAG_LABELS: Record<FlagColor, string> = {
-  red: "Red",
-  blue: "Blue",
-  green: "Green",
-  orange: "Orange",
-  purple: "Purple",
-};
 
 interface FlagAlertConfig {
   enabled: boolean;
@@ -61,7 +45,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
   const [newRuleAction, setNewRuleAction] = useState<
     "fileinto" | "redirect" | "reject" | "addflag" | "discard"
   >("fileinto");
-  const [newRuleTarget, setNewRuleTarget] = useState("Archive");
+  const [newRuleTarget, setNewRuleTarget] = useState("");
   const [refreshInterval, setRefreshInterval] = useState(() => {
     const stored = window.localStorage.getItem(
       "miautrix_webmail_refresh_interval",
@@ -76,7 +60,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
       (acc, color) => {
         acc[color] = {
           enabled: false,
-          title: `${FLAG_LABELS[color]} flagged email`,
+          title: t(`settings.flag.${color}` as "settings.flag.red" | "settings.flag.blue" | "settings.flag.green" | "settings.flag.orange" | "settings.flag.purple"),
           message: "",
         };
         return acc;
@@ -114,16 +98,16 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
   };
 
   useEffect(() => {
-    void loadSignatures();
+    let active = true;
+    void webmailClient.getSignatures().then(result => { if (active) setSignatures(result.data); }).catch(() => undefined);
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
-    setRules(initialRules);
-  }, [initialRules]);
-
-  useEffect(() => {
-    void loadRules();
-  }, [mailboxId]);
+    let active = true;
+    if (mailboxId) void webmailClient.getSieveRules(mailboxId).then(result => { if (active) { setRules(result.data); onRulesChanged(result.data); } }).catch(() => undefined);
+    return () => { active = false; };
+  }, [mailboxId, onRulesChanged]);
 
   useEffect(() => {
     if (mailboxId) void webmailClient.getFolders(mailboxId).then(response => setFolderOptions(response.data)).catch(() => setFolderOptions([]));
@@ -254,7 +238,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
         comparator: "contains",
         value: newRuleValue,
         action: newRuleAction,
-        targetFolder: newRuleTarget,
+        targetFolder: newRuleTarget || folderOptions.find(folder => folder.role === "archive")?.id || folderOptions[0]?.id || "",
         active: true,
       } as const;
       if (editingRuleId) await webmailClient.updateSieveRule(mailboxId, editingRuleId, data);
@@ -264,7 +248,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
       setNewRuleValue("");
       await loadRules();
     } catch (err: any) {
-      setRuleError(err?.message ?? "Failed to save filter rule.");
+      setRuleError(err?.message ?? t("rules.saveError"));
     }
   };
 
@@ -275,7 +259,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
       await webmailClient.setSieveRuleActive(mailboxId, rule.id, !rule.active);
       await loadRules();
     } catch (err: any) {
-      setRuleError(err?.message ?? "Failed to update filter rule.");
+      setRuleError(err?.message ?? t("rules.updateError"));
     }
   };
 
@@ -286,7 +270,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
       await webmailClient.deleteSieveRule(mailboxId, id);
       await loadRules();
     } catch (err: any) {
-      setRuleError(err?.message ?? "Failed to delete filter rule.");
+      setRuleError(err?.message ?? t("rules.deleteError"));
     }
   };
 
@@ -294,6 +278,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
     setEditingRuleId(rule.id); setNewRuleName(rule.name); setNewRuleField(rule.field);
     setNewRuleValue(rule.value); setNewRuleAction(rule.action); setNewRuleTarget(rule.targetFolder ?? "");
   };
+  const effectiveRuleTarget = newRuleTarget || folderOptions.find(folder => folder.role === "archive")?.id || folderOptions[0]?.id || "";
 
   return (
     <div className="webmail-layout">
@@ -309,7 +294,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
               alt=""
               style={{ width: "14px", filter: "brightness(0) invert(1)" }}
             />
-            Settings
+            {t("settings.title")}
           </button>
         </div>
       </div>
@@ -320,10 +305,9 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
           style={{ maxWidth: "1000px", margin: "0 auto" }}
         >
           <div style={{ marginBottom: "24px" }}>
-            <h1 style={{ fontSize: "2rem", marginBottom: "8px" }}>Settings</h1>
+            <h1 style={{ fontSize: "2rem", marginBottom: "8px" }}>{t("settings.title")}</h1>
             <p style={{ color: "var(--neutral-body)", margin: 0 }}>
-              Server-side Sieve scripts execute automatically upon incoming
-              delivery prior to mailbox storage.
+              {t("settings.description")}
             </p>
           </div>
 
@@ -396,7 +380,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
 
           <div id="settings-signatures" className="card" style={{ marginBottom: "32px" }}>
             <h3 style={{ fontSize: "1.25rem", marginBottom: "16px" }}>
-              General Settings
+              {t("settings.generalSettings")}
             </h3>
             <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
               <div style={{ flex: "0 0 200px" }}>
@@ -407,7 +391,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                     color: "var(--deep-navy)",
                   }}
                 >
-                  Auto-Refresh Interval
+                  {t("settings.refreshInterval")}
                 </label>
               </div>
               <select
@@ -416,11 +400,11 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                 value={refreshInterval}
                 onChange={(e) => handleRefreshIntervalChange(e.target.value)}
               >
-                <option value="off">Off</option>
-                <option value="1m">1 Minute</option>
-                <option value="5m">5 Minutes</option>
-                <option value="15m">15 Minutes</option>
-                <option value="30m">30 Minutes</option>
+                <option value="off">{t("settings.off")}</option>
+                <option value="1m">{t("settings.oneMinute")}</option>
+                <option value="5m">{t("settings.fiveMinutes")}</option>
+                <option value="15m">{t("settings.fifteenMinutes")}</option>
+                <option value="30m">{t("settings.thirtyMinutes")}</option>
               </select>
             </div>
             <div
@@ -439,7 +423,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                     color: "var(--deep-navy)",
                   }}
                 >
-                  Calendar Working Hours
+                  {t("settings.workingHours")}
                 </label>
               </div>
               <div
@@ -448,7 +432,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                 <input
                   className="input-base"
                   type="time"
-                  aria-label="Working hours start"
+                  aria-label={t("settings.workStart")}
                   style={{ width: "130px" }}
                   value={workHours.startLabel}
                   onChange={(e) =>
@@ -458,12 +442,12 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                 <span
                   style={{ color: "var(--neutral-label)", fontSize: "13px" }}
                 >
-                  to
+                  {t("settings.to")}
                 </span>
                 <input
                   className="input-base"
                   type="time"
-                  aria-label="Working hours end"
+                  aria-label={t("settings.workEnd")}
                   style={{ width: "130px" }}
                   value={workHours.endLabel}
                   onChange={(e) =>
@@ -488,13 +472,13 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                     color: "var(--deep-navy)",
                   }}
                 >
-                  Calendar Work Days
+                  {t("settings.workDays")}
                 </label>
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
                 {WORK_DAY_OPTIONS.map((day) => (
                   <label
-                    key={day.value}
+                    key={day}
                     style={{
                       display: "flex",
                       alignItems: "center",
@@ -504,11 +488,11 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                   >
                     <input
                       type="checkbox"
-                      checked={workHours.workDays.includes(day.value)}
-                      onChange={() => handleWorkDayToggle(day.value)}
+                      checked={workHours.workDays.includes(day)}
+                      onChange={() => handleWorkDayToggle(day)}
                       style={{ accentColor: "var(--iris-violet)" }}
                     />
-                    {day.label}
+                  {t(`settings.day${day}` as "settings.day0" | "settings.day1" | "settings.day2" | "settings.day3" | "settings.day4" | "settings.day5" | "settings.day6")}
                   </label>
                 ))}
               </div>
@@ -520,8 +504,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                 margin: "8px 0 0 0",
               }}
             >
-              The calendar dims the hours and days outside this schedule and
-              opens the week and day views at the start of it.
+              {t("settings.workHoursHint")}
             </p>
           </div>
           <div className="card" style={{ marginBottom: "32px" }}>
@@ -590,7 +573,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
             <div style={{ display: "grid", gap: "10px" }}>
               {signatures.length === 0 ? (
                 <div style={{ color: "var(--neutral-body)", fontSize: "13px" }}>
-                  No signatures configured.
+                  {t("signature.empty")}
                 </div>
               ) : (
                 signatures.map((signature) => (
@@ -682,7 +665,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
 
           <div id="settings-flagAlerts" className="card" style={{ marginBottom: "32px" }}>
             <h3 style={{ fontSize: "1.25rem", marginBottom: "16px" }}>
-              Create Sieve Rule
+              {t("rules.createTitle")}
             </h3>
             {ruleError && (
               <div
@@ -714,12 +697,12 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                       marginBottom: "4px",
                     }}
                   >
-                    Rule Name
+                    {t("rules.ruleName")}
                   </label>
                   <input
                     type="text"
                     className="input-base"
-                    placeholder="Move Jira Notifications"
+                  placeholder={t("rules.namePlaceholder")}
                     value={newRuleName}
                     onChange={(e) => setNewRuleName(e.target.value)}
                     required
@@ -745,17 +728,17 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                       marginBottom: "4px",
                     }}
                   >
-                    Condition Field
+                    {t("rules.conditionField")}
                   </label>
                   <select
                     className="input-base"
                     value={newRuleField}
                     onChange={(e) => setNewRuleField(e.target.value as any)}
                   >
-                    <option value="subject">Subject</option>
-                    <option value="from">From</option>
-                    <option value="to">To / Cc</option>
-                    <option value="header">Header</option>
+                    <option value="subject">{t("rules.subject")}</option>
+                    <option value="from">{t("rules.from")}</option>
+                    <option value="to">{t("rules.toCc")}</option>
+                    <option value="header">{t("rules.header")}</option>
                   </select>
                 </div>
 
@@ -769,12 +752,12 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                       marginBottom: "4px",
                     }}
                   >
-                    Contains Pattern
+                    {t("rules.pattern")}
                   </label>
                   <input
                     type="text"
                     className="input-base"
-                    placeholder="e.g. [PROJ-"
+                    placeholder={t("rules.patternPlaceholder")}
                     value={newRuleValue}
                     onChange={(e) => setNewRuleValue(e.target.value)}
                     required
@@ -798,10 +781,10 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                     value={newRuleAction}
                     onChange={(e) => setNewRuleAction(e.target.value as any)}
                   >
-                    <option value="fileinto">File Into Folder</option>
-                    <option value="addflag">Mark as Flagged</option>
-                    <option value="reject">Reject with SMTP DSN</option>
-                    <option value="discard">Discard / Drop</option>
+                    <option value="fileinto">{t("rules.fileIntoFolder")}</option>
+                    <option value="addflag">{t("rules.markFlagged")}</option>
+                    <option value="reject">{t("rules.reject")}</option>
+                    <option value="discard">{t("rules.discard")}</option>
                   </select>
                 </div>
               </div>
@@ -817,11 +800,11 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                       marginBottom: "4px",
                     }}
                   >
-                    Target Folder
+                    {t("rules.targetFolder")}
                   </label>
                   <select
                     className="input-base"
-                    value={newRuleTarget}
+                    value={effectiveRuleTarget}
                     onChange={(e) => setNewRuleTarget(e.target.value)}
                   >
                     {folderOptions.map(folder => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
@@ -841,10 +824,10 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
 
           <div className="card" style={{ marginBottom: "32px" }}>
             <h3 style={{ fontSize: "1.25rem", marginBottom: "8px" }}>
-              Flag Alert Configuration
+              {t("settings.flagAlertTitle")}
             </h3>
             <p style={{ color: "var(--neutral-body)", marginTop: 0 }}>
-              Configure alerts for Outlook-style message flags.
+              {t("settings.flagAlertDescription")}
             </p>
             <div style={{ display: "grid", gap: "16px" }}>
               {FLAG_COLORS.map((color) => (
@@ -889,12 +872,12 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                         backgroundColor: `var(--flag-${color})`,
                       }}
                     />
-                    {FLAG_LABELS[color]}
+                    {t(`settings.flag.${color}` as "settings.flag.red" | "settings.flag.blue" | "settings.flag.green" | "settings.flag.orange" | "settings.flag.purple")}
                   </label>
                   <input
                     className="input-base"
                     value={flagAlerts[color].title}
-                    placeholder="Alert title"
+                    placeholder={t("settings.alertTitle")}
                     onChange={(e) =>
                       setFlagAlerts((prev) => ({
                         ...prev,
@@ -905,7 +888,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                   <input
                     className="input-base"
                     value={flagAlerts[color].message}
-                    placeholder="Alert notes or reminder text"
+                    placeholder={t("settings.alertMessage")}
                     onChange={(e) =>
                       setFlagAlerts((prev) => ({
                         ...prev,
@@ -923,14 +906,14 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
               disabled={isSavingFlagAlerts || !mailboxId}
               onClick={() => void saveFlagAlerts()}
             >
-              {isSavingFlagAlerts ? "Saving…" : "Save Flag Alerts"}
+              {isSavingFlagAlerts ? t("common.saving") : t("settings.saveFlagAlerts")}
             </button>
           </div>
 
           {/* Active Rules List */}
           <div className="card">
             <h3 style={{ fontSize: "1.25rem", marginBottom: "16px" }}>
-              Active Sieve Rules
+              {t("rules.activeRules")}
             </h3>
             <table
               style={{
@@ -992,7 +975,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                         fontSize: "13px",
                       }}
                     >
-                      {r.field} contains "{r.value}"
+                      {t(`rules.${r.field}` as "rules.from" | "rules.subject" | "rules.toCc" | "rules.header")} {t("rules.contains")} “{r.value}”
                     </td>
                     <td
                       style={{
@@ -1000,9 +983,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                         color: "var(--neutral-body)",
                       }}
                     >
-                      {r.action === "fileinto"
-                        ? `fileinto "${r.targetFolder}"`
-                        : r.action}
+                      {r.action === "fileinto" ? `${t("rules.fileIntoFolder")}: ${folderOptions.find(folder => folder.id === r.targetFolder)?.name ?? r.targetFolder}` : t(`rules.action.${r.action}` as "rules.action.reject" | "rules.action.discard" | "rules.action.addflag" | "rules.action.redirect" | "rules.action.fileinto")}
                     </td>
                     <td style={{ padding: "12px 16px" }}>
                       <button type="button" className="btn btn-secondary" onClick={() => editRule(r)}>{t("rules.edit")}</button>

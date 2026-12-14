@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { SieveScriptSettings, vacationScript } from '../components/SieveScriptSettings';
+import { SieveScriptSettings } from '../components/SieveScriptSettings';
+import { vacationScript } from '../components/vacationScript';
 import { webmailClient } from '../components/WebmailApiClient';
 
 describe('SieveScriptSettings', () => {
