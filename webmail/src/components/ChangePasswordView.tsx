@@ -36,8 +36,8 @@ export const ChangePasswordView: React.FC<ChangePasswordViewProps> = ({ onChange
   };
 
   return (
-    <div className="auth-wrapper">
-      <div className="card auth-card">
+    <div className={required ? "auth-wrapper" : "settings-password"}>
+      <div className={required ? "card auth-card" : "card"}>
         <div className="auth-header">
           <h1>{t("password.title")}</h1>
           <p>{required ? t("password.requiredDescription") : t("password.description")}</p>

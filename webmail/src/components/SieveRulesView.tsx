@@ -239,7 +239,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
         value: newRuleValue,
         action: newRuleAction,
         targetFolder: newRuleTarget || folderOptions.find(folder => folder.role === "archive")?.id || folderOptions[0]?.id || "",
-        active: true,
+        active: editingRuleId ? (rules.find(rule => rule.id === editingRuleId)?.active ?? true) : true,
       } as const;
       if (editingRuleId) await webmailClient.updateSieveRule(mailboxId, editingRuleId, data);
       else await webmailClient.createSieveRule(mailboxId, data);
@@ -281,7 +281,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
   const effectiveRuleTarget = newRuleTarget || folderOptions.find(folder => folder.role === "archive")?.id || folderOptions[0]?.id || "";
 
   return (
-    <div className="webmail-layout">
+    <div className="webmail-layout settings-layout">
       <div className="wm-ribbon">
         <div className="wm-ribbon-group">
           <button

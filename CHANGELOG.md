@@ -7,6 +7,8 @@ All notable changes to this project are documented here.
 - Add responsive webmail shell with desktop and mobile navigation, persistent theme and language preferences, and local brand configuration.
 - Add typed Spanish and English catalogs, bundled design fonts, Tailwind CSS v4 build tooling, light and dark design tokens, and shared accessible UI primitives.
 - Remove the password recovery link pending the v2.8 server work.
+- Add E6 settings navigation, folder management, voluntary password change, verified MFA recovery flow, device credential controls, editable mail rules, sanitized signatures, out-of-office settings, and localized login/settings UI.
+- Keep app-password controls hidden because the current webmail API does not expose app-password management; signature assignment by sending identity and out-of-office date ranges are also hidden pending server support.
 
 ## [2.6.0] - 2026-12-13
 
