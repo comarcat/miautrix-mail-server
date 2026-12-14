@@ -9,6 +9,8 @@ import { useI18n } from "../i18n";
 import DOMPurify from "dompurify";
 import { FolderSettings } from "./settings/FolderSettings";
 import { ChangePasswordView } from "./ChangePasswordView";
+import { ConfirmDialog } from "./ui";
+import type { Mailbox } from "../types";
 
 const FLAG_COLORS = ["red", "blue", "green", "orange", "purple"] as const;
 const WORK_DAY_OPTIONS = [
@@ -92,6 +94,9 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
   );
   const [signatureDefault, setSignatureDefault] = useState(false);
   const [ruleError, setRuleError] = useState("");
+  const [folderOptions, setFolderOptions] = useState<Mailbox[]>([]);
+  const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
+  const [deleteRuleId, setDeleteRuleId] = useState<string | null>(null);
 
   const loadSignatures = async () => {
     const res = await webmailClient.getSignatures().catch(() => ({ data: [] }));
@@ -117,6 +122,10 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
 
   useEffect(() => {
     void loadRules();
+  }, [mailboxId]);
+
+  useEffect(() => {
+    if (mailboxId) void webmailClient.getFolders(mailboxId).then(response => setFolderOptions(response.data)).catch(() => setFolderOptions([]));
   }, [mailboxId]);
 
   useEffect(() => {
@@ -238,7 +247,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
     setRuleError("");
 
     try {
-      await webmailClient.createSieveRule(mailboxId, {
+      const data = {
         name: newRuleName,
         field: newRuleField,
         comparator: "contains",
@@ -246,7 +255,10 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
         action: newRuleAction,
         targetFolder: newRuleTarget,
         active: true,
-      });
+      } as const;
+      if (editingRuleId) await webmailClient.updateSieveRule(mailboxId, editingRuleId, data);
+      else await webmailClient.createSieveRule(mailboxId, data);
+      setEditingRuleId(null);
       setNewRuleName("");
       setNewRuleValue("");
       await loadRules();
@@ -275,6 +287,11 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
     } catch (err: any) {
       setRuleError(err?.message ?? "Failed to delete filter rule.");
     }
+  };
+
+  const editRule = (rule: SieveFilterRule) => {
+    setEditingRuleId(rule.id); setNewRuleName(rule.name); setNewRuleField(rule.field);
+    setNewRuleValue(rule.value); setNewRuleAction(rule.action); setNewRuleTarget(rule.targetFolder ?? "");
   };
 
   return (
@@ -321,7 +338,10 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
           </section>
           <div id="settings-folders"><FolderSettings mailboxId={mailboxId} /></div>
           <section id="settings-rules" aria-label={t("settings.rules")}>
-          <SieveScriptSettings mailboxId={mailboxId} />
+          <details className="card">
+            <summary>{t("settings.advancedScripts")}</summary>
+            <SieveScriptSettings mailboxId={mailboxId} />
+          </details>
 
           <section
             className="card"
@@ -806,9 +826,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                     value={newRuleTarget}
                     onChange={(e) => setNewRuleTarget(e.target.value)}
                   >
-                    <option value="Archive">Archive</option>
-                    <option value="Quarantine">Quarantine / Spam</option>
-                    <option value="Trash">Trash</option>
+                    {folderOptions.map(folder => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
                   </select>
                 </div>
               )}
@@ -818,7 +836,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                 className="btn btn-primary"
                 style={{ padding: "8px 16px" }}
               >
-                Add Filter Rule
+                {editingRuleId ? t("rules.saveEdit") : t("rules.add")}
               </button>
             </form>
           </div>
@@ -933,11 +951,11 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                     fontWeight: 500,
                   }}
                 >
-                  <th style={{ padding: "12px 16px" }}>Status</th>
-                  <th style={{ padding: "12px 16px" }}>Name</th>
-                  <th style={{ padding: "12px 16px" }}>Condition</th>
-                  <th style={{ padding: "12px 16px" }}>Action</th>
-                  <th style={{ padding: "12px 16px" }}>Actions</th>
+                  <th style={{ padding: "12px 16px" }}>{t("rules.status")}</th>
+                  <th style={{ padding: "12px 16px" }}>{t("rules.name")}</th>
+                  <th style={{ padding: "12px 16px" }}>{t("rules.condition")}</th>
+                  <th style={{ padding: "12px 16px" }}>{t("rules.action")}</th>
+                  <th style={{ padding: "12px 16px" }}>{t("rules.actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -949,6 +967,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                     <td style={{ padding: "12px 16px" }}>
                       <input
                         type="checkbox"
+                        aria-label={t("rules.toggle", { name: r.name })}
                         checked={r.active}
                         onChange={() => void toggleRuleActive(r)}
                         style={{
@@ -988,6 +1007,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                         : r.action}
                     </td>
                     <td style={{ padding: "12px 16px" }}>
+                      <button type="button" className="btn btn-secondary" onClick={() => editRule(r)}>{t("rules.edit")}</button>
                       <button
                         type="button"
                         className="btn btn-ghost"
@@ -996,9 +1016,9 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                           padding: "4px 8px",
                           fontSize: "13px",
                         }}
-                        onClick={() => void deleteRule(r.id)}
+                        onClick={() => setDeleteRuleId(r.id)}
                       >
-                        Delete
+                        {t("rules.delete")}
                       </button>
                     </td>
                   </tr>
@@ -1006,6 +1026,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
               </tbody>
             </table>
           </div>
+          <ConfirmDialog open={!!deleteRuleId} title={t("rules.deleteTitle")} message={t("rules.deleteConfirm")} tone="danger" onCancel={() => setDeleteRuleId(null)} onConfirm={() => { if (deleteRuleId) void deleteRule(deleteRuleId); setDeleteRuleId(null); }} />
           </section>
         </main>
       </div>
