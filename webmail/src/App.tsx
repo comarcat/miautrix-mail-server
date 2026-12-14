@@ -1,99 +1,148 @@
-import React, { useState, useEffect, useRef } from 'react';
-import type { Mailbox, MailboxAccount, SharedMailboxGroup, EmailMessage, Contact, CalendarEvent, SieveFilterRule, SendIdentity } from './types';
-import { InboxView } from './components/InboxView';
-import { ComposerView, type ComposeInitialState } from './components/ComposerView';
-import { ContactsView } from './components/ContactsView';
-import { CalendarView } from './components/CalendarView';
-import { SieveRulesView } from './components/SieveRulesView';
-import { LoginView } from './components/LoginView';
-import { ChangePasswordView } from './components/ChangePasswordView';
-import { webmailClient } from './components/WebmailApiClient';
-import './webmail.css';
-import './components/shell.css';
-import { AppShell } from './components/AppShell';
-import { I18nProvider } from './i18n';
+import React, { useState, useEffect, useRef } from "react";
+import type {
+  Mailbox,
+  MailboxAccount,
+  SharedMailboxGroup,
+  EmailMessage,
+  Contact,
+  CalendarEvent,
+  SieveFilterRule,
+  SendIdentity,
+} from "./types";
+import { InboxView } from "./components/InboxView";
+import {
+  ComposerView,
+  type ComposeInitialState,
+} from "./components/ComposerView";
+import { ContactsView } from "./components/ContactsView";
+import { CalendarView } from "./components/CalendarView";
+import { SieveRulesView } from "./components/SieveRulesView";
+import { LoginView } from "./components/LoginView";
+import { ChangePasswordView } from "./components/ChangePasswordView";
+import { webmailClient } from "./components/WebmailApiClient";
+import "./webmail.css";
+import "./components/shell.css";
+import { AppShell } from "./components/AppShell";
+import { I18nProvider } from "./i18n";
+import { useI18n } from "./i18n";
+import { brand } from "./brand";
 
 const folderIconMap: Record<string, string> = {
-  inbox: 'inbox.png',
-  drafts: 'drafts.png',
-  sent: 'sent.png',
-  junk: 'security.png',
-  archive: 'archive.png',
-  trash: 'trash.png',
+  inbox: "inbox.png",
+  drafts: "drafts.png",
+  sent: "sent.png",
+  junk: "security.png",
+  archive: "archive.png",
+  trash: "trash.png",
 };
 
 const normalizeMailboxAccount = (mailbox: any): MailboxAccount => {
-  const kind = (mailbox.kind ?? mailbox.Kind ?? 'user') as MailboxAccount['kind'];
-  const accessLevel = (mailbox.accessLevel ?? mailbox.access_level ?? mailbox.AccessLevel ?? 'write') as MailboxAccount['accessLevel'];
+  const kind = (mailbox.kind ??
+    mailbox.Kind ??
+    "user") as MailboxAccount["kind"];
+  const accessLevel = (mailbox.accessLevel ??
+    mailbox.access_level ??
+    mailbox.AccessLevel ??
+    "write") as MailboxAccount["accessLevel"];
 
   return {
     id: mailbox.id,
-    address: mailbox.address ?? mailbox.email ?? mailbox.name ?? '',
-    name: mailbox.name ?? mailbox.address ?? mailbox.email ?? '',
+    address: mailbox.address ?? mailbox.email ?? mailbox.name ?? "",
+    name: mailbox.name ?? mailbox.address ?? mailbox.email ?? "",
     kind,
-    accessLevel: kind === 'shared' ? accessLevel : 'write',
+    accessLevel: kind === "shared" ? accessLevel : "write",
     quotaBytes: mailbox.quotaBytes ?? mailbox.quota_bytes ?? 0,
     usedBytes: mailbox.usedBytes ?? mailbox.used_bytes ?? 0,
   };
 };
 
-const mapFolders = (folders: any[], account: MailboxAccount): Mailbox[] => folders.map((f: any) => ({
-  id: f.id,
-  name: f.name,
-  role: f.role || 'custom',
-  unreadEmails: f.unread_count ?? f.unreadEmails ?? 0,
-  totalEmails: f.total_count ?? f.totalEmails ?? 0,
-  icon: folderIconMap[f.role] || 'inbox.png',
-  parentId: f.parentId ?? f.parent_id ?? null,
-  mailboxId: account.id,
-  quotaBytes: account.quotaBytes ?? 0,
-  usedBytes: account.usedBytes ?? 0,
-}));
+const mapFolders = (folders: any[], account: MailboxAccount): Mailbox[] =>
+  folders.map((f: any) => ({
+    id: f.id,
+    name: f.name,
+    role: f.role || "custom",
+    unreadEmails: f.unread_count ?? f.unreadEmails ?? 0,
+    totalEmails: f.total_count ?? f.totalEmails ?? 0,
+    icon: folderIconMap[f.role] || "inbox.png",
+    parentId: f.parentId ?? f.parent_id ?? null,
+    mailboxId: account.id,
+    quotaBytes: account.quotaBytes ?? 0,
+    usedBytes: account.usedBytes ?? 0,
+  }));
 
 const AppContent: React.FC = () => {
+  const { t } = useI18n();
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [isInitializing, setIsInitializing] = useState<boolean>(true);
-  const [currentUserEmail, setCurrentUserEmail] = useState<string>('');
-  const [currentUserId, setCurrentUserId] = useState<string>('');
+  const [currentUserEmail, setCurrentUserEmail] = useState<string>("");
+  const [currentUserId, setCurrentUserId] = useState<string>("");
   const [currentUserRoles, setCurrentUserRoles] = useState<string[]>([]);
   const [mustChangePassword, setMustChangePassword] = useState<boolean>(false);
-  const [mobileConfigDownloadError, setMobileConfigDownloadError] = useState<string | null>(null);
+  const [mobileConfigDownloadError, setMobileConfigDownloadError] = useState<
+    string | null
+  >(null);
   const [newVersionAvailable, setNewVersionAvailable] = useState(false);
   const [showDeviceNotice, setShowDeviceNotice] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<'inbox' | 'compose' | 'contacts' | 'calendar' | 'rules'>('inbox');
+  const [activeTab, setActiveTab] = useState<
+    "inbox" | "compose" | "contacts" | "calendar" | "rules"
+  >("inbox");
   const [messages, setMessages] = useState<EmailMessage[]>([]);
   const [mailboxes, setMailboxes] = useState<Mailbox[]>([]);
   const [mailboxAccounts, setMailboxAccounts] = useState<MailboxAccount[]>([]);
-  const [composerAccounts, setComposerAccounts] = useState<Array<{ id: string; mailboxId: string; address: string; name?: string }>>([]);
-  const [sharedMailboxGroups, setSharedMailboxGroups] = useState<SharedMailboxGroup[]>([]);
+  const [composerAccounts, setComposerAccounts] = useState<
+    Array<{ id: string; mailboxId: string; address: string; name?: string }>
+  >([]);
+  const [sharedMailboxGroups, setSharedMailboxGroups] = useState<
+    SharedMailboxGroup[]
+  >([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [rules, setRules] = useState<SieveFilterRule[]>([]);
   const [isLoadingData, setIsLoadingData] = useState<boolean>(false);
-  const [selectedMailboxAccount, setSelectedMailboxAccount] = useState<string>('');
-  const [activeFolderId, setActiveFolderId] = useState<string>('');
+  const [selectedMailboxAccount, setSelectedMailboxAccount] =
+    useState<string>("");
+  const [activeFolderId, setActiveFolderId] = useState<string>("");
   const [folderError, setFolderError] = useState<string | null>(null);
-  const [composeInitialState, setComposeInitialState] = useState<ComposeInitialState>({ mode: 'new' });
+  const [composeInitialState, setComposeInitialState] =
+    useState<ComposeInitialState>({ mode: "new" });
   const refreshTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const canEditCompanyDirectory = currentUserRoles.includes('owner') || currentUserRoles.includes('admin');
+  const canEditCompanyDirectory =
+    currentUserRoles.includes("owner") || currentUserRoles.includes("admin");
   const downloadMobileConfig = async () => {
     setMobileConfigDownloadError(null);
     try {
-      await webmailClient.downloadAttachment('/api/v1/webmail/mobileconfig', 'miautrix-mail.mobileconfig');
+      await webmailClient.downloadAttachment(
+        "/api/v1/webmail/mobileconfig",
+        "miautrix-mail.mobileconfig",
+      );
     } catch (error) {
-      setMobileConfigDownloadError(error instanceof Error ? error.message : 'Could not download the profile.');
+      setMobileConfigDownloadError(
+        error instanceof Error
+          ? error.message
+          : "Could not download the profile.",
+      );
     }
   };
 
   useEffect(() => {
     const username = currentUserEmail?.trim();
-    document.title = username ? `Miautrix WebMail - ${username}` : 'Miautrix WebMail - ';
+    document.title = username
+      ? `${brand.productName} - ${username}`
+      : `${brand.productName} - `;
   }, [currentUserEmail]);
 
   useEffect(() => {
-    if (!isAuthenticated || !currentUserId || localStorage.getItem(`miautrix_device_notice_dismissed_${currentUserId}`)) return;
-    void webmailClient.getDeviceNotice().then(setShowDeviceNotice).catch(() => setShowDeviceNotice(false));
+    if (
+      !isAuthenticated ||
+      !currentUserId ||
+      localStorage.getItem(`miautrix_device_notice_dismissed_${currentUserId}`)
+    )
+      return;
+    void webmailClient
+      .getDeviceNotice()
+      .then(setShowDeviceNotice)
+      .catch(() => setShowDeviceNotice(false));
   }, [isAuthenticated, currentUserId]);
 
   useEffect(() => {
@@ -101,10 +150,15 @@ const AppContent: React.FC = () => {
     const checkVersion = async () => {
       try {
         const response = await webmailClient.getSystemVersion();
-        const bundleId = import.meta.env.VITE_BUILD_ID ?? 'dev';
+        const bundleId = import.meta.env.VITE_BUILD_ID ?? "dev";
         const apiId = response.data.git_sha;
         setNewVersionAvailable(
-          bundleId !== 'dev' && apiId !== 'dev' && !(apiId.toLowerCase().startsWith(bundleId.toLowerCase()) || bundleId.toLowerCase().startsWith(apiId.toLowerCase())),
+          bundleId !== "dev" &&
+            apiId !== "dev" &&
+            !(
+              apiId.toLowerCase().startsWith(bundleId.toLowerCase()) ||
+              bundleId.toLowerCase().startsWith(apiId.toLowerCase())
+            ),
         );
       } catch {
         // Version checks are advisory and should not interrupt webmail use.
@@ -112,13 +166,12 @@ const AppContent: React.FC = () => {
     };
     void checkVersion();
     const interval = window.setInterval(checkVersion, 10 * 60 * 1000);
-    window.addEventListener('focus', checkVersion);
+    window.addEventListener("focus", checkVersion);
     return () => {
       window.clearInterval(interval);
-      window.removeEventListener('focus', checkVersion);
+      window.removeEventListener("focus", checkVersion);
     };
   }, [isAuthenticated]);
-
 
   const loadAppData = async (userEmail: string = currentUserEmail) => {
     setIsLoadingData(true);
@@ -130,35 +183,70 @@ const AppContent: React.FC = () => {
         return;
       }
       const accounts = mbRes.data.map((m: any) => normalizeMailboxAccount(m));
-      const primaryMailbox = accounts.find((m) => m.address.toLowerCase() === userEmail.toLowerCase()) ?? accounts[0];
-      const sharedAccounts = accounts.filter((m) => m.id !== primaryMailbox.id && m.kind === 'shared');
+      const primaryMailbox =
+        accounts.find(
+          (m) => m.address.toLowerCase() === userEmail.toLowerCase(),
+        ) ?? accounts[0];
+      const sharedAccounts = accounts.filter(
+        (m) => m.id !== primaryMailbox.id && m.kind === "shared",
+      );
       setMailboxAccounts(accounts);
-      const identitySets = await Promise.all(accounts.map(async (account) => {
-        try {
-          const response = await webmailClient.getSendIdentities(account.id);
-          return { account, identities: response.data };
-        } catch {
-          const canFallback = account.kind !== 'shared' || account.accessLevel === 'write';
-          return { account, identities: canFallback ? [{ address: account.address, kind: 'mailbox' as const, display_name: account.name }] : [] };
-        }
-      }));
-      const identities = identitySets.flatMap(({ account, identities: mailboxIdentities }) => mailboxIdentities.map((identity: SendIdentity) => ({
-        id: identity.kind === 'mailbox' ? account.id : `${account.id}:${identity.address.toLowerCase()}`,
-        mailboxId: account.id,
-        address: identity.address,
-        name: identity.display_name || identity.address,
-      })));
+      const identitySets = await Promise.all(
+        accounts.map(async (account) => {
+          try {
+            const response = await webmailClient.getSendIdentities(account.id);
+            return { account, identities: response.data };
+          } catch {
+            const canFallback =
+              account.kind !== "shared" || account.accessLevel === "write";
+            return {
+              account,
+              identities: canFallback
+                ? [
+                    {
+                      address: account.address,
+                      kind: "mailbox" as const,
+                      display_name: account.name,
+                    },
+                  ]
+                : [],
+            };
+          }
+        }),
+      );
+      const identities = identitySets.flatMap(
+        ({ account, identities: mailboxIdentities }) =>
+          mailboxIdentities.map((identity: SendIdentity) => ({
+            id:
+              identity.kind === "mailbox"
+                ? account.id
+                : `${account.id}:${identity.address.toLowerCase()}`,
+            mailboxId: account.id,
+            address: identity.address,
+            name: identity.display_name || identity.address,
+          })),
+      );
       setComposerAccounts(identities);
       setSelectedMailboxAccount(primaryMailbox.id);
 
       // 2. Fetch Folders and other resources
-      const [folderRes, sharedFolderResults, ctRes, evRes, ruleRes] = await Promise.all([
-        webmailClient.getFolders(primaryMailbox.id),
-        Promise.all(sharedAccounts.map((account) => webmailClient.getFolders(account.id).catch(() => ({ data: [] })))),
-        webmailClient.getContacts().catch((err) => { console.error('Contacts failed:', err); return { data: [] }; }),
-        webmailClient.getCalendarEvents().catch(() => ({ data: [] })),
-        webmailClient.getSieveRules(primaryMailbox.id).catch(() => ({ data: [] })),
-      ]);
+      const [folderRes, sharedFolderResults, ctRes, evRes, ruleRes] =
+        await Promise.all([
+          webmailClient.getFolders(primaryMailbox.id),
+          Promise.all(
+            sharedAccounts.map((account) =>
+              webmailClient.getFolders(account.id).catch(() => ({ data: [] })),
+            ),
+          ),
+          webmailClient.getContacts().catch((err) => {
+            console.error("Contacts failed:", err);
+            return { data: [] };
+          }),
+          webmailClient.getCalendarEvents().catch(() => ({ data: [] })),
+          webmailClient
+            .getSieveRules(primaryMailbox.id)
+            .catch(() => ({ data: [] })),
+        ]);
 
       const folders = mapFolders(folderRes.data, primaryMailbox);
       const sharedGroups = sharedAccounts.map((account, index) => ({
@@ -169,21 +257,25 @@ const AppContent: React.FC = () => {
       setMailboxes(folders);
       setSharedMailboxGroups(sharedGroups);
 
-      const allContacts = ctRes.data.filter((c: Contact) => c.book === 'personal' || c.book === 'directory');
+      const allContacts = ctRes.data.filter(
+        (c: Contact) => c.book === "personal" || c.book === "directory",
+      );
       setContacts(allContacts);
 
       setEvents(evRes.data);
       setRules(ruleRes.data);
 
       // 3. Fetch messages from Inbox folder
-      const inboxFolder = folders.find(f => f.role === 'inbox') || folders[0];
+      const inboxFolder = folders.find((f) => f.role === "inbox") || folders[0];
       if (inboxFolder) {
         setActiveFolderId(inboxFolder.id);
-        const msgRes = await webmailClient.getMessages(primaryMailbox.id, inboxFolder.id).catch(() => ({ data: [] }));
+        const msgRes = await webmailClient
+          .getMessages(primaryMailbox.id, inboxFolder.id)
+          .catch(() => ({ data: [] }));
         setMessages(msgRes.data);
       }
     } catch (err) {
-      console.error('Failed to load app data', err);
+      console.error("Failed to load app data", err);
     } finally {
       setIsLoadingData(false);
     }
@@ -202,20 +294,26 @@ const AppContent: React.FC = () => {
 
       try {
         const res = await webmailClient.me();
-        const userEmail = res.data.email || '';
+        const userEmail = res.data.email || "";
         setCurrentUserEmail(userEmail);
-        setCurrentUserId(res.data.id ?? '');
-        webmailClient.setTenantId(res.data.tenant_id ?? res.data.tenantId ?? null);
+        setCurrentUserId(res.data.id ?? "");
+        webmailClient.setTenantId(
+          res.data.tenant_id ?? res.data.tenantId ?? null,
+        );
         webmailClient.setUserId(res.data.id ?? null);
 
-        const flag = !!(res.data.must_change_password ?? res.data.mustChangePassword);
+        const flag = !!(
+          res.data.must_change_password ?? res.data.mustChangePassword
+        );
         setMustChangePassword(flag);
-        setCurrentUserRoles((res.data.roles ?? []).map((role: string) => role.toLowerCase()));
+        setCurrentUserRoles(
+          (res.data.roles ?? []).map((role: string) => role.toLowerCase()),
+        );
 
         setIsAuthenticated(true);
         await loadAppData(userEmail);
       } catch (err) {
-        console.error('Failed to initialize app', err);
+        console.error("Failed to initialize app", err);
         webmailClient.logout();
         setIsAuthenticated(false);
         setMustChangePassword(false);
@@ -232,9 +330,9 @@ const AppContent: React.FC = () => {
       setMustChangePassword(false);
     };
 
-    window.addEventListener('miautrix:auth:expired', handleAuthExpired);
+    window.addEventListener("miautrix:auth:expired", handleAuthExpired);
     return () => {
-      window.removeEventListener('miautrix:auth:expired', handleAuthExpired);
+      window.removeEventListener("miautrix:auth:expired", handleAuthExpired);
     };
   }, []);
 
@@ -247,7 +345,12 @@ const AppContent: React.FC = () => {
 
   const refreshMessagesForFolder = async (
     folderId: string,
-    opts: { retryOnEmpty?: boolean; retries?: number; retryDelayMs?: number; mailboxId?: string } = {},
+    opts: {
+      retryOnEmpty?: boolean;
+      retries?: number;
+      retryDelayMs?: number;
+      mailboxId?: string;
+    } = {},
   ) => {
     const mailboxId = opts.mailboxId ?? selectedMailboxAccount;
     if (!mailboxId) return [];
@@ -276,7 +379,7 @@ const AppContent: React.FC = () => {
           continue;
         }
         // Keep current UI on transient failures.
-        console.error('Failed to refresh messages', { folderId, err });
+        console.error("Failed to refresh messages", { folderId, err });
         return [];
       }
     }
@@ -288,85 +391,128 @@ const AppContent: React.FC = () => {
     await refreshMessagesForFolder(folderId, { mailboxId });
   };
 
-  const getMailboxAccount = (mailboxId: string) => mailboxAccounts.find((account) => account.id === mailboxId);
+  const getMailboxAccount = (mailboxId: string) =>
+    mailboxAccounts.find((account) => account.id === mailboxId);
   const canWriteMailbox = (mailboxId: string) => {
     const account = getMailboxAccount(mailboxId);
-    return !account || account.kind !== 'shared' || account.accessLevel === 'write';
+    return (
+      !account || account.kind !== "shared" || account.accessLevel === "write"
+    );
   };
 
   const writableComposeMailboxId = () => {
-    if (selectedMailboxAccount && canWriteMailbox(selectedMailboxAccount)) return selectedMailboxAccount;
-    return mailboxAccounts.find((account) => account.kind !== 'shared')?.id ?? mailboxAccounts[0]?.id ?? '';
+    if (selectedMailboxAccount && canWriteMailbox(selectedMailboxAccount))
+      return selectedMailboxAccount;
+    return (
+      mailboxAccounts.find((account) => account.kind !== "shared")?.id ??
+      mailboxAccounts[0]?.id ??
+      ""
+    );
   };
 
-  const escapeComposeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/\n/g, '<br/>');
+  const escapeComposeHtml = (value: string) =>
+    value
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/\n/g, "<br/>");
   const quoteMessage = (message: EmailMessage) =>
-    `\n\nOn ${message.receivedAt}, ${message.from.email} wrote:\n${(message.bodyText || message.snippet || '').split('\n').map((line) => `> ${line}`).join('\n')}`;
+    `\n\nOn ${message.receivedAt}, ${message.from.email} wrote:\n${(
+      message.bodyText ||
+      message.snippet ||
+      ""
+    )
+      .split("\n")
+      .map((line) => `> ${line}`)
+      .join("\n")}`;
   const quoteMessageHtml = (message: EmailMessage) => {
-    const bodyHtml = message.bodyHtml?.trim() || escapeComposeHtml(message.bodyText || message.snippet || '');
-    return `<div data-miautrix-quote-separator="true"><br></div><blockquote `
-      + `style="border-left:3px solid #cbd5e1;margin:0;padding-left:12px;color:#64748b">`
-      + `<div>On ${escapeComposeHtml(message.receivedAt)}, `
-      + `${escapeComposeHtml(message.from.email)} wrote:</div>${bodyHtml}</blockquote>`;
+    const bodyHtml =
+      message.bodyHtml?.trim() ||
+      escapeComposeHtml(message.bodyText || message.snippet || "");
+    return (
+      `<div data-miautrix-quote-separator="true"><br></div><blockquote ` +
+      `style="border-left:3px solid #cbd5e1;margin:0;padding-left:12px;color:#64748b">` +
+      `<div>On ${escapeComposeHtml(message.receivedAt)}, ` +
+      `${escapeComposeHtml(message.from.email)} wrote:</div>${bodyHtml}</blockquote>`
+    );
   };
 
   const handleNewMessage = () => {
-    setComposeInitialState({ mode: 'new' });
-    setActiveTab('compose');
+    setComposeInitialState({ mode: "new" });
+    setActiveTab("compose");
   };
 
   const handleReplyMessage = (message: EmailMessage) => {
-    const headerIdentities = [...(message.rawHeaders?.matchAll(/^(?:X-Original-To|Delivered-To):\s*(.+)$/gim) ?? [])]
-      .map((match) => match[1].trim());
-    const recipientIdentities = [...headerIdentities, ...message.to.map((recipient) => recipient.email), ...(message.cc ?? []).map((recipient) => recipient.email)];
-    const replyFrom = recipientIdentities.find((recipient) => composerAccounts.some((identity) => identity.address.toLowerCase() === recipient.toLowerCase()));
+    const headerIdentities = [
+      ...(message.rawHeaders?.matchAll(
+        /^(?:X-Original-To|Delivered-To):\s*(.+)$/gim,
+      ) ?? []),
+    ].map((match) => match[1].trim());
+    const recipientIdentities = [
+      ...headerIdentities,
+      ...message.to.map((recipient) => recipient.email),
+      ...(message.cc ?? []).map((recipient) => recipient.email),
+    ];
+    const replyFrom = recipientIdentities.find((recipient) =>
+      composerAccounts.some(
+        (identity) =>
+          identity.address.toLowerCase() === recipient.toLowerCase(),
+      ),
+    );
     setComposeInitialState({
-      mode: 'reply',
+      mode: "reply",
       fromAddress: replyFrom,
       to: message.from.email,
-      cc: message.cc?.map((recipient) => recipient.email).join(', '),
-      subject: /^re:/i.test(message.subject) ? message.subject : `Re: ${message.subject}`,
+      cc: message.cc?.map((recipient) => recipient.email).join(", "),
+      subject: /^re:/i.test(message.subject)
+        ? message.subject
+        : `Re: ${message.subject}`,
       body: quoteMessage(message),
       bodyHtml: `<div><br></div>${quoteMessageHtml(message)}`,
     });
-    setActiveTab('compose');
+    setActiveTab("compose");
   };
 
   const handleForwardMessage = (message: EmailMessage) => {
     setComposeInitialState({
-      mode: 'forward',
-      to: '',
-      subject: /^fwd?:/i.test(message.subject) ? message.subject : `Fwd: ${message.subject}`,
-      body: `\n\n---------- Forwarded message ----------\nFrom: ${message.from.email}\nTo: ${message.to.map((t) => t.email).join(', ')}\nDate: ${message.receivedAt}\nSubject: ${message.subject}${quoteMessage(message)}`,
-      bodyHtml: `<div><br></div><div data-miautrix-quote-separator="true"><br></div>`
-        + `<blockquote style="border-left:3px solid #cbd5e1;margin:0;padding-left:12px;color:#64748b">`
-        + `<div>---------- Forwarded message ----------</div>`
-        + `<div>From: ${escapeComposeHtml(message.from.email)}</div>`
-        + `<div>To: ${escapeComposeHtml(message.to.map((to) => to.email).join(', '))}</div>`
-        + `<div>Date: ${escapeComposeHtml(message.receivedAt)}</div>`
-        + `<div>Subject: ${escapeComposeHtml(message.subject)}</div><br/>`
-        + `${message.bodyHtml?.trim() || escapeComposeHtml(message.bodyText || message.snippet || '')}</blockquote>`,
+      mode: "forward",
+      to: "",
+      subject: /^fwd?:/i.test(message.subject)
+        ? message.subject
+        : `Fwd: ${message.subject}`,
+      body: `\n\n---------- Forwarded message ----------\nFrom: ${message.from.email}\nTo: ${message.to.map((t) => t.email).join(", ")}\nDate: ${message.receivedAt}\nSubject: ${message.subject}${quoteMessage(message)}`,
+      bodyHtml:
+        `<div><br></div><div data-miautrix-quote-separator="true"><br></div>` +
+        `<blockquote style="border-left:3px solid #cbd5e1;margin:0;padding-left:12px;color:#64748b">` +
+        `<div>---------- Forwarded message ----------</div>` +
+        `<div>From: ${escapeComposeHtml(message.from.email)}</div>` +
+        `<div>To: ${escapeComposeHtml(message.to.map((to) => to.email).join(", "))}</div>` +
+        `<div>Date: ${escapeComposeHtml(message.receivedAt)}</div>` +
+        `<div>Subject: ${escapeComposeHtml(message.subject)}</div><br/>` +
+        `${message.bodyHtml?.trim() || escapeComposeHtml(message.bodyText || message.snippet || "")}</blockquote>`,
     });
-    setActiveTab('compose');
+    setActiveTab("compose");
   };
 
   const handleEditDraft = (message: EmailMessage) => {
     setComposeInitialState({
-      mode: 'draft',
+      mode: "draft",
       draftId: message.id,
       mailboxId: message.mailboxId,
-      to: message.to.map((t) => t.email).join(', '),
-      cc: message.cc?.map((recipient) => recipient.email).join(', '),
+      to: message.to.map((t) => t.email).join(", "),
+      cc: message.cc?.map((recipient) => recipient.email).join(", "),
       subject: message.subject,
-      body: message.bodyText ?? '',
+      body: message.bodyText ?? "",
       bodyHtml: message.bodyHtml || undefined,
       attachments: message.attachments,
     });
-    setActiveTab('compose');
+    setActiveTab("compose");
   };
 
   const handleMarkRead = async (messageId: string, isRead: boolean) => {
-    if (!selectedMailboxAccount || !canWriteMailbox(selectedMailboxAccount)) return;
+    if (!selectedMailboxAccount || !canWriteMailbox(selectedMailboxAccount))
+      return;
     await webmailClient.markRead(selectedMailboxAccount, messageId, isRead);
     setMessages((prev) =>
       prev.map((m) => (m.id === messageId ? { ...m, isUnread: !isRead } : m)),
@@ -381,7 +527,8 @@ const AppContent: React.FC = () => {
     targetFolderId: string,
     targetMailboxId?: string,
   ) => {
-    if (!selectedMailboxAccount || !canWriteMailbox(selectedMailboxAccount)) return;
+    if (!selectedMailboxAccount || !canWriteMailbox(selectedMailboxAccount))
+      return;
 
     if (targetMailboxId && targetMailboxId !== selectedMailboxAccount) {
       if (!canWriteMailbox(targetMailboxId)) return;
@@ -391,7 +538,9 @@ const AppContent: React.FC = () => {
         targetMailboxId,
         targetFolderId,
       );
-      await refreshMessagesForFolder(activeFolderId, { mailboxId: selectedMailboxAccount });
+      await refreshMessagesForFolder(activeFolderId, {
+        mailboxId: selectedMailboxAccount,
+      });
       await Promise.all([
         refreshFoldersForMailbox(selectedMailboxAccount),
         refreshFoldersForMailbox(targetMailboxId),
@@ -400,7 +549,11 @@ const AppContent: React.FC = () => {
     }
 
     const sourceFolderId = activeFolderId;
-    await webmailClient.moveMessage(selectedMailboxAccount, messageId, targetFolderId);
+    await webmailClient.moveMessage(
+      selectedMailboxAccount,
+      messageId,
+      targetFolderId,
+    );
 
     // Move UX: avoid the “UI disappears” moment by loading destination messages
     // first, then switching the active folder.
@@ -427,14 +580,23 @@ const AppContent: React.FC = () => {
   };
 
   const handleMarkReadMany = async (messageIds: string[], isRead: boolean) => {
-    if (!selectedMailboxAccount || !canWriteMailbox(selectedMailboxAccount) || messageIds.length === 0) return;
+    if (
+      !selectedMailboxAccount ||
+      !canWriteMailbox(selectedMailboxAccount) ||
+      messageIds.length === 0
+    )
+      return;
 
     await Promise.all(
-      messageIds.map((id) => webmailClient.markRead(selectedMailboxAccount, id, isRead)),
+      messageIds.map((id) =>
+        webmailClient.markRead(selectedMailboxAccount, id, isRead),
+      ),
     );
 
     setMessages((prev) =>
-      prev.map((m) => (messageIds.includes(m.id) ? { ...m, isUnread: !isRead } : m)),
+      prev.map((m) =>
+        messageIds.includes(m.id) ? { ...m, isUnread: !isRead } : m,
+      ),
     );
 
     // Refresh for consistency (handles server-side ordering / counts / any missed optimistic updates).
@@ -448,13 +610,23 @@ const AppContent: React.FC = () => {
     await refreshFoldersForMailbox(selectedMailboxAccount);
   };
 
-  const handleMoveMessages = async (messageIds: string[], targetFolderId: string) => {
-    if (!selectedMailboxAccount || !canWriteMailbox(selectedMailboxAccount) || messageIds.length === 0) return;
+  const handleMoveMessages = async (
+    messageIds: string[],
+    targetFolderId: string,
+  ) => {
+    if (
+      !selectedMailboxAccount ||
+      !canWriteMailbox(selectedMailboxAccount) ||
+      messageIds.length === 0
+    )
+      return;
 
     const sourceFolderId = activeFolderId;
 
     await Promise.all(
-      messageIds.map((id) => webmailClient.moveMessage(selectedMailboxAccount, id, targetFolderId)),
+      messageIds.map((id) =>
+        webmailClient.moveMessage(selectedMailboxAccount, id, targetFolderId),
+      ),
     );
 
     if (targetFolderId !== sourceFolderId) {
@@ -478,14 +650,26 @@ const AppContent: React.FC = () => {
     await refreshFoldersForMailbox(selectedMailboxAccount);
   };
 
-  const handleDeleteMessages = async (messageIds: string[], permanent: boolean = false) => {
-    if (!selectedMailboxAccount || !canWriteMailbox(selectedMailboxAccount) || messageIds.length === 0) return;
+  const handleDeleteMessages = async (
+    messageIds: string[],
+    permanent: boolean = false,
+  ) => {
+    if (
+      !selectedMailboxAccount ||
+      !canWriteMailbox(selectedMailboxAccount) ||
+      messageIds.length === 0
+    )
+      return;
 
     await Promise.all(
-      messageIds.map((id) => webmailClient.deleteMessage(selectedMailboxAccount, id, permanent)),
+      messageIds.map((id) =>
+        webmailClient.deleteMessage(selectedMailboxAccount, id, permanent),
+      ),
     );
 
-    setMessages((prev) => prev.filter((message) => !messageIds.includes(message.id)));
+    setMessages((prev) =>
+      prev.filter((message) => !messageIds.includes(message.id)),
+    );
 
     await refreshMessagesForFolder(activeFolderId, {
       retryOnEmpty: false,
@@ -497,25 +681,33 @@ const AppContent: React.FC = () => {
   };
 
   const handleFlagMessage = async (messageId: string, color: string | null) => {
-    if (!selectedMailboxAccount || !canWriteMailbox(selectedMailboxAccount)) return;
+    if (!selectedMailboxAccount || !canWriteMailbox(selectedMailboxAccount))
+      return;
 
     await webmailClient.setFlag(selectedMailboxAccount, messageId, color);
     setMessages((prev) =>
-      prev.map((m) => (m.id === messageId ? { ...m, flagColor: color as EmailMessage['flagColor'] } : m))
+      prev.map((m) =>
+        m.id === messageId
+          ? { ...m, flagColor: color as EmailMessage["flagColor"] }
+          : m,
+      ),
     );
   };
-
 
   const refreshFoldersForMailbox = async (mailboxId: string) => {
     const account = mailboxAccounts.find((a) => a.id === mailboxId);
     if (!account) return [] as Mailbox[];
 
-    const folderRes = await webmailClient.getFolders(mailboxId).catch(() => ({ data: [] }));
+    const folderRes = await webmailClient
+      .getFolders(mailboxId)
+      .catch(() => ({ data: [] }));
     const mapped: Mailbox[] = mapFolders(folderRes.data ?? [], account);
 
-    if (account.kind === 'shared') {
+    if (account.kind === "shared") {
       setSharedMailboxGroups((prev) =>
-        prev.map((g) => (g.account.id === mailboxId ? { ...g, folders: mapped } : g)),
+        prev.map((g) =>
+          g.account.id === mailboxId ? { ...g, folders: mapped } : g,
+        ),
       );
     } else {
       setMailboxes(mapped);
@@ -526,7 +718,9 @@ const AppContent: React.FC = () => {
   const handleRefreshMessages = async () => {
     if (!activeFolderId || !selectedMailboxAccount) return;
 
-    await refreshMessagesForFolder(activeFolderId, { mailboxId: selectedMailboxAccount });
+    await refreshMessagesForFolder(activeFolderId, {
+      mailboxId: selectedMailboxAccount,
+    });
     await refreshFoldersForMailbox(selectedMailboxAccount);
   };
 
@@ -534,17 +728,20 @@ const AppContent: React.FC = () => {
     if (refreshTimerRef.current) clearInterval(refreshTimerRef.current);
     refreshTimerRef.current = null;
 
-    const intervalStr = window.localStorage.getItem('miautrix_webmail_refresh_interval') || '5m';
-    if (intervalStr === 'off') return;
+    const intervalStr =
+      window.localStorage.getItem("miautrix_webmail_refresh_interval") || "5m";
+    if (intervalStr === "off") return;
 
-    const minutes = parseInt(intervalStr.replace('m', ''), 10);
+    const minutes = parseInt(intervalStr.replace("m", ""), 10);
     const safeMinutes = Number.isFinite(minutes) && minutes > 0 ? minutes : 5;
     const ms = safeMinutes * 60 * 1000;
 
     refreshTimerRef.current = setInterval(async () => {
       if (!activeFolderId || !selectedMailboxAccount) return;
 
-      await refreshMessagesForFolder(activeFolderId, { mailboxId: selectedMailboxAccount });
+      await refreshMessagesForFolder(activeFolderId, {
+        mailboxId: selectedMailboxAccount,
+      });
       await refreshFoldersForMailbox(selectedMailboxAccount);
     }, ms);
   };
@@ -554,21 +751,33 @@ const AppContent: React.FC = () => {
       setupAutoRefresh();
     };
 
-    window.addEventListener('miautrix:webmail:refresh-interval-changed', onIntervalChanged);
+    window.addEventListener(
+      "miautrix:webmail:refresh-interval-changed",
+      onIntervalChanged,
+    );
     setupAutoRefresh();
 
     return () => {
-      window.removeEventListener('miautrix:webmail:refresh-interval-changed', onIntervalChanged);
+      window.removeEventListener(
+        "miautrix:webmail:refresh-interval-changed",
+        onIntervalChanged,
+      );
       if (refreshTimerRef.current) clearInterval(refreshTimerRef.current);
       refreshTimerRef.current = null;
     };
   }, [activeFolderId, selectedMailboxAccount]);
 
   const getPrimaryMailboxId = () =>
-    mailboxAccounts.find((account) => account.address.toLowerCase() === currentUserEmail.toLowerCase())?.id
-    ?? mailboxAccounts.find((account) => account.kind === 'user')?.id
-    ?? '';
-  const handleCreateFolder = async (name: string, parentId: string | null = null) => {
+    mailboxAccounts.find(
+      (account) =>
+        account.address.toLowerCase() === currentUserEmail.toLowerCase(),
+    )?.id ??
+    mailboxAccounts.find((account) => account.kind === "user")?.id ??
+    "";
+  const handleCreateFolder = async (
+    name: string,
+    parentId: string | null = null,
+  ) => {
     const mailboxId = getPrimaryMailboxId();
     if (!mailboxId) return;
     setFolderError(null);
@@ -576,12 +785,15 @@ const AppContent: React.FC = () => {
       await webmailClient.createFolder(mailboxId, name, parentId);
       await refreshFoldersForMailbox(mailboxId);
     } catch (err: any) {
-      setFolderError(err?.message ?? 'Folder creation failed.');
+      setFolderError(err?.message ?? "Folder creation failed.");
       throw err;
     }
   };
 
-  const handleMoveFolder = async (folderId: string, parentId: string | null) => {
+  const handleMoveFolder = async (
+    folderId: string,
+    parentId: string | null,
+  ) => {
     const mailboxId = getPrimaryMailboxId();
     if (!mailboxId) return;
 
@@ -590,8 +802,8 @@ const AppContent: React.FC = () => {
       await webmailClient.updateFolderParent(mailboxId, folderId, parentId);
       await refreshFoldersForMailbox(mailboxId);
     } catch (err: any) {
-      console.error('Folder move failed', { folderId, parentId, err });
-      setFolderError(err?.message ?? 'Folder move failed.');
+      console.error("Folder move failed", { folderId, parentId, err });
+      setFolderError(err?.message ?? "Folder move failed.");
       throw err;
     }
   };
@@ -604,7 +816,7 @@ const AppContent: React.FC = () => {
       await webmailClient.renameFolder(mailboxId, folderId, name);
       await refreshFoldersForMailbox(mailboxId);
     } catch (err: any) {
-      setFolderError(err?.message ?? 'Folder rename failed.');
+      setFolderError(err?.message ?? "Folder rename failed.");
       throw err;
     }
   };
@@ -620,7 +832,7 @@ const AppContent: React.FC = () => {
 
       // If we just deleted the active folder, jump to Inbox.
       if (activeFolderId === folderId) {
-        const inbox = folders.find((f) => f.role === 'inbox') ?? folders[0];
+        const inbox = folders.find((f) => f.role === "inbox") ?? folders[0];
         if (inbox) {
           setActiveFolderId(inbox.id);
           // Load messages for the new folder.
@@ -628,40 +840,59 @@ const AppContent: React.FC = () => {
         }
       }
     } catch (err: any) {
-      console.error('Folder delete failed', { folderId, err });
-      setFolderError(err?.message ?? 'Folder delete failed.');
+      console.error("Folder delete failed", { folderId, err });
+      setFolderError(err?.message ?? "Folder delete failed.");
     }
   };
 
   // Keep prop type changes localized: InboxView will only use this via a callback when needed.
 
-
-  const handleDeleteMessage = async (messageId: string, permanent: boolean = false) => {
-    if (!selectedMailboxAccount || !canWriteMailbox(selectedMailboxAccount)) return;
-    await webmailClient.deleteMessage(selectedMailboxAccount, messageId, permanent);
+  const handleDeleteMessage = async (
+    messageId: string,
+    permanent: boolean = false,
+  ) => {
+    if (!selectedMailboxAccount || !canWriteMailbox(selectedMailboxAccount))
+      return;
+    await webmailClient.deleteMessage(
+      selectedMailboxAccount,
+      messageId,
+      permanent,
+    );
     await refreshMessagesForFolder(activeFolderId);
   };
 
   const getFolderIdByRole = (role: string) => {
-    const folders = selectedMailboxAccount === mailboxAccounts[0]?.id
-      ? mailboxes
-      : sharedMailboxGroups.find((group) => group.account.id === selectedMailboxAccount)?.folders ?? [];
+    const folders =
+      selectedMailboxAccount === mailboxAccounts[0]?.id
+        ? mailboxes
+        : (sharedMailboxGroups.find(
+            (group) => group.account.id === selectedMailboxAccount,
+          )?.folders ?? []);
     return folders.find((f) => f.role === role)?.id;
   };
 
   const handleArchiveSelected = async (messageId: string) => {
-    const archiveId = getFolderIdByRole('archive');
+    const archiveId = getFolderIdByRole("archive");
     if (!archiveId) return;
     await handleMoveMessage(messageId, archiveId);
   };
 
   const handleJunkSelected = async (messageId: string) => {
-    const junkId = getFolderIdByRole('junk');
+    const junkId = getFolderIdByRole("junk");
     if (!junkId) return;
     await handleMoveMessage(messageId, junkId);
   };
 
-  const handleSendEmail = async (msgData: { mailboxId: string; from: string; to: string; cc?: string; bcc?: string; subject: string; body: string; bodyHtml?: string }) => {
+  const handleSendEmail = async (msgData: {
+    mailboxId: string;
+    from: string;
+    to: string;
+    cc?: string;
+    bcc?: string;
+    subject: string;
+    body: string;
+    bodyHtml?: string;
+  }) => {
     if (!canWriteMailbox(msgData.mailboxId)) return;
 
     await webmailClient.sendMessage(msgData.mailboxId, {
@@ -669,25 +900,43 @@ const AppContent: React.FC = () => {
       to: msgData.to,
       cc: msgData.cc,
       bcc: msgData.bcc,
-      subject: msgData.subject || '(No Subject)',
+      subject: msgData.subject || "(No Subject)",
       body: msgData.body,
       bodyHtml: msgData.bodyHtml,
     });
 
     setSelectedMailboxAccount(msgData.mailboxId);
-    const sentFolder = [...mailboxes, ...sharedMailboxGroups.flatMap((group) => group.folders)]
-      .find((folder) => folder.mailboxId === msgData.mailboxId && folder.role === 'sent');
+    const sentFolder = [
+      ...mailboxes,
+      ...sharedMailboxGroups.flatMap((group) => group.folders),
+    ].find(
+      (folder) =>
+        folder.mailboxId === msgData.mailboxId && folder.role === "sent",
+    );
     if (sentFolder) {
       setActiveFolderId(sentFolder.id);
-      await refreshMessagesForFolder(sentFolder.id, { mailboxId: msgData.mailboxId, retryOnEmpty: false, retries: 1 });
+      await refreshMessagesForFolder(sentFolder.id, {
+        mailboxId: msgData.mailboxId,
+        retryOnEmpty: false,
+        retries: 1,
+      });
     }
-    setActiveTab('inbox');
+    setActiveTab("inbox");
   };
 
   if (isInitializing || isLoadingData) {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', background: 'var(--surface-canvas)', color: 'var(--deep-navy)' }}>
-        {isInitializing ? 'Loading Webmail...' : 'Loading Data...'}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          height: "100vh",
+          background: "var(--surface-canvas)",
+          color: "var(--deep-navy)",
+        }}
+      >
+        {isInitializing ? t("nav.loadingWebmail") : t("nav.loadingData")}
       </div>
     );
   }
@@ -696,15 +945,17 @@ const AppContent: React.FC = () => {
     return (
       <LoginView
         onLoginSuccess={async (user) => {
-          const userEmail = user.email || '';
+          const userEmail = user.email || "";
           setCurrentUserEmail(userEmail);
-          setCurrentUserId(user.id ?? '');
+          setCurrentUserId(user.id ?? "");
           webmailClient.setTenantId(user.tenant_id ?? user.tenantId ?? null);
           webmailClient.setUserId(user.id ?? null);
 
           const flag = !!(user.must_change_password ?? user.mustChangePassword);
           setMustChangePassword(flag);
-          setCurrentUserRoles((user.roles ?? []).map((role: string) => role.toLowerCase()));
+          setCurrentUserRoles(
+            (user.roles ?? []).map((role: string) => role.toLowerCase()),
+          );
 
           setIsAuthenticated(true);
           await loadAppData(userEmail);
@@ -719,106 +970,170 @@ const AppContent: React.FC = () => {
         onChanged={async () => {
           const res = await webmailClient.me();
           setCurrentUserEmail(res.data.email || currentUserEmail);
-          setCurrentUserId(res.data.id ?? '');
-          const flag = !!(res.data.must_change_password ?? res.data.mustChangePassword);
+          setCurrentUserId(res.data.id ?? "");
+          const flag = !!(
+            res.data.must_change_password ?? res.data.mustChangePassword
+          );
           setMustChangePassword(flag);
-            setCurrentUserRoles((res.data.roles ?? []).map((role: string) => role.toLowerCase()));
+          setCurrentUserRoles(
+            (res.data.roles ?? []).map((role: string) => role.toLowerCase()),
+          );
         }}
       />
     );
   }
 
   return (
-    <AppShell active={activeTab === 'contacts' ? 'contacts' : activeTab === 'calendar' ? 'calendar' : activeTab === 'rules' ? 'settings' : 'mail'} onNavigate={(section) => setActiveTab(section === 'settings' ? 'rules' : section === 'mail' ? 'inbox' : section)} onCompose={handleNewMessage} email={currentUserEmail} onSignOut={handleSignOut}>
-      {newVersionAvailable && <div className="sanitization-banner" role="status">
-        <span>A new version is available</span>
-        <button type="button" onClick={() => window.location.reload()}>Reload</button>
-      </div>}
-      {showDeviceNotice && <div className="sanitization-banner" role="status"><span>Conecta tus dispositivos</span><button type="button" onClick={() => setActiveTab('rules')}>Settings → Devices</button><button type="button" aria-label="Dismiss device notice" onClick={() => { localStorage.setItem(`miautrix_device_notice_dismissed_${currentUserId}`, '1'); setShowDeviceNotice(false); }}>Dismiss</button></div>}
-      {/* Main View Display */}
-        {activeTab === 'inbox' && (
-          <InboxView
-            mailboxes={mailboxes}
-            sharedMailboxGroups={sharedMailboxGroups}
-            messages={messages}
-            currentFolderId={activeFolderId}
-            currentMailboxId={selectedMailboxAccount}
-            onFolderChange={handleFolderChange}
-            onComposeClick={handleNewMessage}
-            onOpenRulesClick={() => setActiveTab('rules')}
-            onRefreshMessages={handleRefreshMessages}
-            onReplyMessage={handleReplyMessage}
-            onForwardMessage={handleForwardMessage}
-            onEditDraft={handleEditDraft}
-            onMarkRead={handleMarkRead}
-            onDeleteMessage={handleDeleteMessage}
-            onArchiveSelected={handleArchiveSelected}
-            onJunkSelected={handleJunkSelected}
-            onMoveMessage={handleMoveMessage}
-            onCreateFolder={handleCreateFolder}
-            onMoveFolder={handleMoveFolder}
-            onRenameFolder={handleRenameFolder}
-            onDeleteFolder={handleDeleteFolder}
-            folderError={folderError}
-            canManagePersonalFolders={Boolean(mailboxAccounts.find((account) => account.kind === 'user'))}
-            canWriteCurrentMailbox={canWriteMailbox(selectedMailboxAccount)}
-            quotaUsedBytes={mailboxes[0]?.usedBytes ?? 0}
-            quotaBytes={mailboxes[0]?.quotaBytes ?? 0}
-            onMarkReadMany={handleMarkReadMany}
-            onMoveMessages={handleMoveMessages}
-            onDeleteMessages={handleDeleteMessages}
-            onFlagMessage={handleFlagMessage}
-          />
-
-        )}
-        {activeTab === 'compose' && (
-          <ComposerView
-            accounts={composerAccounts}
-            defaultAccountId={writableComposeMailboxId()}
-            initialState={composeInitialState}
-            contacts={contacts}
-            onDiscardClick={() => setActiveTab('inbox')}
-            onSendClick={handleSendEmail}
-            onSent={handleRefreshMessages}
-          />
-        )}
-        {activeTab === 'contacts' && (
-          <ContactsView
-            contacts={contacts.map((contact) => contact.book === 'directory'
-              ? { ...contact, canEdit: canEditCompanyDirectory }
-              : contact)}
-            onContactsChanged={(nextContacts) => setContacts(nextContacts)}
-            onEmailContact={(email) => {
-              setComposeInitialState({ mode: 'new', to: email });
-              setActiveTab('compose');
+    <AppShell
+      active={
+        activeTab === "contacts"
+          ? "contacts"
+          : activeTab === "calendar"
+            ? "calendar"
+            : activeTab === "rules"
+              ? "settings"
+              : "mail"
+      }
+      onNavigate={(section) =>
+        setActiveTab(
+          section === "settings"
+            ? "rules"
+            : section === "mail"
+              ? "inbox"
+              : section,
+        )
+      }
+      onCompose={handleNewMessage}
+      email={currentUserEmail}
+      onSignOut={handleSignOut}
+    >
+      {newVersionAvailable && (
+        <div className="sanitization-banner" role="status">
+          <span>{t("nav.updateAvailable")}</span>
+          <button type="button" onClick={() => window.location.reload()}>
+            Reload
+          </button>
+        </div>
+      )}
+      {showDeviceNotice && (
+        <div className="sanitization-banner" role="status">
+          <span>Conecta tus dispositivos</span>
+          <button type="button" onClick={() => setActiveTab("rules")}>
+            Settings → Devices
+          </button>
+          <button
+            type="button"
+            aria-label={t("nav.dismissDeviceNotice")}
+            onClick={() => {
+              localStorage.setItem(
+                `miautrix_device_notice_dismissed_${currentUserId}`,
+                "1",
+              );
+              setShowDeviceNotice(false);
             }}
-          />
-        )}
-        {activeTab === 'calendar' && (
-          <CalendarView
-            events={events}
-            onEventsChanged={(nextEvents) => setEvents(nextEvents)}
+          >
+            {t("nav.dismiss")}
+          </button>
+        </div>
+      )}
+      {/* Main View Display */}
+      {activeTab === "inbox" && (
+        <InboxView
+          mailboxes={mailboxes}
+          sharedMailboxGroups={sharedMailboxGroups}
+          messages={messages}
+          currentFolderId={activeFolderId}
+          currentMailboxId={selectedMailboxAccount}
+          onFolderChange={handleFolderChange}
+          onComposeClick={handleNewMessage}
+          onOpenRulesClick={() => setActiveTab("rules")}
+          onRefreshMessages={handleRefreshMessages}
+          onReplyMessage={handleReplyMessage}
+          onForwardMessage={handleForwardMessage}
+          onEditDraft={handleEditDraft}
+          onMarkRead={handleMarkRead}
+          onDeleteMessage={handleDeleteMessage}
+          onArchiveSelected={handleArchiveSelected}
+          onJunkSelected={handleJunkSelected}
+          onMoveMessage={handleMoveMessage}
+          onCreateFolder={handleCreateFolder}
+          onMoveFolder={handleMoveFolder}
+          onRenameFolder={handleRenameFolder}
+          onDeleteFolder={handleDeleteFolder}
+          folderError={folderError}
+          canManagePersonalFolders={Boolean(
+            mailboxAccounts.find((account) => account.kind === "user"),
+          )}
+          canWriteCurrentMailbox={canWriteMailbox(selectedMailboxAccount)}
+          quotaUsedBytes={mailboxes[0]?.usedBytes ?? 0}
+          quotaBytes={mailboxes[0]?.quotaBytes ?? 0}
+          onMarkReadMany={handleMarkReadMany}
+          onMoveMessages={handleMoveMessages}
+          onDeleteMessages={handleDeleteMessages}
+          onFlagMessage={handleFlagMessage}
+        />
+      )}
+      {activeTab === "compose" && (
+        <ComposerView
+          accounts={composerAccounts}
+          defaultAccountId={writableComposeMailboxId()}
+          initialState={composeInitialState}
+          contacts={contacts}
+          onDiscardClick={() => setActiveTab("inbox")}
+          onSendClick={handleSendEmail}
+          onSent={handleRefreshMessages}
+        />
+      )}
+      {activeTab === "contacts" && (
+        <ContactsView
+          contacts={contacts.map((contact) =>
+            contact.book === "directory"
+              ? { ...contact, canEdit: canEditCompanyDirectory }
+              : contact,
+          )}
+          onContactsChanged={(nextContacts) => setContacts(nextContacts)}
+          onEmailContact={(email) => {
+            setComposeInitialState({ mode: "new", to: email });
+            setActiveTab("compose");
+          }}
+        />
+      )}
+      {activeTab === "calendar" && (
+        <CalendarView
+          events={events}
+          onEventsChanged={(nextEvents) => setEvents(nextEvents)}
+          currentUserEmail={currentUserEmail}
+          currentUserId={currentUserId}
+          currentUserRoles={currentUserRoles}
+          contacts={contacts}
+          mailboxAccounts={mailboxAccounts}
+        />
+      )}
+      {activeTab === "rules" && (
+        <>
+          <div style={{ padding: "12px 20px" }}>
+            <button type="button" onClick={() => void downloadMobileConfig()}>
+              Set up on iPhone/Mac
+            </button>
+            {mobileConfigDownloadError && (
+              <p role="alert">{mobileConfigDownloadError}</p>
+            )}
+          </div>
+          <SieveRulesView
+            initialRules={rules}
+            mailboxId={selectedMailboxAccount}
             currentUserEmail={currentUserEmail}
-            currentUserId={currentUserId}
-            currentUserRoles={currentUserRoles}
-            contacts={contacts}
-            mailboxAccounts={mailboxAccounts}
+            onRulesChanged={(nextRules) => setRules(nextRules)}
           />
-        )}
-        {activeTab === 'rules' && (
-          <>
-            <div style={{ padding: '12px 20px' }}>
-              <button type="button" onClick={() => void downloadMobileConfig()}>Set up on iPhone/Mac</button>
-              {mobileConfigDownloadError && <p role="alert">{mobileConfigDownloadError}</p>}
-            </div>
-            <SieveRulesView initialRules={rules} mailboxId={selectedMailboxAccount} currentUserEmail={currentUserEmail} onRulesChanged={(nextRules) => setRules(nextRules)} />
-          </>
-        )}
+        </>
+      )}
     </AppShell>
   );
 };
 
-export const App: React.FC = () => <I18nProvider><AppContent /></I18nProvider>;
+export const App: React.FC = () => (
+  <I18nProvider>
+    <AppContent />
+  </I18nProvider>
+);
 export default App;
-
-

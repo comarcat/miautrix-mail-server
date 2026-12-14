@@ -1,1 +1,5 @@
-export const brand = { name: 'Miautrix', logo: '/images/LogoIcon.png' } as const;
+export const brand = {
+  name: "Miautrix",
+  productName: "Miautrix Webmail",
+  logo: "/images/LogoIcon.png",
+} as const;

@@ -1,3 +1,90 @@
+@import "@fontsource/work-sans/400.css";
+@import "@fontsource/work-sans/500.css";
+@import "@fontsource/work-sans/600.css";
+@import "@fontsource/work-sans/700.css";
+@import "@fontsource/manrope/400.css";
+@import "@fontsource/manrope/500.css";
+@import "@fontsource/manrope/600.css";
+@import "@fontsource/source-code-pro/400.css";
+@import "@fontsource/source-code-pro/500.css";
+@import "./styles/tokens.css";
 @import "./components/shell.css";
 @import "./components/ui/ui.css";
-* { box-sizing: border-box; }
+
+:root {
+  --font-display: "Work Sans", sans-serif;
+  --font-body: "Manrope", sans-serif;
+  --font-mono: "Source Code Pro", monospace;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --radius-pill: 9999px;
+  --surface-canvas: var(--background);
+  font: 14px/1.45 var(--font-body);
+  color: var(--foreground);
+  background: var(--background);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  min-height: 100%;
+}
+body {
+  margin: 0;
+}
+#root {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 100dvh;
+}
+h1,
+h2 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: var(--foreground);
+}
+h1 {
+  font-size: 36px;
+  letter-spacing: -0.5px;
+  margin: 16px 0;
+}
+h2 {
+  font-size: 24px;
+  line-height: 1.25;
+  margin: 0 0 8px;
+}
+p {
+  margin: 0;
+}
+code,
+.counter {
+  font-family: var(--font-mono);
+  display: inline-flex;
+  border-radius: 4px;
+  color: var(--foreground);
+}
+code {
+  font-size: 13px;
+  line-height: 18px;
+  padding: 4px 8px;
+  background: var(--surface-container);
+}
+@media (max-width: 768px) {
+  h1 {
+    font-size: 28px;
+    letter-spacing: -0.25px;
+  }
+}
