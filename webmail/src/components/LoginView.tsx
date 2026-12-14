@@ -273,9 +273,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
           </div>
         )}
 
-        <div className="auth-footer">
-          <span>{t("login.protected")}</span>
-        </div>
       </div>
     </div>
   );

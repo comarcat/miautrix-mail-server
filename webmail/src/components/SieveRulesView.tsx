@@ -6,6 +6,7 @@ import { SieveScriptSettings } from "./SieveScriptSettings";
 import { MfaSecuritySettings } from "./MfaSecuritySettings";
 import { DeviceSettings } from "./DeviceSettings";
 import { useI18n } from "../i18n";
+import DOMPurify from "dompurify";
 
 const FLAG_COLORS = ["red", "blue", "green", "orange", "purple"] as const;
 const WORK_DAY_OPTIONS = [
@@ -595,7 +596,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                             fontSize: "13px",
                           }}
                           dangerouslySetInnerHTML={{
-                            __html: signature.contentHtml,
+                            __html: DOMPurify.sanitize(signature.contentHtml),
                           }}
                         />
                       )}
