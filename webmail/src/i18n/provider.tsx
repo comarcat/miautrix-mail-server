@@ -11,6 +11,10 @@ import {
 import { PreferencesContext } from "./context";
 
 function readLanguage(): Language {
+  if (import.meta.env.DEV) {
+    const previewLanguage = new URLSearchParams(window.location.search).get("e1-lang");
+    if (previewLanguage === "es" || previewLanguage === "en") return previewLanguage;
+  }
   const saved = localStorage.getItem(languageStorageKey);
   return saved === "es" || saved === "en" ? saved : detectLanguage();
 }

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import type { CalendarEvent } from '../types';
+import { useI18n } from '../i18n';
 
 interface CalendarEventContextMenuProps {
   x: number;
@@ -32,6 +33,7 @@ export const CalendarEventContextMenu: React.FC<CalendarEventContextMenuProps> =
   onDelete,
   onClose,
 }) => {
+  const { t } = useI18n();
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   // Dismiss on Escape, any outside click, another right-click, scroll, or resize —
@@ -62,34 +64,17 @@ export const CalendarEventContextMenu: React.FC<CalendarEventContextMenuProps> =
     };
   }, [onClose]);
 
-  const style: React.CSSProperties = {
-    top: clamp(y, 8, Math.max(8, window.innerHeight - MENU_HEIGHT - 8)),
-    left: clamp(x, 8, Math.max(8, window.innerWidth - MENU_WIDTH - 8)),
-  };
+  const style: React.CSSProperties = { top: clamp(y, 8, Math.max(8, window.innerHeight - MENU_HEIGHT - 8)), left: clamp(x, 8, Math.max(8, window.innerWidth - MENU_WIDTH - 8)) };
 
   return (
-    <div className="wm-context-menu" ref={menuRef} role="menu" style={style}>
-      <div className="wm-context-item" role="menuitem" onClick={() => onOpen(event)}>
-        Open
-      </div>
-      {canEdit && (
-        <>
-          {isOrganizer && (
-            <>
-              <div className="wm-context-item" role="menuitem" onClick={() => onEdit(event)}>
-                Edit &amp; send update
-              </div>
-              <div className="wm-context-item" role="menuitem" onClick={() => onResend(event)}>
-                Resend invitations
-              </div>
-            </>
-          )}
-          <div className="wm-context-separator" />
-          <div className="wm-context-item danger" role="menuitem" onClick={() => onDelete(event)}>
-            Delete
-          </div>
-        </>
-      )}
+    <div className="fixed z-[110] min-w-[220px] rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-1 shadow-xl dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" ref={menuRef} role="menu" style={style}>
+      <button type="button" className="block w-full rounded px-gutter-md py-gutter-sm text-left font-body text-body-sm text-light-on-surface hover:bg-light-surface-container-low dark:text-dark-on-surface dark:hover:bg-dark-surface-container-low" role="menuitem" onClick={() => onOpen(event)}>{t('calendar.openEvent')}</button>
+      {canEdit && isOrganizer && <>
+        <button type="button" className="block w-full rounded px-gutter-md py-gutter-sm text-left font-body text-body-sm text-light-on-surface hover:bg-light-surface-container-low dark:text-dark-on-surface dark:hover:bg-dark-surface-container-low" role="menuitem" onClick={() => onEdit(event)}>{t('calendar.editAndUpdate')}</button>
+        <button type="button" className="block w-full rounded px-gutter-md py-gutter-sm text-left font-body text-body-sm text-light-on-surface hover:bg-light-surface-container-low dark:text-dark-on-surface dark:hover:bg-dark-surface-container-low" role="menuitem" onClick={() => onResend(event)}>{t('calendar.resendInvitations')}</button>
+        <div className="my-1 border-t border-light-outline-variant dark:border-dark-outline-variant" />
+        <button type="button" className="block w-full rounded px-gutter-md py-gutter-sm text-left font-body text-body-sm text-light-error hover:bg-light-error-container dark:text-dark-error dark:hover:bg-dark-error-container" role="menuitem" onClick={() => onDelete(event)}>{t('calendar.deleteEvent')}</button>
+      </>}
     </div>
   );
 };

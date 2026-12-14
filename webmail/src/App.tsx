@@ -27,6 +27,7 @@ import { I18nProvider } from "./i18n";
 import { useI18n } from "./i18n";
 import { brand } from "./brand";
 import { ComposerScreenshotMock } from "./dev/ComposerScreenshotMock";
+import { CalendarScreenshotMock } from "./dev/CalendarScreenshotMock";
 
 const folderIconMap: Record<string, string> = {
   inbox: "inbox.png",
@@ -1140,9 +1141,8 @@ const AppContent: React.FC = () => {
 
 export const App: React.FC = () => (
   <I18nProvider>
-    {import.meta.env.DEV && new URLSearchParams(window.location.search).has("mockComposer")
-      ? <ComposerScreenshotMock />
-      : <AppContent />}
+    {import.meta.env.DEV && new URLSearchParams(window.location.search).has("mockComposer") ? <ComposerScreenshotMock /> :
+      import.meta.env.DEV && new URLSearchParams(window.location.search).has("e4-preview") ? <CalendarScreenshotMock /> : <AppContent />}
   </I18nProvider>
 );
 export default App;

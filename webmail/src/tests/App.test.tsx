@@ -319,7 +319,7 @@ describe('Webmail SPA UI Flow', () => {
       await waitFor(() => expect(download).toHaveBeenCalledWith('/api/v1/webmail/mobileconfig', 'miautrix-mail.mobileconfig'));
     });
 
-    it('switches calendar month, week, and day layouts', async () => {
+    it('switches calendar month, Monday-to-Sunday week, and agenda layouts', async () => {
       render(<App />);
 
       await waitFor(() => {
@@ -327,14 +327,50 @@ describe('Webmail SPA UI Flow', () => {
       });
 
       fireEvent.click(screen.getByRole('button', { name: /calendar/i }));
-      await waitFor(() => expect(screen.getByTitle('Month View')).toHaveClass('active'));
+      fireEvent.click(screen.getByRole('tab', { name: /month/i }));
+      expect(screen.getByRole('tab', { name: /month/i })).toHaveAttribute('aria-selected', 'true');
 
-      fireEvent.click(screen.getByTitle('Week View'));
-      expect(screen.getByTitle('Week View')).toHaveClass('active');
+      fireEvent.click(screen.getByRole('tab', { name: /week/i }));
+      expect(screen.getByRole('tab', { name: /week/i })).toHaveAttribute('aria-selected', 'true');
       expect(screen.getAllByText(/00:00/)[0]).toBeInTheDocument();
+      expect(screen.getByTestId('calendar-time-grid')).toHaveAttribute('data-week-start-day', '1');
 
-      fireEvent.click(screen.getByTitle('Day View'));
-      expect(screen.getByTitle('Day View')).toHaveClass('active');
+      fireEvent.click(screen.getByRole('tab', { name: /agenda/i }));
+      expect(screen.getByRole('tab', { name: /agenda/i })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByText(/no events this week/i)).toBeInTheDocument();
+    });
+
+    it('orders agenda events by day and sends an RSVP for a pending invitation', async () => {
+      const monday = new Date();
+      monday.setHours(0, 0, 0, 0);
+      monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+      const at = (day: number, hour: number, minute = 0) => {
+        const value = new Date(monday);
+        value.setDate(value.getDate() + day);
+        value.setHours(hour, minute, 0, 0);
+        return value.toISOString();
+      };
+      const pendingEvent = {
+        id: 'pending-1', title: 'Invitation response', startTime: at(0, 9), endTime: at(0, 9, 30),
+        organizer: 'casey@miautrix.org', status: 'confirmed', visibility: 'public', isOwn: false,
+        attendees: [{ id: 'attendee-1', email: 'alex.vance@miautrix.org', displayName: 'Alex Vance', role: 'required', isExternal: false, responseStatus: 'needs_action' }],
+      } as any;
+      const laterEvent = {
+        id: 'later-1', title: 'Later in the week', startTime: at(2, 14), endTime: at(2, 15),
+        organizer: 'alex.vance@miautrix.org', status: 'confirmed', visibility: 'public', isOwn: true, canEdit: true,
+      } as any;
+      vi.mocked(webmailClient.getCalendarEvents).mockResolvedValue({ data: [laterEvent, pendingEvent] });
+      const rsvpSpy = vi.spyOn(webmailClient, 'rsvpEvent').mockResolvedValue({ data: pendingEvent });
+
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: /calendar/i }));
+      fireEvent.click(screen.getByRole('tab', { name: /agenda/i }));
+
+      const agendaText = document.body.textContent ?? '';
+      expect(agendaText.indexOf('Invitation response')).toBeLessThan(agendaText.indexOf('Later in the week'));
+      fireEvent.click(screen.getByRole('button', { name: /respond|responder/i }));
+      fireEvent.click(await screen.findByRole('button', { name: /attend|asistir/i }));
+      await waitFor(() => expect(rsvpSpy).toHaveBeenCalledWith('pending-1', expect.objectContaining({ response: 'accepted' })));
     });
 
     it('opens Scheduling Activities only on demand and submits resource availability payload', async () => {
@@ -362,12 +398,12 @@ describe('Webmail SPA UI Flow', () => {
       fireEvent.click(screen.getByRole('button', { name: /calendar/i }));
       expect(screen.queryByRole('heading', { name: /scheduling activities/i })).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: /schedule activity/i }));
-      expect(await screen.findByRole('heading', { name: /scheduling activities/i })).toBeInTheDocument();
+      fireEvent.click(screen.getAllByRole('button', { name: /new event/i })[1]);
+      expect(await screen.findByRole('heading', { name: /scheduling activities|programar actividad/i })).toBeInTheDocument();
       expect(screen.getByDisplayValue('Remote')).toBeInTheDocument();
 
-      fireEvent.change(screen.getByPlaceholderText('Title'), { target: { value: 'Room planning' } });
-      fireEvent.change(screen.getByPlaceholderText('Agenda / description'), { target: { value: 'Discuss launch schedule' } });
+      fireEvent.change(screen.getByPlaceholderText(/title/i), { target: { value: 'Room planning' } });
+      fireEvent.change(screen.getByPlaceholderText(/agenda/i), { target: { value: 'Discuss launch schedule' } });
       const dateInputs = screen.getAllByDisplayValue(/T/);
       fireEvent.change(dateInputs[0], { target: { value: '2026-10-01T09:00' } });
       fireEvent.change(dateInputs[1], { target: { value: '2026-10-01T10:00' } });
@@ -434,12 +470,12 @@ describe('Webmail SPA UI Flow', () => {
       });
 
       fireEvent.click(screen.getByRole('button', { name: /calendar/i }));
-      fireEvent.change(await screen.findByDisplayValue('+ Add a colleague calendar…'), { target: { value: 'u2' } });
+      fireEvent.change(await screen.findByRole('combobox', { name: /add colleague calendar/i }), { target: { value: 'u2' } });
 
       await waitFor(() => expect(addSpy).toHaveBeenCalledWith('u2'));
       expect(await screen.findByText('Casey Quinn')).toBeInTheDocument();
 
-      fireEvent.click(screen.getAllByTitle('Remove calendar')[0]);
+      fireEvent.click(screen.getByTitle('Remove subscription'));
       await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith('u2'));
     });
   });

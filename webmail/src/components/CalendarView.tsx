@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CalendarEvent, Contact, DirectoryParticipant, MailboxAccount, Subscription } from '../types';
 import { webmailClient } from './WebmailApiClient';
 import { SchedulingActivitiesDialog } from './SchedulingActivitiesDialog';
@@ -6,6 +6,8 @@ import { CalendarEventDialog } from './CalendarEventDialog';
 import { CalendarRsvpDialog } from './CalendarRsvpDialog';
 import { CalendarEventContextMenu } from './CalendarEventContextMenu';
 import { WORK_HOURS_CHANGED_EVENT, readWorkHours } from './workHours';
+import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { useI18n } from '../i18n';
 
 interface CalendarViewProps {
   events: CalendarEvent[];
@@ -15,15 +17,17 @@ interface CalendarViewProps {
   currentUserRoles?: string[];
   contacts?: Contact[];
   mailboxAccounts?: MailboxAccount[];
+  initialView?: ViewMode;
+  previewData?: { directory: DirectoryParticipant[]; subscriptions: Subscription[] };
 }
 
 // Working hours are a display preference: the grid always draws all 24 hours so an
 // out-of-hours meeting stays visible and bookable, and the hours outside the window
 // are only dimmed.
 
-type ViewMode = 'month' | 'week' | 'day';
+type ViewMode = 'month' | 'week' | 'agenda';
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 
 // The time grid is drawn in 30-minute slots: two per hour, one per drag-stop.
@@ -47,7 +51,7 @@ const toLocalInput = (d: Date): string => {
 
 const startOfWeek = (d: Date): Date => {
   const s = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  s.setDate(s.getDate() - s.getDay());
+  s.setDate(s.getDate() - ((s.getDay() + 6) % 7));
   return s;
 };
 
@@ -61,9 +65,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   currentUserRoles = [],
   contacts = [],
   mailboxAccounts = [],
+  initialView = 'month',
+  previewData,
 }) => {
+  const { t, language } = useI18n();
+  const locale = language === 'es' ? 'es-ES' : 'en-US';
   const [anchorDate, setAnchorDate] = useState(() => new Date());
-  const [viewMode, setViewMode] = useState<ViewMode>('month');
+  const [viewMode, setViewMode] = useState<ViewMode>(initialView);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogStart, setDialogStart] = useState('');
   const [dialogEnd, setDialogEnd] = useState('');
@@ -85,7 +93,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
   const isOwnerOrAdmin = currentUserRoles.includes('owner') || currentUserRoles.includes('admin');
 
-  const loadSidebar = async () => {
+  const loadSidebar = useCallback(async () => {
+    if (previewData) {
+      setDirectory(previewData.directory);
+      setSubscriptions(previewData.subscriptions);
+      return;
+    }
     try {
       const [dir, subs] = await Promise.all([
         webmailClient.getDirectoryParticipants(),
@@ -96,11 +109,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     } catch {
       /* sidebar is best-effort */
     }
-  };
+  }, [previewData]);
 
   useEffect(() => {
     void loadSidebar();
-  }, []);
+  }, [loadSidebar]);
 
   // Working hours live in Settings & Rules; the settings page dispatches this event
   // rather than the calendar polling localStorage.
@@ -159,6 +172,23 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     openDialog(start, end);
   };
 
+  const renderMiniMonth = () => {
+    const first = new Date(anchorDate.getFullYear(), anchorDate.getMonth(), 1);
+    const firstOffset = (first.getDay() + 6) % 7;
+    const monthDays = Array.from({ length: 42 }, (_, index) => new Date(first.getFullYear(), first.getMonth(), index - firstOffset + 1));
+    const displayedMonth = anchorDate.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
+    return <section aria-label={t('calendar.miniMonth')} className="flex flex-col gap-gutter-sm">
+      <div className="flex items-center justify-between"><h2 className="font-label !text-label-md text-light-on-surface dark:text-dark-on-surface">{displayedMonth}</h2><div className="flex"><button type="button" aria-label={t('calendar.previousMonth')} className="rounded p-1 text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container" onClick={() => setAnchorDate(new Date(anchorDate.getFullYear(), anchorDate.getMonth() - 1, 1))}><ChevronLeft size={16} /></button><button type="button" aria-label={t('calendar.nextMonth')} className="rounded p-1 text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container" onClick={() => setAnchorDate(new Date(anchorDate.getFullYear(), anchorDate.getMonth() + 1, 1))}><ChevronRight size={16} /></button></div></div>
+      <div className="grid grid-cols-7 text-center font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{WEEKDAYS.map((day) => <span key={day}>{t(`calendar.weekday.${day}`)}</span>)}</div>
+      <div className="grid grid-cols-7 gap-y-1 text-center">{monthDays.map((day, index) => { const inMonth = day.getMonth() === anchorDate.getMonth(); const selected = sameDay(day, anchorDate); return <button key={`${day.toISOString()}-${index}`} type="button" aria-label={day.toLocaleDateString(locale, { dateStyle: 'full' })} aria-pressed={selected} onClick={() => setAnchorDate(day)} className={`mx-auto flex h-7 w-7 items-center justify-center rounded-full font-mono text-mono-sm tabular-nums ${selected ? 'bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary' : inMonth ? 'text-light-on-surface hover:bg-light-surface-container dark:text-dark-on-surface dark:hover:bg-dark-surface-container' : 'text-light-on-surface-variant/50 dark:text-dark-on-surface-variant/50'}`}>{day.getDate()}</button>; })}</div>
+    </section>;
+  };
+
+  const renderWeekStrip = () => {
+    const start = startOfWeek(anchorDate);
+    return <div className="grid grid-cols-7 gap-gutter-xs text-center lg:hidden">{Array.from({ length: 7 }, (_, index) => { const day = new Date(start); day.setDate(start.getDate() + index); const selected = sameDay(day, anchorDate); const inMonth = day.getMonth() === anchorDate.getMonth(); return <button key={day.toISOString()} type="button" aria-label={day.toLocaleDateString(locale, { dateStyle: 'full' })} aria-pressed={selected} onClick={() => setAnchorDate(day)} className={`flex flex-col items-center rounded py-gutter-xs font-mono text-mono-sm tabular-nums ${selected ? 'bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary' : inMonth ? 'text-light-on-surface dark:text-dark-on-surface' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'}`}><span className="font-label text-label-sm">{t(`calendar.weekday.${WEEKDAYS[index]}`)}</span><span>{day.getDate()}</span></button>; })}</div>;
+  };
+
   // A drag runs from pointer-down to pointer-up. A plain click is a drag of zero
   // length, which is a 30-minute meeting — the smallest slot the grid draws.
   const beginDrag = (day: Date, slot: number) => (e: React.PointerEvent) => {
@@ -203,23 +233,23 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const shift = (delta: number) => {
     const next = new Date(anchorDate);
     if (viewMode === 'month') next.setMonth(next.getMonth() + delta);
-    else if (viewMode === 'week') next.setDate(next.getDate() + delta * 7);
+    else if (viewMode === 'week' || viewMode === 'agenda') next.setDate(next.getDate() + delta * 7);
     else next.setDate(next.getDate() + delta);
     setAnchorDate(next);
   };
 
   const headerLabel = useMemo(() => {
     if (viewMode === 'month') {
-      return anchorDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+      return anchorDate.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
     }
-    if (viewMode === 'week') {
+    if (viewMode === 'week' || viewMode === 'agenda') {
       const s = startOfWeek(anchorDate);
       const e = new Date(s);
       e.setDate(s.getDate() + 6);
-      return `${s.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${e.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`;
+      return `${s.toLocaleDateString(locale, { month: 'short', day: 'numeric' })} – ${e.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })}`;
     }
-    return anchorDate.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-  }, [anchorDate, viewMode]);
+    return anchorDate.toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  }, [anchorDate, viewMode, locale]);
 
   const eventsOn = (date: Date) =>
     events
@@ -338,6 +368,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     return (
       <div
         key={evt.id}
+        className={`mb-0.5 cursor-pointer overflow-hidden rounded-sm px-1.5 py-0.5 font-label text-label-sm text-white ${needsAction ? 'bg-light-secondary dark:bg-dark-secondary' : evt.isOwn === false ? 'bg-light-outline dark:bg-dark-outline' : evt.status === 'tentative' ? 'bg-light-tertiary dark:bg-dark-tertiary' : 'bg-light-primary dark:bg-dark-primary'}`}
         onClick={(e) => {
           e.stopPropagation();
           setContextMenu(null);
@@ -355,25 +386,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           setTooltip({ x: rect.left, y: rect.bottom, event: evt });
         }}
         onMouseLeave={() => setTooltip((prev) => (prev?.event.id === evt.id ? null : prev))}
-        style={{
-          background: needsAction ? 'var(--accent-ruby)' : (evt.status === 'tentative' ? 'var(--accent-ruby)' : evt.isOwn === false ? 'var(--neutral-label)' : 'var(--iris-violet)'),
-          backgroundImage: needsAction ? 'linear-gradient(45deg, rgba(255,255,255,.15) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.15) 50%, rgba(255,255,255,.15) 75%, transparent 75%, transparent)' : undefined,
-          backgroundSize: needsAction ? '40px 40px' : undefined,
-          color: '#fff',
-          fontSize: '11px',
-          borderRadius: '3px',
-          padding: '2px 6px',
-          marginBottom: '2px',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-          cursor: 'pointer',
-          pointerEvents: drag ? 'none' : undefined,
-          ...style,
-        }}
+        style={{ pointerEvents: drag ? 'none' : undefined, ...style }}
       >
-        {new Date(evt.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}  {label}
-        {needsAction && <span style={{ marginLeft: '4px', fontWeight: 'bold' }}>!</span>}
+        {new Date(evt.startTime).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}  {label}
+        {needsAction && <span className="ml-1 font-bold">!</span>}
       </div>
     );
   };
@@ -387,27 +403,18 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     return (
       <div
         role="tooltip"
+        className="pointer-events-none fixed z-[1050] w-[260px] rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-sm text-body-sm text-light-on-surface shadow-xl dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface"
         style={{
           position: 'fixed',
           top: Math.min(tooltip.y + 6, window.innerHeight - 96),
           left: Math.min(tooltip.x, window.innerWidth - 280),
-          zIndex: 1050,
-          width: '260px',
-          background: 'var(--surface-card)',
-          border: '1px solid var(--neutral-border)',
-          borderRadius: 'var(--radius-md)',
-          boxShadow: 'var(--shadow-lvl3)',
-          padding: '8px 10px',
-          pointerEvents: 'none',
-          fontSize: '12px',
-          color: 'var(--deep-navy)',
         }}
       >
-        <div style={{ fontWeight: 600, marginBottom: '2px' }}>{eventLabel(event)}</div>
-        <div style={{ color: 'var(--neutral-body)' }}>
+        <div className="mb-0.5 font-semibold">{eventLabel(event)}</div>
+        <div className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
           {new Date(event.startTime).toLocaleString()} – {new Date(event.endTime).toLocaleTimeString()}
         </div>
-        {visible && event.location && <div style={{ color: 'var(--neutral-label)' }}>{event.location}</div>}
+        {visible && event.location && <div className="text-light-on-surface-variant dark:text-dark-on-surface-variant">{event.location}</div>}
       </div>
     );
   };
@@ -415,45 +422,32 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const renderMonth = () => {
     const year = anchorDate.getFullYear();
     const month = anchorDate.getMonth();
-    const firstDay = new Date(year, month, 1).getDay();
+    const firstDay = (new Date(year, month, 1).getDay() + 6) % 7;
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const cells: Array<Date | null> = [
       ...Array.from({ length: firstDay }, () => null),
       ...Array.from({ length: daysInMonth }, (_, i) => new Date(year, month, i + 1)),
     ];
     return (
-      <div style={{ background: 'var(--pure-white)', border: '1px solid var(--neutral-border)', borderRadius: 'var(--radius-lg)', overflow: 'hidden' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', background: 'var(--surface-canvas)', borderBottom: '1px solid var(--neutral-border)', textAlign: 'center', fontWeight: 500, fontSize: '14px', padding: '10px 0', color: 'var(--neutral-label)' }}>
-          {WEEKDAYS.map((d) => (
-            <div key={d}>{d}</div>
-          ))}
+      <div className="overflow-hidden rounded-md border border-light-outline-variant bg-light-surface-container-lowest dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest">
+        <div className="grid grid-cols-7 border-b border-light-outline-variant bg-light-surface-container-low py-gutter-sm text-center font-label text-label-sm text-light-on-surface-variant dark:border-dark-outline-variant dark:bg-dark-surface-container-low dark:text-dark-on-surface-variant">
+          {WEEKDAYS.map((d) => <div key={d}>{t(`calendar.weekday.${d}`)}</div>)}
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gridAutoRows: '110px' }}>
+        <div className="grid grid-cols-7 auto-rows-[minmax(92px,1fr)] md:auto-rows-[minmax(112px,1fr)]">
           {cells.map((date, idx) => {
-            if (!date) return <div key={`empty-${idx}`} style={{ borderRight: '1px solid var(--neutral-border)', borderBottom: '1px solid var(--neutral-border)' }} />;
+            if (!date) return <div key={`empty-${idx}`} className="border-b border-r border-light-outline-variant dark:border-dark-outline-variant" />;
             const isToday = sameDay(date, new Date());
-            const isWorkDay = workHours.workDays.includes(date.getDay());
             return (
               <div
                 key={date.toISOString()}
                 onClick={() => openDayCell(date)}
-                style={{
-                  borderRight: '1px solid var(--neutral-border)',
-                  borderBottom: '1px solid var(--neutral-border)',
-                  padding: '6px',
-                  cursor: 'pointer',
-                  background: isToday
-                    ? 'color-mix(in srgb, var(--secondary) 4%, transparent)'
-                    : isWorkDay
-                      ? 'transparent'
-                      : 'rgba(0, 0, 0, 0.03)',
-                  overflow: 'hidden',
-                }}
+                className={`min-w-0 cursor-pointer overflow-hidden border-b border-r border-light-outline-variant p-gutter-xs dark:border-dark-outline-variant md:p-gutter-sm ${isToday ? 'bg-light-secondary-container/30 dark:bg-dark-secondary-container/20' : 'hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low'}`}
               >
-                <div style={{ fontWeight: isToday ? 700 : 400, color: isToday ? 'var(--iris-violet)' : 'var(--deep-navy)', fontSize: '14px', marginBottom: '4px' }}>
+                <div className={`mb-1 font-mono text-mono-sm tabular-nums ${isToday ? 'font-bold text-light-secondary dark:text-dark-secondary' : 'text-light-on-surface dark:text-dark-on-surface'}`}>
                   {date.getDate()}
                 </div>
-                {eventsOn(date).map((event) => eventChip(event))}
+                {eventsOn(date).slice(0, 3).map((event) => eventChip(event))}
+                {eventsOn(date).length > 3 && <span className="font-label text-label-sm text-light-on-surface-variant">+{eventsOn(date).length - 3}</span>}
               </div>
             );
           })}
@@ -466,24 +460,25 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     <div
       ref={gridRef}
       data-testid="calendar-time-grid"
-      style={{ background: 'var(--pure-white)', border: '1px solid var(--neutral-border)', borderRadius: 'var(--radius-lg)', overflow: 'auto', maxHeight: '70vh', userSelect: 'none', touchAction: 'none' }}
+      data-week-start-day={days[0]?.getDay()}
+      className="max-h-[70vh] select-none touch-none overflow-auto rounded-md border border-light-outline-variant bg-light-surface-container-lowest dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest"
     >
-      <div style={{ display: 'grid', gridTemplateColumns: `60px repeat(${days.length}, 1fr)`, position: 'sticky', top: 0, background: 'var(--surface-canvas)', borderBottom: '1px solid var(--neutral-border)', zIndex: 3 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: `52px repeat(${days.length}, minmax(96px, 1fr))`, position: 'sticky', top: 0, background: 'var(--color-light-surface-container-low)', borderBottom: '1px solid var(--color-light-outline-variant)', zIndex: 3 }}>
         <div />
         {days.map((d) => {
           const isToday = sameDay(d, new Date());
           const isWorkDay = workHours.workDays.includes(d.getDay());
           return (
-            <div key={d.toISOString()} style={{ textAlign: 'center', padding: '8px 0', fontSize: '13px', fontWeight: 500, color: isToday ? 'var(--iris-violet)' : 'var(--neutral-label)', background: isWorkDay ? undefined : 'rgba(0, 0, 0, 0.03)' }}>
-              {d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}
+            <div key={d.toISOString()} className={`border-l border-light-outline-variant py-2 text-center font-label text-label-sm dark:border-dark-outline-variant ${isToday ? 'font-bold text-light-secondary dark:text-dark-secondary' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'} ${isWorkDay ? '' : 'bg-light-surface-container-low dark:bg-dark-surface-container-low'}`}>
+              {d.toLocaleDateString(locale, { weekday: 'short', day: 'numeric' })}
             </div>
           );
         })}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: `60px repeat(${days.length}, 1fr)` }}>
-        <div>
+        <div className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
           {HOURS.map((hour) => (
-            <div key={hour} style={{ height: `${SLOT_HEIGHT * SLOTS_PER_HOUR}px`, fontSize: '11px', color: 'var(--neutral-label)', padding: '2px 6px', textAlign: 'right', borderBottom: '1px solid var(--neutral-border)' }}>
+            <div key={hour} style={{ height: `${SLOT_HEIGHT * SLOTS_PER_HOUR}px` }} className="border-b border-light-outline-variant px-1 py-0.5 text-right dark:border-dark-outline-variant">
               {String(hour).padStart(2, '0')}:00
             </div>
           ))}
@@ -492,7 +487,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           const selection = selectionBounds(d);
           const isWorkDay = workHours.workDays.includes(d.getDay());
           return (
-            <div key={d.toISOString()} style={{ position: 'relative', borderLeft: '1px solid var(--neutral-border)' }}>
+            <div key={d.toISOString()} style={{ position: 'relative' }} className="border-l border-light-outline-variant dark:border-dark-outline-variant">
               {HOURS.flatMap((hour) => HALVES.map((half) => {
                 const slot = hour * SLOTS_PER_HOUR + half;
                 const selected = !!selection && slot >= selection.from && slot <= selection.to;
@@ -503,16 +498,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     onPointerDown={beginDrag(d, slot)}
                     onPointerEnter={extendDrag(d, slot)}
                     data-work-hours={withinWorkHours ? 'in' : 'out'}
-                    style={{
-                      height: `${SLOT_HEIGHT}px`,
-                      cursor: 'pointer',
-                      borderBottom: half === 1 ? '1px solid var(--neutral-border)' : '1px dashed var(--neutral-border)',
-                      background: selected
-                        ? 'color-mix(in srgb, var(--secondary) 18%, transparent)'
-                        : withinWorkHours
-                          ? 'transparent'
-                          : 'rgba(0, 0, 0, 0.03)',
-                    }}
+                    style={{ height: `${SLOT_HEIGHT}px` }}
+                    className={`cursor-pointer border-b ${half === 1 ? 'border-light-outline-variant dark:border-dark-outline-variant' : 'border-dashed border-light-outline-variant/70 dark:border-dark-outline-variant/70'} ${selected ? 'bg-light-secondary-container/50 dark:bg-dark-secondary-container/40' : withinWorkHours ? '' : 'bg-light-surface-container-low/70 dark:bg-dark-surface-container-low/70'}`}
                   />
                 );
               }))}
@@ -548,153 +535,54 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     }));
   };
 
-  const renderDay = () => renderTimeGrid([anchorDate]);
+  const renderAgenda = () => {
+    const start = startOfWeek(anchorDate);
+    const days = Array.from({ length: 7 }, (_, index) => { const day = new Date(start); day.setDate(start.getDate() + index); return day; });
+    const items = days.flatMap((day) => eventsOn(day).map((event) => ({ day, event })));
+    return <div className="flex flex-col gap-gutter-md">{items.length === 0 ? <div className="rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-xl text-center text-body-sm text-light-on-surface-variant dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface-variant">{t('calendar.empty')}</div> : items.map(({ day, event }) => {
+      const attendee = event.attendees?.find((item) => item.email.toLowerCase() === currentUserEmail.toLowerCase());
+      const pending = attendee?.responseStatus === 'needs_action';
+      return <article key={event.id} className={`rounded-md border bg-light-surface-container-lowest p-gutter-md dark:bg-dark-surface-container-lowest ${pending ? 'border-dashed border-2 border-light-secondary dark:border-dark-secondary' : 'border-light-outline-variant dark:border-dark-outline-variant'}`}><button type="button" className="w-full text-left" onClick={() => setSelectedEvent(event)}><span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{day.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric' })} · {new Date(event.startTime).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}–{new Date(event.endTime).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}{pending ? ` · ${t('calendar.invitationPending')}` : ''}</span><h2 className="mt-1 font-body !text-title-sm text-light-on-surface dark:text-dark-on-surface">{eventLabel(event)}</h2>{event.location && <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{event.location}</span>}</button>{pending && <div className="mt-3 flex gap-gutter-xs"><button type="button" className="rounded bg-light-secondary px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-secondary dark:bg-dark-secondary dark:text-dark-on-secondary" onClick={() => { setSelectedEvent(null); setRsvpEvent(event); }}> {t('calendar.respond')}</button></div>}</article>;
+    })}</div>;
+  };
 
-  const canEditSelected = selectedEvent && (selectedEvent.canEdit || isOwnerOrAdmin);
+  const canEditSelected = selectedEvent?.canEdit;
   const detailsVisible = selectedEvent && (selectedEvent.isOwn !== false || selectedEvent.visibility === 'public' || isOwnerOrAdmin);
+  const newEvent = () => {
+    const start = new Date();
+    start.setMinutes(0, 0, 0);
+    const end = new Date(start);
+    end.setHours(start.getHours() + 1);
+    openDialog(start, end);
+  };
+  const toggleCalendar = (email: string) => setHiddenCalendars((previous) => {
+    const next = new Set(previous);
+    if (next.has(email)) next.delete(email); else next.add(email);
+    return next;
+  });
 
   return (
-    <div className="webmail-layout">
-      <div className="wm-ribbon">
-        <div className="wm-ribbon-group">
-          <button
-            type="button"
-            className="btn btn-primary"
-            style={{ padding: '6px 14px', fontSize: '14px' }}
-            onClick={() => {
-              const start = new Date();
-              start.setMinutes(0, 0, 0);
-              const end = new Date(start);
-              end.setHours(start.getHours() + 1);
-              openDialog(start, end);
-            }}
-          >
-            <img src="/images/icons/webmail/calendar.png" alt="" style={{ width: '14px', filter: 'brightness(0) invert(1)' }} />
-            Schedule Activity
-          </button>
-        </div>
-        <div className="wm-ribbon-group">
-          <button type="button" className={`wm-tool-btn${viewMode === 'month' ? ' active' : ''}`} title="Month View" onClick={() => setViewMode('month')}>
-            <img src="/images/icons/webmail/grid-view.png" alt="Month" />
-          </button>
-          <button type="button" className={`wm-tool-btn${viewMode === 'week' ? ' active' : ''}`} title="Week View" onClick={() => setViewMode('week')}>
-            <img src="/images/icons/webmail/list-view.png" alt="Week" />
-          </button>
-          <button type="button" className={`wm-tool-btn${viewMode === 'day' ? ' active' : ''}`} title="Day View" onClick={() => setViewMode('day')}>
-            <img src="/images/icons/webmail/list-view-bullets.png" alt="Day" />
-          </button>
-        </div>
-      </div>
-
-      <div className="wm-body">
-        <aside className="wm-sidebar">
-          <div className="wm-nav-section" style={{ padding: '0 16px' }}>
-            <div className="wm-nav-head" style={{ padding: '8px 0' }}>My Calendars</div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', color: 'var(--deep-navy)', cursor: 'default' }}>
-              <input type="checkbox" defaultChecked disabled style={{ accentColor: 'var(--iris-violet)' }} />
-              {currentUserEmail || 'My calendar'}
-            </label>
-
-            {isOwnerOrAdmin && (
-              <div style={{ fontSize: '13px', marginTop: '8px' }}>
-                <div className="wm-nav-head" style={{ padding: '0 0 8px' }}>Tenant Calendars</div>
-                {directory.filter((d) => d.kind === 'user' && d.email !== currentUserEmail && !d.email.toLowerCase().includes('service') && !d.displayName.toLowerCase().includes('service')).map((d) => (
-                  <label key={d.email} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer', marginBottom: '4px' }}>
-                    <input
-                      type="checkbox"
-                      checked={!hiddenCalendars.has(d.email)}
-                      onChange={() => setHiddenCalendars(prev => {
-                        const next = new Set(prev);
-                        if (next.has(d.email)) next.delete(d.email);
-                        else next.add(d.email);
-                        return next;
-                      })}
-                      style={{ accentColor: 'var(--iris-violet)' }}
-                    />
-                    {d.displayName}
-                  </label>
-                ))}
-              </div>
-            )}
-
-            {!isOwnerOrAdmin && (
-              <>
-                <div className="wm-nav-head" style={{ padding: '12px 0 8px' }}>Colleague Calendars</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  {subscriptions.length === 0 && (
-                    <span style={{ fontSize: '12px', color: 'var(--neutral-label)' }}>None added.</span>
-                  )}
-                  {subscriptions.map((s) => (
-                    <div key={s.userId} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', fontSize: '13px' }}>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <input
-                          type="checkbox"
-                          checked={!hiddenCalendars.has(s.email)}
-                          onChange={() => setHiddenCalendars(prev => {
-                            const next = new Set(prev);
-                            if (next.has(s.email)) next.delete(s.email);
-                            else next.add(s.email);
-                            return next;
-                          })}
-                          style={{ accentColor: 'var(--accent-ruby)' }}
-                        />
-                        {s.displayName}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => removeColleague(s.userId)}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--neutral-label)', fontWeight: 'bold' }}
-                        title="Remove calendar"
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                </div>
-
-                {availableColleagues.length > 0 && (
-                  <select
-                    className="input-base"
-                    style={{ marginTop: '10px', fontSize: '13px' }}
-                    value=""
-                    onChange={(e) => {
-                      if (e.target.value) void addColleague(e.target.value);
-                    }}
-                  >
-                    <option value="">+ Add a colleague calendar…</option>
-                    {availableColleagues.map((c) => (
-                      <option key={c.userId} value={c.userId}>
-                        {c.displayName}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </>
-            )}
-
-            {mailboxAccounts.filter((a) => a.kind === 'shared').length > 0 && (
-              <div style={{ fontSize: '11px', color: 'var(--neutral-label)', marginTop: '12px' }}>
-                Shared mailboxes cannot be invited to activities.
-              </div>
-            )}
-          </div>
+    <section className="flex min-h-full flex-col bg-light-surface dark:bg-dark-surface">
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)]">
+        <aside className="hidden flex-col gap-gutter-lg border-r border-light-outline-variant bg-light-surface-container-low p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low lg:flex">
+          <button type="button" onClick={newEvent} className="inline-flex items-center justify-center gap-gutter-sm rounded bg-light-secondary px-gutter-lg py-gutter-sm font-label text-label-lg text-light-on-secondary hover:brightness-95 dark:bg-dark-secondary dark:text-dark-on-secondary"><Plus size={18} />{t('calendar.newEvent')}</button>
+          {renderMiniMonth()}
+          <section className="flex flex-col gap-gutter-sm">
+            <h2 className="font-label !text-label-md text-light-on-surface dark:text-dark-on-surface">{t('calendar.myCalendar')}</h2>
+            <label className="flex items-center gap-gutter-sm truncate font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"><input type="checkbox" checked disabled readOnly className="accent-light-secondary" />{currentUserEmail || t('calendar.myCalendar')}</label>
+          </section>
+          {isOwnerOrAdmin ? <section className="flex flex-col gap-gutter-sm"><h2 className="font-label !text-label-md text-light-on-surface dark:text-dark-on-surface">{t('calendar.tenantCalendars')}</h2>{directory.filter((d) => d.kind === 'user' && d.email !== currentUserEmail && !d.email.toLowerCase().includes('service') && !d.displayName.toLowerCase().includes('service')).map((person) => <label key={person.email} className="flex items-center gap-gutter-sm font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"><input type="checkbox" checked={!hiddenCalendars.has(person.email)} onChange={() => toggleCalendar(person.email)} className="accent-light-secondary" />{person.displayName}</label>)}</section> : <section className="flex flex-col gap-gutter-sm"><h2 className="font-label !text-label-md text-light-on-surface dark:text-dark-on-surface">{t('calendar.colleagueCalendars')}</h2>{subscriptions.length === 0 && <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('calendar.noSubscriptions')}</p>}{subscriptions.map((sub) => <div key={sub.userId} className="flex items-center justify-between gap-gutter-sm"><label className="flex min-w-0 items-center gap-gutter-sm truncate font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"><input type="checkbox" checked={!hiddenCalendars.has(sub.email)} onChange={() => toggleCalendar(sub.email)} className="accent-light-secondary" />{sub.displayName}</label><button type="button" className="font-label text-label-sm text-light-on-surface-variant hover:text-light-error dark:text-dark-on-surface-variant dark:hover:text-dark-error" title={t('calendar.removeSubscription')} onClick={() => void removeColleague(sub.userId)}>×</button></div>)}{availableColleagues.length > 0 && <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('calendar.addSubscription')}<select className="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-body-sm text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface" value="" onChange={(event) => { if (event.target.value) void addColleague(event.target.value); }}><option value="">{t('calendar.chooseColleague')}</option>{availableColleagues.map((person) => <option key={person.userId} value={person.userId}>{person.displayName}</option>)}</select></label>}</section>}
+          {mailboxAccounts.some((account) => account.kind === 'shared') && <p className="mt-auto border-t border-light-outline-variant pt-gutter-md font-body text-body-sm text-light-on-surface-variant dark:border-dark-outline-variant dark:text-dark-on-surface-variant">{t('calendar.sharedMailboxNote')}</p>}
         </aside>
 
-        <main className="wm-content">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-            <h1 style={{ fontSize: '1.8rem' }}>{headerLabel}</h1>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '14px' }} onClick={() => setAnchorDate(new Date())}>Today</button>
-              <button className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '14px' }} onClick={() => shift(-1)}>&lt;</button>
-              <button className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '14px' }} onClick={() => shift(1)}>&gt;</button>
-            </div>
-          </div>
-
-          {error && <div style={{ color: 'var(--accent-ruby)', fontSize: '13px', marginBottom: '12px' }}>{error}</div>}
-
-          {viewMode === 'month' && renderMonth()}
-          {viewMode === 'week' && renderWeek()}
-          {viewMode === 'day' && renderDay()}
+        <main className="min-w-0 bg-light-surface-container-lowest p-gutter-md dark:bg-dark-surface-container-lowest md:p-gutter-lg">
+          <header className="mb-gutter-md flex flex-wrap items-center justify-between gap-gutter-md border-b border-light-outline-variant pb-gutter-md dark:border-dark-outline-variant">
+            <div className="flex items-center gap-gutter-md"><CalendarDays className="text-light-secondary dark:text-dark-secondary" size={23} /><h1 className="font-headline !text-title-md md:!text-headline-md text-light-primary dark:text-dark-primary">{headerLabel}</h1></div>
+            <div className="flex flex-wrap items-center gap-gutter-xs"><button type="button" className="rounded border border-light-outline-variant px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-surface dark:border-dark-outline-variant dark:text-dark-on-surface" onClick={() => setAnchorDate(new Date())}>{t('calendar.today')}</button><button type="button" aria-label={t('calendar.previous')} className="rounded p-gutter-xs text-light-on-surface-variant hover:bg-light-surface-container-low dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-low" onClick={() => shift(-1)}><ChevronLeft size={18} /></button><button type="button" aria-label={t('calendar.next')} className="rounded p-gutter-xs text-light-on-surface-variant hover:bg-light-surface-container-low dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-low" onClick={() => shift(1)}><ChevronRight size={18} /></button><div role="tablist" aria-label={t('calendar.views')} className="flex rounded border border-light-outline-variant p-0.5 dark:border-dark-outline-variant">{(['month', 'week', 'agenda'] as const).map((mode) => <button key={mode} type="button" role="tab" aria-selected={viewMode === mode} className={`rounded px-gutter-sm py-gutter-xs font-label text-label-sm ${viewMode === mode ? 'bg-light-surface-container-high text-light-primary dark:bg-dark-surface-container-high dark:text-dark-primary' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'}`} onClick={() => setViewMode(mode)}>{t(`calendar.view.${mode}`)}</button>)}</div><button type="button" onClick={newEvent} className="inline-flex items-center gap-gutter-xs rounded bg-light-secondary px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-secondary dark:bg-dark-secondary dark:text-dark-on-secondary"><Plus size={16} /><span className="hidden sm:inline">{t('calendar.newEvent')}</span></button></div>
+          </header>
+          {viewMode === 'agenda' && renderWeekStrip()}
+          {error && <div role="alert" className="mb-gutter-md rounded border border-light-error-container bg-light-error-container px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-error-container dark:border-dark-error-container dark:bg-dark-error-container dark:text-dark-on-error-container">{error}</div>}
+          {viewMode === 'month' ? renderMonth() : viewMode === 'week' ? renderWeek() : renderAgenda()}
         </main>
       </div>
 
@@ -735,8 +623,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           x={contextMenu.x}
           y={contextMenu.y}
           event={contextMenu.event}
-          canEdit={!!(contextMenu.event.canEdit || isOwnerOrAdmin)}
-          isOrganizer={contextMenu.event.organizer === currentUserEmail}
+          canEdit={!!contextMenu.event.canEdit}
+          isOrganizer={contextMenu.event.isOwn !== false}
           onOpen={(evt) => {
             setContextMenu(null);
             setSelectedEvent(evt);
@@ -763,6 +651,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           onSaved={reloadEvents}
         />
       )}
-    </div>
+      <button type="button" onClick={newEvent} aria-label={t('calendar.newEvent')} className="fixed bottom-24 right-gutter-lg z-20 inline-flex h-14 w-14 items-center justify-center rounded-full bg-light-secondary text-light-on-secondary shadow-lg dark:bg-dark-secondary dark:text-dark-on-secondary lg:hidden"><Plus size={22} /></button>
+    </section>
   );
 };

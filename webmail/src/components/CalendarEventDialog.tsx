@@ -1,5 +1,8 @@
 import React from 'react';
+import { CalendarDays, Clock3, MapPin, Pencil, Send, Trash2, Users } from 'lucide-react';
 import type { CalendarEvent } from '../types';
+import { Button, Dialog } from './ui';
+import { useI18n } from '../i18n';
 
 interface CalendarEventDialogProps {
   event: CalendarEvent;
@@ -15,139 +18,45 @@ interface CalendarEventDialogProps {
   onOpenRsvp: (event: CalendarEvent) => void;
 }
 
-// Centered read-only detail dialog for a selected event. The body is the same content
-// that used to render inline above the grid; moving it here stops the month/week/day
-// view from being pushed down when an event is selected.
 export const CalendarEventDialog: React.FC<CalendarEventDialogProps> = ({
-  event,
-  canEdit,
-  detailsVisible,
-  currentUserEmail,
-  onClose,
-  onEdit,
-  onDelete,
-  onResend,
-  onAcceptProposal,
-  onDeclineProposal,
-  onOpenRsvp,
-}) => (
-  <div className="wm-modal-backdrop" onClick={onClose}>
-    <div className="wm-modal-panel" onClick={(e) => e.stopPropagation()}>
-      <div className="wm-modal-header">
-        <div>
-          <h2>{detailsVisible ? event.title : 'Busy'}</h2>
-          <p>
-            {new Date(event.startTime).toLocaleString()} – {new Date(event.endTime).toLocaleString()}
-          </p>
-        </div>
-        <button type="button" className="btn btn-secondary" style={{ padding: '4px 10px' }} onClick={onClose}>
-          Close
-        </button>
-      </div>
+  event, canEdit, detailsVisible, currentUserEmail, onClose, onEdit, onDelete,
+  onResend, onAcceptProposal, onDeclineProposal, onOpenRsvp,
+}) => {
+  const { t, language } = useI18n();
+  const locale = language === 'es' ? 'es-ES' : 'en-US';
+  const organizer = event.isOwn !== false;
+  const myAttendee = event.attendees?.find((attendee) => attendee.email.toLowerCase() === currentUserEmail.toLowerCase());
+  const pending = myAttendee?.responseStatus === 'needs_action';
+  const date = new Date(event.startTime);
+  const responseText = (status: string) => {
+    if (status === 'accepted') return t('calendar.response.accepted');
+    if (status === 'tentative') return t('calendar.response.tentative');
+    if (status === 'declined') return t('calendar.response.declined');
+    if (status === 'reschedule_proposed') return t('calendar.response.rescheduleProposed');
+    return t('calendar.response.needsAction');
+  };
 
-      <div style={{ overflowY: 'auto', padding: '16px 18px', display: 'grid', gap: '8px' }}>
-        {event.externallyEdited && <p role="status" style={{ margin: 0, fontSize: '13px', color: 'var(--neutral-label)' }}>Editado en un cliente externo</p>}
-        {detailsVisible ? (
-          <>
-            <p style={{ margin: 0, fontSize: '13px', color: 'var(--neutral-body)' }}>
-              <strong>Organizer:</strong> {event.organizer || '—'}
-            </p>
-            {event.location && (
-              <p style={{ margin: 0, fontSize: '13px', color: 'var(--neutral-body)' }}>
-                <strong>Location:</strong> {event.location}
-              </p>
-            )}
-            {event.description && (
-              <p style={{ margin: 0, fontSize: '13px', color: 'var(--neutral-body)' }}>
-                <strong>Agenda:</strong> {event.description}
-              </p>
-            )}
-          </>
-        ) : (
-          <p style={{ margin: 0, fontSize: '13px', color: 'var(--neutral-label)', fontStyle: 'italic' }}>
-            This is a subscribed calendar; details are private.
-          </p>
-        )}
-
-        {detailsVisible && event.attendees && (
-          <div style={{ marginTop: '8px' }}>
-            <h4 style={{ margin: '0 0 8px 0', fontSize: '14px' }}>Attendees & RSVPs</h4>
-            <div style={{ display: 'grid', gap: '6px' }}>
-              {event.attendees.map((att) => (
-                <div
-                  key={att.id}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    padding: '6px 10px',
-                    background: 'var(--surface-canvas)',
-                    borderRadius: '4px',
-                    fontSize: '13px',
-                  }}
-                >
-                  <div>
-                    <span>{att.displayName || att.email}</span>
-                    <span style={{ marginLeft: '8px', fontSize: '11px', color: 'var(--neutral-label)', textTransform: 'uppercase' }}>
-                      ({att.responseStatus})
-                    </span>
-                    {att.responseStatus === 'reschedule_proposed' && att.proposedStartTime && (
-                      <div style={{ fontSize: '12px', color: 'var(--accent-ruby)', marginTop: '2px' }}>
-                        Proposed: {new Date(att.proposedStartTime).toLocaleString()}
-                        {att.proposalNote && ` – "${att.proposalNote}"`}
-                      </div>
-                    )}
-                  </div>
-                  {canEdit && att.responseStatus === 'reschedule_proposed' && (
-                    <div style={{ display: 'flex', gap: '6px' }}>
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        style={{ padding: '2px 8px', fontSize: '12px' }}
-                        onClick={() => onAcceptProposal(event, att.id)}
-                      >
-                        Accept Proposal
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        style={{ padding: '2px 8px', fontSize: '12px' }}
-                        onClick={() => onDeclineProposal(event, att.id)}
-                      >
-                        Decline Proposal
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
-              {event.organizer !== currentUserEmail && event.attendees?.find(a => a.email.toLowerCase() === currentUserEmail.toLowerCase())?.responseStatus === 'needs_action' && (
-                <div style={{ display: 'flex', gap: '6px' }}>
-                  <button type="button" className="btn btn-primary" onClick={() => onOpenRsvp(event)}>Respond to invitation...</button>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
+  return <Dialog open title={detailsVisible ? event.title : t('calendar.busy')} onClose={onClose} className="w-full max-w-3xl" testId="calendar-event-detail">
+    <div className="grid gap-gutter-lg p-gutter-lg md:grid-cols-[minmax(0,1fr)_260px]">
+      <div className="flex flex-col gap-gutter-md">
+        {event.externallyEdited && <p role="status" className="rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-surface-variant dark:border-dark-outline-variant dark:bg-dark-surface-container-low dark:text-dark-on-surface-variant">{t('calendar.externallyEdited')}</p>}
+        <div className="flex items-center gap-gutter-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"><Clock3 size={16} /><span>{date.toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} · {date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}–{new Date(event.endTime).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</span></div>
+        {detailsVisible ? <>
+          <div className="flex items-start gap-gutter-sm"><CalendarDays className="mt-0.5 text-light-secondary dark:text-dark-secondary" size={18} /><div><span className="block font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('calendar.organizer')}</span><span className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">{event.organizer || '—'}</span></div></div>
+          {event.location && <div className="flex items-start gap-gutter-sm"><MapPin className="mt-0.5 text-light-secondary dark:text-dark-secondary" size={18} /><div><span className="block font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('calendar.location')}</span><span className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">{event.location}</span></div></div>}
+          {event.description && <div className="rounded-md bg-light-surface-container-low p-gutter-md font-body text-body-md text-light-on-surface dark:bg-dark-surface-container-low dark:text-dark-on-surface"><span className="mb-1 block font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('calendar.agenda')}</span>{event.description}</div>}
+          {event.attendees?.length ? <section className="border-t border-light-outline-variant pt-gutter-md dark:border-dark-outline-variant"><h3 className="mb-gutter-sm flex items-center gap-gutter-sm font-headline !text-title-sm text-light-primary dark:text-dark-primary"><Users size={17} />{t('calendar.attendees')}</h3><ul className="flex flex-col gap-gutter-sm">{event.attendees.map((attendee) => <li key={attendee.id} className="flex flex-wrap items-center justify-between gap-gutter-sm rounded bg-light-surface-container-low px-gutter-md py-gutter-sm dark:bg-dark-surface-container-low"><span className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">{attendee.displayName || attendee.email}<span className="ml-2 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{responseText(attendee.responseStatus)}</span>{attendee.responseStatus === 'reschedule_proposed' && attendee.proposedStartTime && <span className="block text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('calendar.proposedTime')}: {new Date(attendee.proposedStartTime).toLocaleString()}{attendee.proposalNote && ` · ${attendee.proposalNote}`}</span>}</span>{canEdit && attendee.responseStatus === 'reschedule_proposed' && <span className="flex gap-gutter-xs"><Button type="button" onClick={() => onAcceptProposal(event, attendee.id)}>{t('calendar.acceptProposal')}</Button><Button type="button" variant="secondary" onClick={() => onDeclineProposal(event, attendee.id)}>{t('calendar.declineProposal')}</Button></span>}</li>)}</ul></section> : null}
+          {pending && !organizer && <div className="border-t border-light-outline-variant pt-gutter-md dark:border-dark-outline-variant"><Button type="button" onClick={() => onOpenRsvp(event)}>{t('calendar.respondInvitation')}</Button></div>}
+        </> : <p className="rounded-md bg-light-surface-container-low p-gutter-md font-body text-body-sm text-light-on-surface-variant dark:bg-dark-surface-container-low dark:text-dark-on-surface-variant">{t('calendar.privateDetails')}</p>}
       </div>
-
-      <div className="wm-modal-footer">
-        <span />
-        <div style={{ display: 'flex', gap: '6px' }}>
-          {canEdit && !event.externallyEdited && (
-            <>
-              <button type="button" className="btn btn-secondary" style={{ padding: '4px 10px', fontSize: '12px' }} onClick={() => onResend(event)}>
-                Resend invitations
-              </button>
-              <button type="button" className="btn btn-secondary" style={{ padding: '4px 10px', fontSize: '12px', color: 'var(--accent-ruby)' }} onClick={() => onDelete(event)}>
-                Delete
-              </button>
-              <button type="button" className="btn btn-primary" style={{ padding: '4px 12px', fontSize: '12px' }} onClick={() => onEdit(event)}>
-                Edit
-              </button>
-            </>
-          )}
-        </div>
-      </div>
+      <aside className="flex flex-col gap-gutter-sm border-t border-light-outline-variant pt-gutter-md md:border-l md:border-t-0 md:pl-gutter-lg md:pt-0 dark:border-dark-outline-variant">
+        {canEdit && organizer && !event.externallyEdited && <>
+          <Button type="button" variant="secondary" className="justify-center" onClick={() => onEdit(event)}><Pencil size={16} />{t('calendar.editEvent')}</Button>
+          <Button type="button" variant="secondary" className="justify-center" onClick={() => onResend(event)}><Send size={16} />{t('calendar.resendInvitations')}</Button>
+          <Button type="button" variant="destructive" className="justify-center" onClick={() => onDelete(event)}><Trash2 size={16} />{t('calendar.deleteEvent')}</Button>
+        </>}
+        {myAttendee && !pending && <span className="rounded-full bg-light-surface-container-high px-gutter-md py-gutter-xs text-center font-label text-label-sm text-light-on-surface dark:bg-dark-surface-container-high dark:text-dark-on-surface">{responseText(myAttendee.responseStatus)}</span>}
+      </aside>
     </div>
-  </div>
-);
+  </Dialog>;
+};
