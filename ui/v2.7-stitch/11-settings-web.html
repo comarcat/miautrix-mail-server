@@ -1,0 +1,419 @@
+<!DOCTYPE html><html lang="es" class="light"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ajustes y Reglas — Miautrix Mail</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="2b791fb9be1f315f===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#000F22',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0A2540',
+        'light-on-primary-container': '#768DAD',
+        'light-secondary': '#006D30',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#92F5A4',
+        'light-on-secondary-container': '#007233',
+        'light-tertiary': '#00101D',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#00263E',
+        'light-on-tertiary-container': '#2792D5',
+        'light-error': '#BF0715',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000B',
+        'light-background': '#F8F9FF',
+        'light-on-background': '#0B1C30',
+        'light-surface': '#F8F9FF',
+        'light-surface-dim': '#CBDBF5',
+        'light-surface-bright': '#F8F9FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF4FF',
+        'light-surface-container': '#E5EEFF',
+        'light-surface-container-high': '#DCE9FF',
+        'light-surface-container-highest': '#D3E4FE',
+        'light-on-surface': '#0B1C30',
+        'light-surface-variant': '#E0E2EA',
+        'light-on-surface-variant': '#43474D',
+        'light-outline': '#74777E',
+        'light-outline-variant': '#C4C6CE',
+        'light-inverse-surface': '#213145',
+        'light-inverse-on-surface': '#EAF1FF',
+        'light-inverse-primary': '#B0C8EB',
+        'light-flag-red': '#BF0715',
+        'light-on-flag-red': '#FFFFFF',
+        'light-flag-red-container': '#FFDAD6',
+        'light-on-flag-red-container': '#410002',
+        'light-flag-orange': '#A73A00',
+        'light-on-flag-orange': '#FFFFFF',
+        'light-flag-orange-container': '#FFDBCE',
+        'light-on-flag-orange-container': '#370E00',
+        'light-flag-amber': '#904D00',
+        'light-on-flag-amber': '#FFFFFF',
+        'light-flag-amber-container': '#FFDCC3',
+        'light-on-flag-amber-container': '#2F1500',
+        'light-flag-green': '#006E2D',
+        'light-on-flag-green': '#FFFFFF',
+        'light-flag-green-container': '#7FFC97',
+        'light-on-flag-green-container': '#002109',
+        'light-flag-blue': '#0053DB',
+        'light-on-flag-blue': '#FFFFFF',
+        'light-flag-blue-container': '#DBE1FF',
+        'light-on-flag-blue-container': '#00174B',
+        'dark-primary': '#B0C8EB',
+        'dark-on-primary': '#19324D',
+        'dark-primary-container': '#0A2540',
+        'dark-on-primary-container': '#768DAD',
+        'dark-secondary': '#79DB8D',
+        'dark-on-secondary': '#003916',
+        'dark-secondary-container': '#007635',
+        'dark-on-secondary-container': '#97FAA8',
+        'dark-tertiary': '#93CCFF',
+        'dark-on-tertiary': '#003351',
+        'dark-tertiary-container': '#00263E',
+        'dark-on-tertiary-container': '#2792D5',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000B',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#031427',
+        'dark-on-background': '#D3E4FE',
+        'dark-surface': '#031427',
+        'dark-surface-dim': '#031427',
+        'dark-surface-bright': '#2A3A4F',
+        'dark-surface-container-lowest': '#000F21',
+        'dark-surface-container-low': '#0B1C30',
+        'dark-surface-container': '#102034',
+        'dark-surface-container-high': '#1B2B3F',
+        'dark-surface-container-highest': '#26364A',
+        'dark-on-surface': '#D3E4FE',
+        'dark-surface-variant': '#43474D',
+        'dark-on-surface-variant': '#C4C6CE',
+        'dark-outline': '#8E9198',
+        'dark-outline-variant': '#43474D',
+        'dark-inverse-surface': '#D3E4FE',
+        'dark-inverse-on-surface': '#213145',
+        'dark-inverse-primary': '#49607E',
+        'dark-flag-red': '#FFB4AB',
+        'dark-on-flag-red': '#690005',
+        'dark-flag-red-container': '#93000B',
+        'dark-on-flag-red-container': '#FFDAD6',
+        'dark-flag-orange': '#FFB599',
+        'dark-on-flag-orange': '#5A1C00',
+        'dark-flag-orange-container': '#7F2B00',
+        'dark-on-flag-orange-container': '#FFDBCE',
+        'dark-flag-amber': '#FFB77D',
+        'dark-on-flag-amber': '#4D2600',
+        'dark-flag-amber-container': '#6E3900',
+        'dark-on-flag-amber-container': '#FFDCC3',
+        'dark-flag-green': '#62DF7D',
+        'dark-on-flag-green': '#003914',
+        'dark-flag-green-container': '#005320',
+        'dark-on-flag-green-container': '#7FFC97',
+        'dark-flag-blue': '#B4C5FF',
+        'dark-on-flag-blue': '#002A78',
+        'dark-flag-blue-container': '#003EA8',
+        'dark-on-flag-blue-container': '#DBE1FF',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Work Sans"', 'sans-serif'],
+        'headline': ['"Work Sans"', 'sans-serif'],
+        'title': ['"Work Sans"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'label': ['"Manrope"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['11px', { lineHeight: '15px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@400;500&amp;family=Work+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+
+  <div class="min-h-screen flex flex-col bg-light-surface">
+    <!-- Global App Header (56px) — Exact Shell Parity -->
+    <header class="h-14 shrink-0 border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-lg flex items-center justify-between gap-gutter-lg z-20">
+      <div class="flex items-center gap-gutter-xl">
+        <a href="#correo" class="flex items-center gap-gutter-sm rounded" aria-label="Miautrix Mail Inicio">
+          <svg width="28" height="28" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M18 2L5 7.5V16.8C5 25.1 10.5 32.2 18 34.5C25.5 32.2 31 25.1 31 16.8V7.5L18 2Z" fill="#0A2540" stroke="#15803D" stroke-width="2"></path>
+            <path d="M11.5 13L13.5 8.5L16.5 11.2H19.5L22.5 8.5L24.5 13V17.5C24.5 20.5 21.6 22.8 18 22.8C14.4 22.8 11.5 20.5 11.5 17.5V13Z" fill="#FFFFFF"></path>
+            <rect x="12.5" y="13.5" width="4.5" height="2.8" rx="1" fill="#0A2540"></rect>
+            <rect x="19" y="13.5" width="4.5" height="2.8" rx="1" fill="#0A2540"></rect>
+            <path d="M17 15H19" stroke="#0A2540" stroke-width="1.2"></path>
+            <path d="M11 21.5L18 25.8L25 21.5V27.5H11V21.5Z" fill="#FFFFFF"></path>
+            <circle cx="18" cy="24.8" r="1.4" fill="#15803D"></circle>
+          </svg>
+          <span class="font-headline text-title-md text-light-primary tracking-tight">MIAUTRIX</span>
+        </a>
+
+        <nav aria-label="Navegación principal" class="flex items-center gap-gutter-xs">
+          <a href="#correo" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded text-light-on-surface-variant hover:bg-light-surface-container-low font-label text-label-lg">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">mail</span>
+            <span data-design-text-token="label-lg">Correo</span>
+          </a>
+          <a href="#contactos" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded text-light-on-surface-variant hover:bg-light-surface-container-low font-label text-label-lg">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">contacts</span>
+            <span data-design-text-token="label-lg">Contactos</span>
+          </a>
+          <a href="#calendario" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded text-light-on-surface-variant hover:bg-light-surface-container-low font-label text-label-lg">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">calendar_month</span>
+            <span data-design-text-token="label-lg">Calendario</span>
+          </a>
+          <a href="#ajustes" aria-current="page" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-light-surface-container-high text-light-primary font-label text-label-lg">
+            <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">tune</span>
+            <span data-design-text-token="label-lg">Ajustes</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex-1 max-w-md">
+        <form data-component-id="searchbar-standard" data-component-type="searchbar" data-component-variant="standard" role="search" onsubmit="event.preventDefault();" class="flex items-center w-full gap-gutter-sm px-gutter-md py-gutter-xs rounded bg-light-surface-container-low border border-light-outline-variant">
+          <span class="material-symbols-outlined text-title-lg text-light-on-surface-variant" aria-hidden="true">search</span>
+          <input type="search" aria-label="Buscar en ajustes" placeholder="Buscar en configuración, reglas o dispositivos..." class="w-full bg-transparent border-none p-0 font-body text-body-md text-light-on-surface focus:ring-0">
+        </form>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm">
+        <button type="button" aria-label="Cambiar tema" class="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant hover:bg-light-surface-container">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">dark_mode</span>
+        </button>
+        <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-light-outline-variant text-light-on-surface-variant font-label text-label-md">
+          <span class="material-symbols-outlined text-title-sm" aria-hidden="true">install_desktop</span>
+          <span data-design-text-token="label-md">PWA</span>
+        </button>
+        <div class="h-5 w-px bg-light-outline-variant"></div>
+        <button type="button" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded hover:bg-light-surface-container-low">
+          <span class="w-7 h-7 rounded-full bg-light-primary-container text-light-on-primary flex items-center justify-center font-label text-label-md">EV</span>
+          <span class="font-mono text-mono-sm text-light-on-surface">elena.vargas@miautrix.com</span>
+          <span class="material-symbols-outlined text-title-sm text-light-on-surface-variant" aria-hidden="true">expand_more</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Settings Split Layout (Replaces single 10-section page) -->
+    <div class="flex-1 grid grid-cols-[260px_1fr] min-h-screen">
+      <!-- Settings Section Navigation -->
+      <aside class="border-r border-light-outline-variant bg-light-surface-container-low p-gutter-md flex flex-col gap-gutter-sm min-h-screen">
+        <span data-design-text-token="label-md" class="px-gutter-sm font-label text-label-md text-light-on-surface-variant">Configuración</span>
+        <nav aria-label="Secciones de ajustes">
+          <ul class="flex flex-col gap-gutter-xs">
+            <li>
+              <a href="#general" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-surface-container-highest text-light-primary font-label text-label-lg">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">settings</span>
+                <span>General e idioma</span>
+              </a>
+            </li>
+            <li>
+              <a href="#seguridad" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container font-body text-body-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">verified_user</span>
+                <span>Seguridad y MFA</span>
+              </a>
+            </li>
+            <li>
+              <a href="#dispositivos" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container font-body text-body-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">devices</span>
+                <span>Dispositivos y PWA</span>
+              </a>
+            </li>
+            <li>
+              <a href="#reglas" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container font-body text-body-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">filter_alt</span>
+                <span>Reglas y Sieve</span>
+              </a>
+            </li>
+            <li>
+              <a href="#firmas" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container font-body text-body-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">draw</span>
+                <span>Firmas y fuera de oficina</span>
+              </a>
+            </li>
+            <li>
+              <a href="#banderas" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container font-body text-body-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">flag</span>
+                <span>Alertas de bandera</span>
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </aside>
+
+      <!-- Settings Main Content -->
+      <main class="p-gutter-xl bg-light-surface-container-lowest">
+        <div class="max-w-3xl flex flex-col gap-gutter-xl">
+          <!-- Section 1: General, Idioma, Tema y Densidad -->
+          <section class="flex flex-col gap-gutter-md">
+            <div>
+              <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-primary">General e idioma</h1>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Personaliza el idioma, apariencia, densidad de lectura y sincronización del servidor.</p>
+            </div>
+
+            <div class="rounded-md border border-light-outline-variant bg-light-surface-container-low divide-y divide-light-outline-variant">
+              <div class="p-gutter-lg flex items-center justify-between gap-gutter-md">
+                <div>
+                  <span data-design-text-token="title-sm" class="font-body text-title-sm text-light-on-surface block">Idioma de la interfaz</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Aplica a webmail, calendario y mensajes del sistema.</span>
+                </div>
+                <select aria-label="Idioma de la interfaz" class="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-xs font-body text-body-md text-light-on-surface">
+                  <option selected>Español (ES)</option>
+                  <option>English (EN)</option>
+                </select>
+              </div>
+
+              <div class="p-gutter-lg flex items-center justify-between gap-gutter-md">
+                <div>
+                  <span data-design-text-token="title-sm" class="font-body text-title-sm text-light-on-surface block">Tema visual</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Alterna entre modo claro, oscuro o automático del sistema.</span>
+                </div>
+                <div class="inline-flex rounded border border-light-outline-variant bg-light-surface-container-lowest p-gutter-xs gap-gutter-xs">
+                  <button type="button" class="px-gutter-sm py-gutter-xs rounded bg-light-primary-container text-light-on-primary font-label text-label-sm">Claro</button>
+                  <button type="button" class="px-gutter-sm py-gutter-xs rounded font-label text-label-sm text-light-on-surface-variant">Oscuro</button>
+                  <button type="button" class="px-gutter-sm py-gutter-xs rounded font-label text-label-sm text-light-on-surface-variant">Sistema</button>
+                </div>
+              </div>
+
+              <div class="p-gutter-lg flex items-center justify-between gap-gutter-md">
+                <div>
+                  <span data-design-text-token="title-sm" class="font-body text-title-sm text-light-on-surface block">Auto-refresco de bandeja</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Intervalo de comprobación y notificaciones PWA.</span>
+                </div>
+                <select aria-label="Intervalo de auto-refresco" class="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-xs font-body text-body-md text-light-on-surface">
+                  <option>1 minuto</option>
+                  <option selected>5 minutos</option>
+                  <option>15 minutos</option>
+                  <option>Desactivado</option>
+                </select>
+              </div>
+            </div>
+          </section>
+
+          <!-- Section 2: Quick Preview of Active Sieve Rules & Devices (with confirmation) -->
+          <section class="flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 data-design-text-token="title-lg" class="font-headline text-title-lg text-light-primary">Reglas de filtrado recientes</h2>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Ahora puedes editar, reordenar y enviar correos a tus carpetas personales.</p>
+              </div>
+              <button type="button" class="px-gutter-md py-gutter-xs rounded bg-light-secondary text-light-on-secondary font-label text-label-md hover:opacity-90">Nueva regla</button>
+            </div>
+
+            <div class="rounded-md border border-light-outline-variant bg-light-surface-container-low divide-y divide-light-outline-variant">
+              <div class="p-gutter-md flex items-center justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-md">
+                  <span class="material-symbols-outlined text-title-md text-light-on-surface-variant" aria-hidden="true">drag_indicator</span>
+                  <div class="flex flex-col">
+                    <span data-design-text-token="title-sm" class="font-body text-title-sm text-light-on-surface">Mover contratos a Contratos 2026</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">Si Asunto contiene &#34;Contrato&#34; → Carpeta: Clientes/Contratos 2026</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-gutter-sm">
+                  <button type="button" aria-label="Editar regla" class="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm">Editar</button>
+                  <button type="button" aria-label="Eliminar regla" class="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-error font-label text-label-sm">Eliminar</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Section 3: Connected Devices & Apple/Android Profile -->
+          <section class="flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 data-design-text-token="title-lg" class="font-headline text-title-lg text-light-primary">Dispositivos conectados y móvil</h2>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Descarga el perfil de configuración para iPhone/Mac o genera un token de aplicación.</p>
+              </div>
+              <div class="flex items-center gap-gutter-sm">
+                <button type="button" class="px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm text-light-on-surface">Perfil iPhone/Mac</button>
+                <button type="button" class="px-gutter-md py-gutter-xs rounded bg-light-primary-container text-light-on-primary font-label text-label-sm">Conectar dispositivo</button>
+              </div>
+            </div>
+
+            <div class="rounded-md border border-light-outline-variant bg-light-surface-container-low divide-y divide-light-outline-variant">
+              <div class="p-gutter-md flex items-center justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-md">
+                  <span class="material-symbols-outlined text-title-lg text-light-primary" aria-hidden="true">smartphone</span>
+                  <div class="flex flex-col">
+                    <span data-design-text-token="title-sm" class="font-body text-title-sm text-light-on-surface">Pixel 9 Pro · PWA Android</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">Último acceso: Hoy, 14:15</span>
+                  </div>
+                </div>
+                <button type="button" class="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-error font-label text-label-sm">Revocar</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+
+</body></html>

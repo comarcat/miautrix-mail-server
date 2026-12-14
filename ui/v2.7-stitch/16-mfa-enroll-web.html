@@ -1,0 +1,287 @@
+<!DOCTYPE html><html lang="es" class="light"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alta MFA y códigos de recuperación — Miautrix Mail</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="2b791fb9be1f315f===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#000F22',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0A2540',
+        'light-on-primary-container': '#768DAD',
+        'light-secondary': '#006D30',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#92F5A4',
+        'light-on-secondary-container': '#007233',
+        'light-tertiary': '#00101D',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#00263E',
+        'light-on-tertiary-container': '#2792D5',
+        'light-error': '#BF0715',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000B',
+        'light-background': '#F8F9FF',
+        'light-on-background': '#0B1C30',
+        'light-surface': '#F8F9FF',
+        'light-surface-dim': '#CBDBF5',
+        'light-surface-bright': '#F8F9FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF4FF',
+        'light-surface-container': '#E5EEFF',
+        'light-surface-container-high': '#DCE9FF',
+        'light-surface-container-highest': '#D3E4FE',
+        'light-on-surface': '#0B1C30',
+        'light-surface-variant': '#E0E2EA',
+        'light-on-surface-variant': '#43474D',
+        'light-outline': '#74777E',
+        'light-outline-variant': '#C4C6CE',
+        'light-inverse-surface': '#213145',
+        'light-inverse-on-surface': '#EAF1FF',
+        'light-inverse-primary': '#B0C8EB',
+        'light-flag-red': '#BF0715',
+        'light-on-flag-red': '#FFFFFF',
+        'light-flag-red-container': '#FFDAD6',
+        'light-on-flag-red-container': '#410002',
+        'light-flag-orange': '#A73A00',
+        'light-on-flag-orange': '#FFFFFF',
+        'light-flag-orange-container': '#FFDBCE',
+        'light-on-flag-orange-container': '#370E00',
+        'light-flag-amber': '#904D00',
+        'light-on-flag-amber': '#FFFFFF',
+        'light-flag-amber-container': '#FFDCC3',
+        'light-on-flag-amber-container': '#2F1500',
+        'light-flag-green': '#006E2D',
+        'light-on-flag-green': '#FFFFFF',
+        'light-flag-green-container': '#7FFC97',
+        'light-on-flag-green-container': '#002109',
+        'light-flag-blue': '#0053DB',
+        'light-on-flag-blue': '#FFFFFF',
+        'light-flag-blue-container': '#DBE1FF',
+        'light-on-flag-blue-container': '#00174B',
+        'dark-primary': '#B0C8EB',
+        'dark-on-primary': '#19324D',
+        'dark-primary-container': '#0A2540',
+        'dark-on-primary-container': '#768DAD',
+        'dark-secondary': '#79DB8D',
+        'dark-on-secondary': '#003916',
+        'dark-secondary-container': '#007635',
+        'dark-on-secondary-container': '#97FAA8',
+        'dark-tertiary': '#93CCFF',
+        'dark-on-tertiary': '#003351',
+        'dark-tertiary-container': '#00263E',
+        'dark-on-tertiary-container': '#2792D5',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000B',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#031427',
+        'dark-on-background': '#D3E4FE',
+        'dark-surface': '#031427',
+        'dark-surface-dim': '#031427',
+        'dark-surface-bright': '#2A3A4F',
+        'dark-surface-container-lowest': '#000F21',
+        'dark-surface-container-low': '#0B1C30',
+        'dark-surface-container': '#102034',
+        'dark-surface-container-high': '#1B2B3F',
+        'dark-surface-container-highest': '#26364A',
+        'dark-on-surface': '#D3E4FE',
+        'dark-surface-variant': '#43474D',
+        'dark-on-surface-variant': '#C4C6CE',
+        'dark-outline': '#8E9198',
+        'dark-outline-variant': '#43474D',
+        'dark-inverse-surface': '#D3E4FE',
+        'dark-inverse-on-surface': '#213145',
+        'dark-inverse-primary': '#49607E',
+        'dark-flag-red': '#FFB4AB',
+        'dark-on-flag-red': '#690005',
+        'dark-flag-red-container': '#93000B',
+        'dark-on-flag-red-container': '#FFDAD6',
+        'dark-flag-orange': '#FFB599',
+        'dark-on-flag-orange': '#5A1C00',
+        'dark-flag-orange-container': '#7F2B00',
+        'dark-on-flag-orange-container': '#FFDBCE',
+        'dark-flag-amber': '#FFB77D',
+        'dark-on-flag-amber': '#4D2600',
+        'dark-flag-amber-container': '#6E3900',
+        'dark-on-flag-amber-container': '#FFDCC3',
+        'dark-flag-green': '#62DF7D',
+        'dark-on-flag-green': '#003914',
+        'dark-flag-green-container': '#005320',
+        'dark-on-flag-green-container': '#7FFC97',
+        'dark-flag-blue': '#B4C5FF',
+        'dark-on-flag-blue': '#002A78',
+        'dark-flag-blue-container': '#003EA8',
+        'dark-on-flag-blue-container': '#DBE1FF',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Work Sans"', 'sans-serif'],
+        'headline': ['"Work Sans"', 'sans-serif'],
+        'title': ['"Work Sans"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'label': ['"Manrope"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['11px', { lineHeight: '15px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@400;500&amp;family=Work+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+
+  <div class="min-h-screen flex flex-col justify-between bg-light-surface">
+    <header class="px-gutter-xl py-gutter-lg flex items-center justify-between border-b border-light-outline-variant bg-light-surface-container-lowest">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="material-symbols-outlined text-title-lg text-light-secondary" aria-hidden="true">verified_user</span>
+        <span data-design-text-token="title-md" class="font-headline text-title-md text-light-primary">Configuración de autenticación en dos pasos (MFA)</span>
+      </div>
+      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">elena.vargas@miautrix.com</span>
+    </header>
+
+    <main class="flex-1 flex items-center justify-center p-gutter-xl">
+      <div class="w-full max-w-3xl bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-xl grid grid-cols-2 gap-gutter-xl">
+        <!-- Left Column: QR & Secret + TOTP Verify -->
+        <div class="flex flex-col gap-gutter-lg pr-gutter-lg border-r border-light-outline-variant">
+          <div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-secondary">Paso 1 · Vincular autenticador</span>
+            <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-primary">Escanea el código QR</h1>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Usa Google Authenticator, Authy o 1Password para escanear este código.</p>
+          </div>
+
+          <div class="p-gutter-md rounded-md bg-light-surface-container-low border border-light-outline-variant flex items-center gap-gutter-md">
+            <!-- Crisp Vector QR Placeholder -->
+            <svg width="96" height="96" viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Código QR TOTP" class="shrink-0 bg-light-surface-container-lowest p-gutter-xs rounded border border-light-outline-variant">
+              <rect x="6" y="6" width="24" height="24" stroke="#0A2540" stroke-width="4"></rect>
+              <rect x="14" y="14" width="8" height="8" fill="#0A2540"></rect>
+              <rect x="66" y="6" width="24" height="24" stroke="#0A2540" stroke-width="4"></rect>
+              <rect x="74" y="14" width="8" height="8" fill="#0A2540"></rect>
+              <rect x="6" y="66" width="24" height="24" stroke="#0A2540" stroke-width="4"></rect>
+              <rect x="14" y="74" width="8" height="8" fill="#0A2540"></rect>
+              <rect x="40" y="10" width="16" height="8" fill="#0A2540"></rect>
+              <rect x="40" y="26" width="8" height="16" fill="#0A2540"></rect>
+              <rect x="52" y="38" width="16" height="16" fill="#006D30"></rect>
+              <rect x="38" y="58" width="12" height="12" fill="#0A2540"></rect>
+              <rect x="64" y="64" width="20" height="20" fill="#0A2540"></rect>
+            </svg>
+            <div class="flex flex-col gap-gutter-xs min-w-0">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Clave manual</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary break-all">JBSW Y3DP EHPK 3PXP</span>
+              <button type="button" class="inline-flex items-center gap-gutter-xs font-label text-label-sm text-light-secondary hover:underline">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">content_copy</span>
+                <span>Copiar clave</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="totp-verify" data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Código de verificación (6 dígitos)</label>
+            <div class="flex items-center gap-gutter-sm">
+              <input id="totp-verify" type="text" placeholder="000 000" class="flex-1 px-gutter-md py-gutter-sm rounded border border-light-outline-variant font-mono text-title-md tracking-widest tabular-nums">
+              <button type="button" class="px-gutter-lg py-gutter-sm rounded bg-light-secondary text-light-on-secondary font-label text-label-md hover:opacity-90">Verificar</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: One-Time Recovery Codes with Copy & Download -->
+        <div class="flex flex-col justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-sm">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-flag-amber">Paso 2 · Guarda tus códigos de un solo uso</span>
+            <h2 data-design-text-token="title-lg" class="font-headline text-title-lg text-light-primary">Códigos de recuperación</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Solo se muestran una vez. Guárdalos en un gestor de contraseñas seguro.</p>
+
+            <div class="grid grid-cols-2 gap-gutter-sm p-gutter-md rounded-md bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-primary tabular-nums">
+              <span>8F4K-29LM</span><span>Q7P2-9X1C</span>
+              <span>3N9B-7W4Z</span><span>M5V1-8K3D</span>
+              <span>H2J6-4R9T</span><span>X8C4-1N7P</span>
+              <span>W9L3-5B2M</span><span>D4T7-6Y8F</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-gutter-sm">
+              <button type="button" class="inline-flex items-center justify-center gap-gutter-xs py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm text-light-on-surface hover:bg-light-surface-container-low">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">content_copy</span>
+                <span>Copiar códigos</span>
+              </button>
+              <button type="button" class="inline-flex items-center justify-center gap-gutter-xs py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm text-light-on-surface hover:bg-light-surface-container-low">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">download</span>
+                <span>Descargar .txt</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="pt-gutter-md border-t border-light-outline-variant flex flex-col gap-gutter-sm">
+            <label class="flex items-center gap-gutter-sm cursor-pointer">
+              <input type="checkbox" checked class="rounded border-light-outline-variant text-light-secondary focus:ring-light-secondary">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface">He guardado mis códigos de recuperación</span>
+            </label>
+            <button type="button" class="w-full py-gutter-sm rounded bg-light-primary-container text-light-on-primary font-label text-label-lg hover:opacity-90">Finalizar y entrar al buzón</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+
+</body></html>

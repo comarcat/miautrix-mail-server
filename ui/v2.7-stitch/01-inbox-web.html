@@ -1,0 +1,790 @@
+<!DOCTYPE html><html lang="es" class="light"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bandeja de entrada y lectura — Miautrix Mail</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="2b791fb9be1f315f===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#000F22',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0A2540',
+        'light-on-primary-container': '#768DAD',
+        'light-secondary': '#006D30',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#92F5A4',
+        'light-on-secondary-container': '#007233',
+        'light-tertiary': '#00101D',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#00263E',
+        'light-on-tertiary-container': '#2792D5',
+        'light-error': '#BF0715',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000B',
+        'light-background': '#F8F9FF',
+        'light-on-background': '#0B1C30',
+        'light-surface': '#F8F9FF',
+        'light-surface-dim': '#CBDBF5',
+        'light-surface-bright': '#F8F9FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF4FF',
+        'light-surface-container': '#E5EEFF',
+        'light-surface-container-high': '#DCE9FF',
+        'light-surface-container-highest': '#D3E4FE',
+        'light-on-surface': '#0B1C30',
+        'light-surface-variant': '#E0E2EA',
+        'light-on-surface-variant': '#43474D',
+        'light-outline': '#74777E',
+        'light-outline-variant': '#C4C6CE',
+        'light-inverse-surface': '#213145',
+        'light-inverse-on-surface': '#EAF1FF',
+        'light-inverse-primary': '#B0C8EB',
+        'light-flag-red': '#BF0715',
+        'light-on-flag-red': '#FFFFFF',
+        'light-flag-red-container': '#FFDAD6',
+        'light-on-flag-red-container': '#410002',
+        'light-flag-orange': '#A73A00',
+        'light-on-flag-orange': '#FFFFFF',
+        'light-flag-orange-container': '#FFDBCE',
+        'light-on-flag-orange-container': '#370E00',
+        'light-flag-amber': '#904D00',
+        'light-on-flag-amber': '#FFFFFF',
+        'light-flag-amber-container': '#FFDCC3',
+        'light-on-flag-amber-container': '#2F1500',
+        'light-flag-green': '#006E2D',
+        'light-on-flag-green': '#FFFFFF',
+        'light-flag-green-container': '#7FFC97',
+        'light-on-flag-green-container': '#002109',
+        'light-flag-blue': '#0053DB',
+        'light-on-flag-blue': '#FFFFFF',
+        'light-flag-blue-container': '#DBE1FF',
+        'light-on-flag-blue-container': '#00174B',
+        'dark-primary': '#B0C8EB',
+        'dark-on-primary': '#19324D',
+        'dark-primary-container': '#0A2540',
+        'dark-on-primary-container': '#768DAD',
+        'dark-secondary': '#79DB8D',
+        'dark-on-secondary': '#003916',
+        'dark-secondary-container': '#007635',
+        'dark-on-secondary-container': '#97FAA8',
+        'dark-tertiary': '#93CCFF',
+        'dark-on-tertiary': '#003351',
+        'dark-tertiary-container': '#00263E',
+        'dark-on-tertiary-container': '#2792D5',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000B',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#031427',
+        'dark-on-background': '#D3E4FE',
+        'dark-surface': '#031427',
+        'dark-surface-dim': '#031427',
+        'dark-surface-bright': '#2A3A4F',
+        'dark-surface-container-lowest': '#000F21',
+        'dark-surface-container-low': '#0B1C30',
+        'dark-surface-container': '#102034',
+        'dark-surface-container-high': '#1B2B3F',
+        'dark-surface-container-highest': '#26364A',
+        'dark-on-surface': '#D3E4FE',
+        'dark-surface-variant': '#43474D',
+        'dark-on-surface-variant': '#C4C6CE',
+        'dark-outline': '#8E9198',
+        'dark-outline-variant': '#43474D',
+        'dark-inverse-surface': '#D3E4FE',
+        'dark-inverse-on-surface': '#213145',
+        'dark-inverse-primary': '#49607E',
+        'dark-flag-red': '#FFB4AB',
+        'dark-on-flag-red': '#690005',
+        'dark-flag-red-container': '#93000B',
+        'dark-on-flag-red-container': '#FFDAD6',
+        'dark-flag-orange': '#FFB599',
+        'dark-on-flag-orange': '#5A1C00',
+        'dark-flag-orange-container': '#7F2B00',
+        'dark-on-flag-orange-container': '#FFDBCE',
+        'dark-flag-amber': '#FFB77D',
+        'dark-on-flag-amber': '#4D2600',
+        'dark-flag-amber-container': '#6E3900',
+        'dark-on-flag-amber-container': '#FFDCC3',
+        'dark-flag-green': '#62DF7D',
+        'dark-on-flag-green': '#003914',
+        'dark-flag-green-container': '#005320',
+        'dark-on-flag-green-container': '#7FFC97',
+        'dark-flag-blue': '#B4C5FF',
+        'dark-on-flag-blue': '#002A78',
+        'dark-flag-blue-container': '#003EA8',
+        'dark-on-flag-blue-container': '#DBE1FF',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Work Sans"', 'sans-serif'],
+        'headline': ['"Work Sans"', 'sans-serif'],
+        'title': ['"Work Sans"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'label': ['"Manrope"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['11px', { lineHeight: '15px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@400;500&amp;family=Work+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+
+  <div class="min-h-screen flex flex-col bg-light-surface dark:bg-dark-surface">
+    <!-- Global App Header (56px) -->
+    <header class="h-14 shrink-0 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest px-gutter-lg flex items-center justify-between gap-gutter-lg z-20">
+      <!-- Brand + Primary Navigation -->
+      <div class="flex items-center gap-gutter-xl">
+        <a href="#correo" class="flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded" aria-label="Miautrix Mail Inicio">
+          <!-- Miautrix Shield-Cat SVG Mark -->
+          <svg width="28" height="28" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M18 2L5 7.5V16.8C5 25.1 10.5 32.2 18 34.5C25.5 32.2 31 25.1 31 16.8V7.5L18 2Z" fill="#0A2540" stroke="#15803D" stroke-width="2"></path>
+            <path d="M11.5 13L13.5 8.5L16.5 11.2H19.5L22.5 8.5L24.5 13V17.5C24.5 20.5 21.6 22.8 18 22.8C14.4 22.8 11.5 20.5 11.5 17.5V13Z" fill="#FFFFFF"></path>
+            <rect x="12.5" y="13.5" width="4.5" height="2.8" rx="1" fill="#0A2540"></rect>
+            <rect x="19" y="13.5" width="4.5" height="2.8" rx="1" fill="#0A2540"></rect>
+            <path d="M17 15H19" stroke="#0A2540" stroke-width="1.2"></path>
+            <path d="M11 21.5L18 25.8L25 21.5V27.5H11V21.5Z" fill="#FFFFFF"></path>
+            <circle cx="18" cy="24.8" r="1.4" fill="#15803D"></circle>
+          </svg>
+          <span class="font-headline text-title-md text-light-primary dark:text-dark-primary tracking-tight">MIAUTRIX</span>
+        </a>
+
+        <nav aria-label="Navegación principal" class="flex items-center gap-gutter-xs">
+          <a href="#correo" aria-current="page" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-primary dark:text-dark-primary font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">mail</span>
+            <span data-design-text-token="label-lg">Correo</span>
+          </a>
+          <a href="#contactos" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">contacts</span>
+            <span data-design-text-token="label-lg">Contactos</span>
+          </a>
+          <a href="#calendario" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">calendar_month</span>
+            <span data-design-text-token="label-lg">Calendario</span>
+          </a>
+          <a href="#ajustes" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">tune</span>
+            <span data-design-text-token="label-lg">Ajustes</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Server Searchbar -->
+      <div class="flex-1 max-w-md">
+        <!-- COMPONENT: searchbar-standard -->
+        <form data-component-id="searchbar-standard" data-component-type="searchbar" data-component-variant="standard" role="search" onsubmit="event.preventDefault();" class="flex items-center w-full gap-gutter-sm px-gutter-md py-gutter-xs rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant focus-within:border-light-primary dark:focus-within:border-dark-primary focus-within:bg-light-surface-container-lowest dark:focus-within:bg-dark-surface-container transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-title-lg text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">search</span>
+          <input id="server-search-input" type="search" aria-label="Buscar correos en el servidor" placeholder="Buscar en el servidor (asunto, remitente, adjuntos)..." class="w-full bg-transparent border-none p-0 font-body text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant focus:ring-0">
+          <button type="submit" aria-label="Filtrar búsqueda" class="inline-flex items-center justify-center w-7 h-7 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">tune</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- Global Utilities & User Account -->
+      <div class="flex items-center gap-gutter-sm">
+        <button id="theme-toggle-btn" type="button" aria-label="Cambiar tema claro u oscuro" onclick="toggleTheme()" class="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">dark_mode</span>
+        </button>
+
+        <button type="button" aria-label="Instalar aplicación PWA" title="Instalar Miautrix PWA" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low font-label text-label-md transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-sm" aria-hidden="true">install_desktop</span>
+          <span data-design-text-token="label-md">PWA</span>
+        </button>
+
+        <div class="h-5 w-px bg-light-outline-variant dark:bg-dark-outline-variant"></div>
+
+        <button type="button" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low transition-colors duration-state-change" aria-label="Menú de cuenta de Elena Vargas">
+          <span class="w-7 h-7 rounded-full bg-light-primary-container text-light-on-primary flex items-center justify-center font-label text-label-md">EV</span>
+          <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface">elena.vargas@miautrix.com</span>
+          <span class="material-symbols-outlined text-title-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">expand_more</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Three-Pane Workspace -->
+    <div class="flex-1 grid grid-cols-[260px_380px_1fr] min-h-screen">
+
+      <!-- Pane 1: Folders & Shared Mailboxes Sidebar -->
+      <aside class="border-r border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low p-gutter-md flex flex-col justify-between gap-gutter-lg min-h-screen">
+        <div class="flex flex-col gap-gutter-lg">
+          <!-- Primary Compose CTA -->
+          <!-- COMPONENT: button-with-icon -->
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-secondary dark:bg-dark-secondary text-light-on-secondary dark:text-dark-on-secondary font-label text-label-lg hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-opacity duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">edit_square</span>
+            <span data-design-text-token="label-lg">Nuevo mensaje</span>
+          </button>
+
+          <!-- System & Virtual Folders -->
+          <div>
+            <div class="px-gutter-sm mb-gutter-xs flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Buzón principal</span>
+            </div>
+            <!-- COMPONENT: list-interactive -->
+            <nav aria-label="Carpetas del sistema">
+              <ul data-component-id="list-interactive" data-component-type="list" data-component-variant="interactive" class="flex flex-col gap-gutter-xs">
+                <li>
+                  <a href="#inbox" aria-current="page" class="flex items-center justify-between px-gutter-md py-gutter-sm rounded bg-light-surface-container-highest dark:bg-dark-surface-container-highest text-light-primary dark:text-dark-primary font-label text-label-lg transition-colors duration-state-change">
+                    <span class="flex items-center gap-gutter-sm min-w-0">
+                      <span class="material-symbols-outlined text-title-md shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">inbox</span>
+                      <span data-design-text-token="label-lg" class="whitespace-nowrap">Bandeja de entrada</span>
+                    </span>
+                    <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center min-w-6 h-5 px-gutter-xs rounded-full bg-light-primary-container text-light-on-primary font-label text-label-sm tabular-nums">12</span>
+                  </a>
+                </li>
+                <li>
+                  <a href="#unread" class="flex items-center justify-between px-gutter-md py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-body text-body-md transition-colors duration-state-change">
+                    <span class="flex items-center gap-gutter-sm">
+                      <span class="material-symbols-outlined text-title-md" aria-hidden="true">mark_email_unread</span>
+                      <span data-design-text-token="body-md">No leídos</span>
+                    </span>
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums">12</span>
+                  </a>
+                </li>
+                <li>
+                  <a href="#flagged" class="flex items-center justify-between px-gutter-md py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-body text-body-md transition-colors duration-state-change">
+                    <span class="flex items-center gap-gutter-sm">
+                      <span class="material-symbols-outlined text-title-md" aria-hidden="true">flag</span>
+                      <span data-design-text-token="body-md">Con bandera</span>
+                    </span>
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums">4</span>
+                  </a>
+                </li>
+                <li>
+                  <a href="#drafts" class="flex items-center justify-between px-gutter-md py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-body text-body-md transition-colors duration-state-change">
+                    <span class="flex items-center gap-gutter-sm">
+                      <span class="material-symbols-outlined text-title-md" aria-hidden="true">drafts</span>
+                      <span data-design-text-token="body-md">Borradores</span>
+                    </span>
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums">2</span>
+                  </a>
+                </li>
+                <li>
+                  <a href="#sent" class="flex items-center justify-between px-gutter-md py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-body text-body-md transition-colors duration-state-change">
+                    <span class="flex items-center gap-gutter-sm">
+                      <span class="material-symbols-outlined text-title-md" aria-hidden="true">send</span>
+                      <span data-design-text-token="body-md">Enviados</span>
+                    </span>
+                  </a>
+                </li>
+                <li>
+                  <a href="#archive" class="flex items-center justify-between px-gutter-md py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-body text-body-md transition-colors duration-state-change">
+                    <span class="flex items-center gap-gutter-sm">
+                      <span class="material-symbols-outlined text-title-md" aria-hidden="true">archive</span>
+                      <span data-design-text-token="body-md">Archivo</span>
+                    </span>
+                  </a>
+                </li>
+                <li>
+                  <a href="#spam" class="flex items-center justify-between px-gutter-md py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-body text-body-md transition-colors duration-state-change">
+                    <span class="flex items-center gap-gutter-sm">
+                      <span class="material-symbols-outlined text-title-md" aria-hidden="true">report</span>
+                      <span data-design-text-token="body-md">Spam</span>
+                    </span>
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums">3</span>
+                  </a>
+                </li>
+                <li>
+                  <a href="#trash" class="flex items-center justify-between px-gutter-md py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-body text-body-md transition-colors duration-state-change">
+                    <span class="flex items-center gap-gutter-sm">
+                      <span class="material-symbols-outlined text-title-md" aria-hidden="true">delete</span>
+                      <span data-design-text-token="body-md">Papelera</span>
+                    </span>
+                  </a>
+                </li>
+              </ul>
+            </nav>
+          </div>
+
+          <!-- Personal Nested Folders -->
+          <div>
+            <div class="px-gutter-sm mb-gutter-xs flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Carpetas personales</span>
+              <button type="button" aria-label="Crear carpeta personal" class="w-6 h-6 inline-flex items-center justify-center rounded text-light-on-surface-variant hover:bg-light-surface-container">
+                <span class="material-symbols-outlined text-title-sm" aria-hidden="true">add</span>
+              </button>
+            </div>
+            <ul class="flex flex-col gap-gutter-xs">
+              <li>
+                <a href="#clientes" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-body text-body-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">folder</span>
+                  <span data-design-text-token="body-md">Clientes</span>
+                </a>
+              </li>
+              <li>
+                <a href="#contratos" class="flex items-center gap-gutter-sm pl-gutter-xl pr-gutter-md py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-body text-body-sm">
+                  <span class="material-symbols-outlined text-title-sm" aria-hidden="true">subdirectory_arrow_right</span>
+                  <span data-design-text-token="body-sm">Contratos 2026</span>
+                </a>
+              </li>
+              <li>
+                <a href="#infra" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-body text-body-md">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">folder</span>
+                  <span data-design-text-token="body-md">Infraestructura</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Shared Mailboxes -->
+          <div>
+            <div class="px-gutter-sm mb-gutter-xs flex items-center justify-between">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Buzones compartidos</span>
+            </div>
+            <ul class="flex flex-col gap-gutter-xs">
+              <li>
+                <a href="#soporte" class="flex items-center justify-between px-gutter-md py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-body text-body-sm">
+                  <span class="flex items-center gap-gutter-sm truncate">
+                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">group</span>
+                    <span data-design-text-token="body-sm" class="truncate">soporte@miautrix.com</span>
+                  </span>
+                  <span class="material-symbols-outlined text-body-md text-light-on-surface-variant" title="Solo lectura" aria-label="Solo lectura">lock</span>
+                </a>
+              </li>
+              <li>
+                <a href="#facturacion" class="flex items-center justify-between px-gutter-md py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-body text-body-sm">
+                  <span class="flex items-center gap-gutter-sm truncate">
+                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">group</span>
+                    <span data-design-text-token="body-sm" class="truncate">facturacion@miautrix.com</span>
+                  </span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums">4</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Own Mailbox Quota -->
+        <div class="pt-gutter-md border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cuota del buzón propio</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">32%</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest overflow-hidden">
+            <div class="h-full w-1/3 rounded-full bg-light-secondary dark:bg-dark-secondary"></div>
+          </div>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">3.2 GB de 10 GB usados</span>
+        </div>
+      </aside>
+
+      <!-- Pane 2: Message List + Bulk Actions + Pagination -->
+      <section aria-label="Lista de mensajes" class="border-r border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex flex-col justify-between min-h-screen">
+        <div>
+          <!-- List Toolbar -->
+          <div class="px-gutter-md py-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-xs">
+              <input type="checkbox" aria-label="Seleccionar todos los mensajes" class="rounded border-light-outline-variant text-light-primary focus:ring-light-primary">
+              <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Actualizar" title="Actualizar" class="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant hover:bg-light-surface-container">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">refresh</span>
+              </button>
+              <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Archivar selección" title="Archivar" class="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant hover:bg-light-surface-container">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">archive</span>
+              </button>
+              <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Marcar como spam" title="Spam" class="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant hover:bg-light-surface-container">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">report</span>
+              </button>
+              <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Mover a la papelera" title="Eliminar" class="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant hover:bg-light-surface-container">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">delete</span>
+              </button>
+              <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Asignar bandera" title="Bandera" class="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant hover:bg-light-surface-container">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">flag</span>
+              </button>
+            </div>
+
+            <div class="flex items-center gap-gutter-xs">
+              <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant hover:bg-light-surface-container font-label text-label-sm">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">forum</span>
+                <span data-design-text-token="label-sm">Hilos</span>
+              </button>
+              <button type="button" aria-label="Ordenar mensajes" class="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:bg-light-surface-container">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">sort</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Day Group: Hoy -->
+          <div class="px-gutter-md py-gutter-xs bg-light-surface-container-low dark:bg-dark-surface-container-low border-b border-light-outline-variant dark:border-dark-outline-variant">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Hoy</span>
+          </div>
+
+          <!-- Message Rows -->
+          <div class="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+            <!-- Selected / Active Message -->
+            <article class="px-gutter-md py-gutter-md bg-light-surface-container-highest dark:bg-dark-surface-container-highest border-l-4 border-light-secondary flex items-start gap-gutter-sm cursor-pointer">
+              <input type="checkbox" aria-label="Seleccionar mensaje de Equipo de Seguridad Miautrix" class="mt-1 rounded border-light-outline-variant text-light-primary focus:ring-light-primary">
+              <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <div class="flex items-center gap-gutter-xs min-w-0">
+                    <span data-design-text-token="title-sm" class="font-body text-title-sm text-light-primary dark:text-dark-primary truncate">Equipo de Seguridad Miautrix</span>
+                    <span class="inline-flex items-center px-gutter-xs rounded bg-light-surface-container-lowest dark:bg-dark-surface-container font-label text-label-sm text-light-on-surface-variant tabular-nums">3</span>
+                  </div>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums shrink-0">14:20</span>
+                </div>
+                <div class="flex items-center justify-between gap-gutter-xs">
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">Auditoría de seguridad Q4 — Certificados TLS</span>
+                  <span class="material-symbols-outlined text-body-md text-light-on-surface-variant shrink-0" title="Tiene 2 adjuntos" aria-label="Adjuntos">attach_file</span>
+                </div>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">Adjunto el informe actualizado con la verificación SPF/DKIM de los dominios corporativos.</p>
+              </div>
+            </article>
+
+            <!-- Unread Message with Red Flag -->
+            <article class="px-gutter-md py-gutter-md bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low flex items-start gap-gutter-sm cursor-pointer transition-colors duration-state-change">
+              <input type="checkbox" aria-label="Seleccionar mensaje de Carlos Ruiz" class="mt-1 rounded border-light-outline-variant text-light-primary focus:ring-light-primary">
+              <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <div class="flex items-center gap-gutter-xs min-w-0">
+                    <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" aria-label="No leído" class="inline-block w-2 h-2 rounded-full bg-light-secondary shrink-0"></span>
+                    <span data-design-text-token="title-sm" class="font-body text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">Carlos Ruiz</span>
+                  </div>
+                  <div class="flex items-center gap-gutter-xs shrink-0">
+                    <span class="material-symbols-outlined text-body-md text-light-flag-red" style="font-variation-settings: &#39;FILL&#39; 1;" title="Bandera roja: Urgente" aria-label="Bandera roja">flag</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary dark:text-dark-primary tabular-nums">11:45</span>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between gap-gutter-xs">
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">Invitación: Revisión de despliegue v2.7</span>
+                  <span class="material-symbols-outlined text-body-md text-light-secondary shrink-0" title="Invitación de calendario" aria-label="Evento">event</span>
+                </div>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">Mañana 10:00 – 10:45 CET · Sala Virtual Miautrix. Por favor confirma tu asistencia.</p>
+              </div>
+            </article>
+
+            <!-- Unread Message -->
+            <article class="px-gutter-md py-gutter-md bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low flex items-start gap-gutter-sm cursor-pointer transition-colors duration-state-change">
+              <input type="checkbox" aria-label="Seleccionar mensaje de Laura Méndez" class="mt-1 rounded border-light-outline-variant text-light-primary focus:ring-light-primary">
+              <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <div class="flex items-center gap-gutter-xs min-w-0">
+                    <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" aria-label="No leído" class="inline-block w-2 h-2 rounded-full bg-light-secondary shrink-0"></span>
+                    <span data-design-text-token="title-sm" class="font-body text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">Laura Méndez</span>
+                    <span class="inline-flex items-center px-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container font-label text-label-sm text-light-on-surface-variant tabular-nums">2</span>
+                  </div>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary dark:text-dark-primary tabular-nums shrink-0">09:12</span>
+                </div>
+                <div class="flex items-center justify-between gap-gutter-xs">
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">Renovación contrato cliente Norte S.A.</span>
+                  <span class="material-symbols-outlined text-body-md text-light-on-surface-variant shrink-0" aria-label="Adjunto">attach_file</span>
+                </div>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">Ya firmaron el anexo de SLA. ¿Lo movemos a la carpeta de Contratos 2026?</p>
+              </div>
+            </article>
+
+            <!-- Day Group: Ayer -->
+            <div class="px-gutter-md py-gutter-xs bg-light-surface-container-low dark:bg-dark-surface-container-low">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Ayer</span>
+            </div>
+
+            <!-- Read Message with Amber Flag -->
+            <article class="px-gutter-md py-gutter-md bg-light-surface dark:bg-dark-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low flex items-start gap-gutter-sm cursor-pointer transition-colors duration-state-change">
+              <input type="checkbox" aria-label="Seleccionar mensaje de Monitorización Infra" class="mt-1 rounded border-light-outline-variant text-light-primary focus:ring-light-primary">
+              <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">Monitorización Infra</span>
+                  <div class="flex items-center gap-gutter-xs shrink-0">
+                    <span class="material-symbols-outlined text-body-md text-light-flag-amber" style="font-variation-settings: &#39;FILL&#39; 1;" title="Bandera ámbar: Seguimiento" aria-label="Bandera ámbar">flag</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">12 dic</span>
+                  </div>
+                </div>
+                <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate">Reporte semanal de entregabilidad Postfix/Rspamd</span>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">Tasa de entrega 99.84%. Sin rebotes por reputación IP en los últimos 7 días.</p>
+              </div>
+            </article>
+
+            <!-- Read Message -->
+            <article class="px-gutter-md py-gutter-md bg-light-surface dark:bg-dark-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low flex items-start gap-gutter-sm cursor-pointer transition-colors duration-state-change">
+              <input type="checkbox" aria-label="Seleccionar mensaje de Sofía Navarro" class="mt-1 rounded border-light-outline-variant text-light-primary focus:ring-light-primary">
+              <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">Sofía Navarro</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums shrink-0">12 dic</span>
+                </div>
+                <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate">Actualización de políticas Sieve para soporte</span>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">Hemos añadido el filtro automático para tickets prioritarios en el buzón compartido.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- Pagination Footer -->
+        <div class="px-gutter-md py-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest flex items-center justify-between">
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">1–50 de 248</span>
+          <div class="flex items-center gap-gutter-xs">
+            <button type="button" disabled aria-label="Página anterior" class="inline-flex items-center justify-center w-7 h-7 rounded border border-light-outline-variant text-light-on-surface-variant opacity-40 cursor-not-allowed">
+              <span class="material-symbols-outlined text-title-sm" aria-hidden="true">chevron_left</span>
+            </button>
+            <button type="button" aria-label="Página siguiente" class="inline-flex items-center justify-center w-7 h-7 rounded border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container">
+              <span class="material-symbols-outlined text-title-sm" aria-hidden="true">chevron_right</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pane 3: Reading Pane -->
+      <main class="bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest flex flex-col min-h-screen">
+        <!-- Reading Action Bar -->
+        <div class="px-gutter-xl py-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm">
+            <!-- COMPONENT: button-secondary -->
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:bg-light-surface-container-low transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-sm" aria-hidden="true">reply</span>
+              <span data-design-text-token="label-md">Responder</span>
+            </button>
+
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:bg-light-surface-container-low transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-sm" aria-hidden="true">reply_all</span>
+              <span data-design-text-token="label-md">Responder a todos</span>
+            </button>
+
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:bg-light-surface-container-low transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-sm" aria-hidden="true">forward</span>
+              <span data-design-text-token="label-md">Reenviar</span>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-gutter-xs">
+            <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Imprimir mensaje" title="Imprimir" class="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant hover:bg-light-surface-container">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">print</span>
+            </button>
+            <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Abrir a pantalla completa" title="Expandir lectura" class="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant hover:bg-light-surface-container">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">open_in_full</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Message Content Container -->
+        <div class="p-gutter-xl flex flex-col gap-gutter-lg max-w-3xl">
+          <!-- Subject + Thread Pill -->
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="flex items-start justify-between gap-gutter-md">
+              <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-primary dark:text-dark-primary text-balance">
+                Auditoría de seguridad Q4 — Certificados TLS y rotación de claves
+              </h1>
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container font-label text-label-sm text-light-on-surface-variant shrink-0">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">forum</span>
+                <span data-design-text-token="label-sm">3 mensajes</span>
+              </span>
+            </div>
+
+            <!-- Factual Security Verification Badge (Real SPF/DKIM/DMARC, not fake) -->
+            <div class="flex flex-wrap items-center gap-gutter-sm">
+              <!-- COMPONENT: badge-success -->
+              <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">verified_user</span>
+                <span data-design-text-token="label-sm">SPF: Pass · DKIM: Pass · DMARC: Pass</span>
+              </span>
+              <button type="button" class="font-label text-label-sm text-light-tertiary-container dark:text-dark-tertiary hover:underline">Ver cabeceras técnicas</button>
+            </div>
+          </div>
+
+          <!-- Sender & Multi-Recipient Metadata -->
+          <div class="flex items-start justify-between gap-gutter-md pb-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant">
+            <div class="flex items-start gap-gutter-md">
+              <div class="w-10 h-10 rounded-full bg-light-primary-container text-light-on-primary flex items-center justify-center font-label text-label-lg shrink-0">ES</div>
+              <div class="flex flex-col gap-gutter-xs">
+                <div class="flex flex-wrap items-baseline gap-gutter-sm">
+                  <span data-design-text-token="title-sm" class="font-body text-title-sm text-light-on-surface dark:text-dark-on-surface">Equipo de Seguridad Miautrix</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">&lt;seguridad@miautrix.com&gt;</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm">Para:</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Elena Vargas, Carlos Ruiz, Sofía Navarro</span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm px-gutter-xs rounded bg-light-surface-container-low dark:bg-dark-surface-container-low">+2 más</span>
+                </div>
+              </div>
+            </div>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums shrink-0">13 dic 2026, 14:20</span>
+          </div>
+
+          <!-- Remote Images Privacy Banner -->
+          <div class="px-gutter-md py-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md text-light-on-surface-variant" aria-hidden="true">hide_image</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Las imágenes remotas están bloqueadas para proteger tu privacidad.</span>
+            </div>
+            <div class="flex items-center gap-gutter-sm shrink-0">
+              <button type="button" class="font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline">Cargar imágenes</button>
+              <span class="text-light-outline-variant">·</span>
+              <button type="button" class="font-label text-label-sm text-light-secondary dark:text-dark-secondary hover:underline">Confiar en remitente</button>
+            </div>
+          </div>
+
+          <!-- Server Spam Suspect Banner -->
+          <div class="px-gutter-md py-gutter-sm rounded bg-light-flag-amber-container dark:bg-dark-flag-amber-container border border-light-flag-amber/30 dark:border-dark-flag-amber/30 flex items-center justify-between gap-gutter-md" role="alert">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md text-light-on-flag-amber-container dark:text-dark-on-flag-amber-container shrink-0" aria-hidden="true">gpp_maybe</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-flag-amber-container dark:text-dark-on-flag-amber-container">
+                <strong>Aviso del servidor (Spam Suspect):</strong> Rspamd detectó enlaces externos inusuales en este hilo (puntuación 6.8).
+              </span>
+            </div>
+            <div class="flex items-center gap-gutter-sm shrink-0">
+              <button type="button" class="px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-error dark:text-dark-error font-label text-label-sm hover:opacity-90">Mover a Spam</button>
+              <button type="button" class="font-label text-label-sm text-light-on-flag-amber-container dark:text-dark-on-flag-amber-container hover:underline">No es spam</button>
+            </div>
+          </div>
+
+          <!-- Inline iMIP Calendar Invitation Card -->
+          <div class="p-gutter-md rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+            <div class="flex items-start gap-gutter-md">
+              <div class="w-10 h-10 rounded bg-light-primary-container text-light-on-primary flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">event</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="title-sm" class="font-body text-title-sm text-light-on-surface dark:text-dark-on-surface">Invitación: Revisión de despliegue v2.7</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Lun 14 dic 2026 · 10:00 – 10:45 CET · Sala Virtual Miautrix</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-gutter-xs">
+              <button type="button" class="px-gutter-md py-gutter-xs rounded bg-light-secondary text-light-on-secondary font-label text-label-sm hover:opacity-90">Aceptar</button>
+              <button type="button" class="px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm hover:bg-light-surface-container">Tentativo</button>
+              <button type="button" class="px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-error font-label text-label-sm hover:bg-light-error-container">Rechazar</button>
+            </div>
+          </div>
+
+          <!-- Email Body (Sanitized HTML simulation) -->
+          <div class="flex flex-col gap-gutter-md max-w-prose font-body text-body-lg text-light-on-surface dark:text-dark-on-surface text-pretty">
+            <p data-design-text-token="body-lg">Hola Elena y equipo,</p>
+            <p data-design-text-token="body-lg">
+              Hemos completado la auditoría trimestral de los certificados TLS y la rotación automática de claves DKIM para todos los dominios alojados en Miautrix Mail. Todos los nodos MX principales superaron la validación sin incidencias.
+            </p>
+            <p data-design-text-token="body-lg">
+              En la reunión de mañana revisaremos el calendario de despliegue de la interfaz v2.7 y la activación del soporte offline PWA para los buzones corporativos en Android e iOS.
+            </p>
+            <p data-design-text-token="body-lg">Saludos,<br>Equipo de Seguridad · Miautrix</p>
+          </div>
+
+          <!-- Attachments with Preview -->
+          <div class="pt-gutter-md border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-sm">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">2 archivos adjuntos (1.8 MB)</span>
+            <div class="grid grid-cols-2 gap-gutter-md">
+              <div class="p-gutter-md rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low flex items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span class="material-symbols-outlined text-title-lg text-light-error shrink-0" aria-hidden="true">picture_as_pdf</span>
+                  <div class="flex flex-col min-w-0">
+                    <span data-design-text-token="title-sm" class="font-body text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">Informe_Auditoria_Q4.pdf</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">1.4 MB</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-gutter-xs shrink-0">
+                  <button type="button" aria-label="Vista previa de Informe_Auditoria_Q4.pdf" title="Vista previa" class="w-8 h-8 inline-flex items-center justify-center rounded text-light-on-surface-variant hover:bg-light-surface-container">
+                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">visibility</span>
+                  </button>
+                  <button type="button" aria-label="Descargar Informe_Auditoria_Q4.pdf" title="Descargar" class="w-8 h-8 inline-flex items-center justify-center rounded text-light-on-surface-variant hover:bg-light-surface-container">
+                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">download</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="p-gutter-md rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low flex items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span class="material-symbols-outlined text-title-lg text-light-secondary shrink-0" aria-hidden="true">image</span>
+                  <div class="flex flex-col min-w-0">
+                    <span data-design-text-token="title-sm" class="font-body text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">topologia_mx_tls.png</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">420 KB</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-gutter-xs shrink-0">
+                  <button type="button" aria-label="Vista previa de topologia_mx_tls.png" title="Vista previa" class="w-8 h-8 inline-flex items-center justify-center rounded text-light-on-surface-variant hover:bg-light-surface-container">
+                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">visibility</span>
+                  </button>
+                  <button type="button" aria-label="Descargar topologia_mx_tls.png" title="Descargar" class="w-8 h-8 inline-flex items-center justify-center rounded text-light-on-surface-variant hover:bg-light-surface-container">
+                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">download</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    function toggleTheme() {
+      const html = document.documentElement;
+      const btn = document.getElementById('theme-toggle-btn');
+      const isDark = html.classList.contains('dark');
+      if (isDark) {
+        html.classList.remove('dark');
+        html.classList.add('light');
+        btn.querySelector('span').textContent = 'dark_mode';
+      } else {
+        html.classList.remove('light');
+        html.classList.add('dark');
+        btn.querySelector('span').textContent = 'light_mode';
+      }
+    }
+  </script>
+
+
+</body></html>

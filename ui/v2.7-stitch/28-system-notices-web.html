@@ -1,0 +1,325 @@
+<!DOCTYPE html><html lang="es" class="light"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Avisos del sistema — Miautrix Mail</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="2b791fb9be1f315f===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#000F22',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0A2540',
+        'light-on-primary-container': '#768DAD',
+        'light-secondary': '#006D30',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#92F5A4',
+        'light-on-secondary-container': '#007233',
+        'light-tertiary': '#00101D',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#00263E',
+        'light-on-tertiary-container': '#2792D5',
+        'light-error': '#BF0715',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000B',
+        'light-background': '#F8F9FF',
+        'light-on-background': '#0B1C30',
+        'light-surface': '#F8F9FF',
+        'light-surface-dim': '#CBDBF5',
+        'light-surface-bright': '#F8F9FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF4FF',
+        'light-surface-container': '#E5EEFF',
+        'light-surface-container-high': '#DCE9FF',
+        'light-surface-container-highest': '#D3E4FE',
+        'light-on-surface': '#0B1C30',
+        'light-surface-variant': '#E0E2EA',
+        'light-on-surface-variant': '#43474D',
+        'light-outline': '#74777E',
+        'light-outline-variant': '#C4C6CE',
+        'light-inverse-surface': '#213145',
+        'light-inverse-on-surface': '#EAF1FF',
+        'light-inverse-primary': '#B0C8EB',
+        'light-flag-red': '#BF0715',
+        'light-on-flag-red': '#FFFFFF',
+        'light-flag-red-container': '#FFDAD6',
+        'light-on-flag-red-container': '#410002',
+        'light-flag-orange': '#A73A00',
+        'light-on-flag-orange': '#FFFFFF',
+        'light-flag-orange-container': '#FFDBCE',
+        'light-on-flag-orange-container': '#370E00',
+        'light-flag-amber': '#904D00',
+        'light-on-flag-amber': '#FFFFFF',
+        'light-flag-amber-container': '#FFDCC3',
+        'light-on-flag-amber-container': '#2F1500',
+        'light-flag-green': '#006E2D',
+        'light-on-flag-green': '#FFFFFF',
+        'light-flag-green-container': '#7FFC97',
+        'light-on-flag-green-container': '#002109',
+        'light-flag-blue': '#0053DB',
+        'light-on-flag-blue': '#FFFFFF',
+        'light-flag-blue-container': '#DBE1FF',
+        'light-on-flag-blue-container': '#00174B',
+        'dark-primary': '#B0C8EB',
+        'dark-on-primary': '#19324D',
+        'dark-primary-container': '#0A2540',
+        'dark-on-primary-container': '#768DAD',
+        'dark-secondary': '#79DB8D',
+        'dark-on-secondary': '#003916',
+        'dark-secondary-container': '#007635',
+        'dark-on-secondary-container': '#97FAA8',
+        'dark-tertiary': '#93CCFF',
+        'dark-on-tertiary': '#003351',
+        'dark-tertiary-container': '#00263E',
+        'dark-on-tertiary-container': '#2792D5',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000B',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#031427',
+        'dark-on-background': '#D3E4FE',
+        'dark-surface': '#031427',
+        'dark-surface-dim': '#031427',
+        'dark-surface-bright': '#2A3A4F',
+        'dark-surface-container-lowest': '#000F21',
+        'dark-surface-container-low': '#0B1C30',
+        'dark-surface-container': '#102034',
+        'dark-surface-container-high': '#1B2B3F',
+        'dark-surface-container-highest': '#26364A',
+        'dark-on-surface': '#D3E4FE',
+        'dark-surface-variant': '#43474D',
+        'dark-on-surface-variant': '#C4C6CE',
+        'dark-outline': '#8E9198',
+        'dark-outline-variant': '#43474D',
+        'dark-inverse-surface': '#D3E4FE',
+        'dark-inverse-on-surface': '#213145',
+        'dark-inverse-primary': '#49607E',
+        'dark-flag-red': '#FFB4AB',
+        'dark-on-flag-red': '#690005',
+        'dark-flag-red-container': '#93000B',
+        'dark-on-flag-red-container': '#FFDAD6',
+        'dark-flag-orange': '#FFB599',
+        'dark-on-flag-orange': '#5A1C00',
+        'dark-flag-orange-container': '#7F2B00',
+        'dark-on-flag-orange-container': '#FFDBCE',
+        'dark-flag-amber': '#FFB77D',
+        'dark-on-flag-amber': '#4D2600',
+        'dark-flag-amber-container': '#6E3900',
+        'dark-on-flag-amber-container': '#FFDCC3',
+        'dark-flag-green': '#62DF7D',
+        'dark-on-flag-green': '#003914',
+        'dark-flag-green-container': '#005320',
+        'dark-on-flag-green-container': '#7FFC97',
+        'dark-flag-blue': '#B4C5FF',
+        'dark-on-flag-blue': '#002A78',
+        'dark-flag-blue-container': '#003EA8',
+        'dark-on-flag-blue-container': '#DBE1FF',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Work Sans"', 'sans-serif'],
+        'headline': ['"Work Sans"', 'sans-serif'],
+        'title': ['"Work Sans"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'label': ['"Manrope"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['11px', { lineHeight: '15px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@400;500&amp;family=Work+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+
+  <div class="min-h-screen flex flex-col bg-light-surface relative">
+    <!-- Global App Header (56px) -->
+    <header class="h-14 shrink-0 border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-lg flex items-center justify-between gap-gutter-lg z-20">
+      <div class="flex items-center gap-gutter-xl">
+        <a href="#correo" class="flex items-center gap-gutter-sm rounded" aria-label="Miautrix Mail Inicio">
+          <svg width="28" height="28" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M18 2L5 7.5V16.8C5 25.1 10.5 32.2 18 34.5C25.5 32.2 31 25.1 31 16.8V7.5L18 2Z" fill="#0A2540" stroke="#15803D" stroke-width="2"></path>
+            <path d="M11.5 13L13.5 8.5L16.5 11.2H19.5L22.5 8.5L24.5 13V17.5C24.5 20.5 21.6 22.8 18 22.8C14.4 22.8 11.5 20.5 11.5 17.5V13Z" fill="#FFFFFF"></path>
+            <rect x="12.5" y="13.5" width="4.5" height="2.8" rx="1" fill="#0A2540"></rect>
+            <rect x="19" y="13.5" width="4.5" height="2.8" rx="1" fill="#0A2540"></rect>
+            <path d="M17 15H19" stroke="#0A2540" stroke-width="1.2"></path>
+            <path d="M11 21.5L18 25.8L25 21.5V27.5H11V21.5Z" fill="#FFFFFF"></path>
+            <circle cx="18" cy="24.8" r="1.4" fill="#15803D"></circle>
+          </svg>
+          <span class="font-headline text-title-md text-light-primary tracking-tight">MIAUTRIX</span>
+        </a>
+        <nav aria-label="Navegación principal" class="flex items-center gap-gutter-xs">
+          <a href="#correo" aria-current="page" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-light-surface-container-high text-light-primary font-label text-label-lg">
+            <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">mail</span>
+            <span>Correo</span>
+          </a>
+          <a href="#contactos" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded text-light-on-surface-variant font-label text-label-lg">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">contacts</span>
+            <span>Contactos</span>
+          </a>
+          <a href="#calendario" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded text-light-on-surface-variant font-label text-label-lg">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">calendar_month</span>
+            <span>Calendario</span>
+          </a>
+          <a href="#ajustes" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded text-light-on-surface-variant font-label text-label-lg">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">tune</span>
+            <span>Ajustes</span>
+          </a>
+        </nav>
+      </div>
+      <div class="flex items-center gap-gutter-sm">
+        <span class="w-7 h-7 rounded-full bg-light-primary-container text-light-on-primary flex items-center justify-center font-label text-label-md">EV</span>
+        <span class="font-mono text-mono-sm text-light-on-surface">elena.vargas@miautrix.com</span>
+      </div>
+    </header>
+
+    <!-- Stacked System Banners -->
+    <div class="z-20 flex flex-col">
+      <!-- Banner 1: Offline -->
+      <div role="status" class="px-gutter-lg py-gutter-sm bg-light-flag-amber-container text-light-on-flag-amber-container border-b border-light-outline-variant flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">cloud_off</span>
+          <span data-design-text-token="body-md" class="font-body text-body-md">Sin conexión. Mostrando correo guardado; lo que envíes saldrá al reconectar.</span>
+        </div>
+        <span data-design-text-token="label-md" class="font-label text-label-md inline-flex items-center gap-gutter-xs shrink-0">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">sync</span>
+          Reintentando…
+        </span>
+      </div>
+
+      <!-- Banner 2: New Version Available -->
+      <div role="status" class="px-gutter-lg py-gutter-sm bg-light-secondary-container text-light-on-secondary-container border-b border-light-outline-variant flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">system_update</span>
+          <span data-design-text-token="body-md" class="font-body text-body-md">Hay una nueva versión de Miautrix disponible.</span>
+        </div>
+        <button type="button" class="px-gutter-md py-gutter-xs rounded bg-light-secondary text-light-on-secondary font-label text-label-md shrink-0">Recargar</button>
+      </div>
+    </div>
+
+    <!-- Dimmed Three-Pane Workspace Behind Modal -->
+    <div class="flex-1 grid grid-cols-[260px_380px_1fr] min-h-screen opacity-40 pointer-events-none select-none">
+      <aside class="border-r border-light-outline-variant bg-light-surface-container-low p-gutter-md min-h-screen flex flex-col gap-gutter-sm">
+        <div class="px-gutter-md py-gutter-sm rounded bg-light-secondary text-light-on-secondary font-label text-label-lg text-center">Nuevo mensaje</div>
+        <div class="px-gutter-md py-gutter-xs rounded bg-light-surface-container-highest font-label text-label-md">Bandeja de entrada (12)</div>
+        <div class="px-gutter-md py-gutter-xs font-body text-body-md">Borradores (2)</div>
+        <div class="px-gutter-md py-gutter-xs font-body text-body-md">Enviados</div>
+      </aside>
+      <section class="border-r border-light-outline-variant bg-light-surface divide-y divide-light-outline-variant">
+        <div class="p-gutter-lg">
+          <span class="font-body text-title-sm block">Equipo de Seguridad Miautrix</span>
+          <span class="font-label text-label-md text-light-on-surface-variant">Auditoría de seguridad Q4</span>
+        </div>
+        <div class="p-gutter-lg">
+          <span class="font-body text-title-sm block">Carlos Ruiz</span>
+          <span class="font-label text-label-md text-light-on-surface-variant">Invitación: Revisión de despliegue v2.7</span>
+        </div>
+      </section>
+      <main class="bg-light-surface-container-lowest p-gutter-xl">
+        <span class="font-headline text-headline-md text-light-primary">Auditoría de seguridad Q4 — Certificados TLS</span>
+      </main>
+    </div>
+
+    <!-- Modal 3: Session Expired over Dimmed Inbox -->
+    <div class="fixed inset-0 z-30 bg-light-primary/35 flex items-center justify-center p-gutter-xl">
+      <section role="dialog" aria-modal="true" aria-labelledby="session-expired-title" class="w-full max-w-md rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-xl shadow-2xl flex flex-col gap-gutter-lg">
+        <div class="flex items-start gap-gutter-md">
+          <div class="w-11 h-11 rounded-full bg-light-error-container text-light-on-error-container flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">lock_clock</span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <h1 id="session-expired-title" data-design-text-token="title-lg" class="font-headline text-title-lg text-light-primary">Tu sesión ha expirado</h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">
+              Por seguridad, vuelve a iniciar sesión. Tu borrador se guardó.
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center justify-end pt-gutter-xs">
+          <button type="button" class="px-gutter-lg py-gutter-sm rounded bg-light-primary-container text-light-on-primary font-label text-label-lg hover:opacity-90">
+            Iniciar sesión
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Bottom-Right Toast: Queued Message -->
+    <div role="status" class="fixed bottom-6 right-6 z-40 rounded-md bg-light-inverse-surface text-light-inverse-on-surface px-gutter-lg py-gutter-md shadow-xl flex items-center gap-gutter-lg">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="material-symbols-outlined text-title-md text-dark-secondary" aria-hidden="true">schedule_send</span>
+        <span data-design-text-token="body-md" class="font-body text-body-md">Mensaje en cola: se enviará al recuperar la conexión</span>
+      </div>
+      <button type="button" class="font-label text-label-md text-dark-secondary hover:underline shrink-0">Deshacer</button>
+    </div>
+  </div>
+
+
+
+</body></html>

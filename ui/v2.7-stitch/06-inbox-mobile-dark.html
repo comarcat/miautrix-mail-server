@@ -1,0 +1,357 @@
+<!DOCTYPE html><html lang="es" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Bandeja de entrada (Modo Oscuro) — Miautrix PWA</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="2b791fb9be1f315f===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#000F22',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0A2540',
+        'light-on-primary-container': '#768DAD',
+        'light-secondary': '#006D30',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#92F5A4',
+        'light-on-secondary-container': '#007233',
+        'light-tertiary': '#00101D',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#00263E',
+        'light-on-tertiary-container': '#2792D5',
+        'light-error': '#BF0715',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000B',
+        'light-background': '#F8F9FF',
+        'light-on-background': '#0B1C30',
+        'light-surface': '#F8F9FF',
+        'light-surface-dim': '#CBDBF5',
+        'light-surface-bright': '#F8F9FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF4FF',
+        'light-surface-container': '#E5EEFF',
+        'light-surface-container-high': '#DCE9FF',
+        'light-surface-container-highest': '#D3E4FE',
+        'light-on-surface': '#0B1C30',
+        'light-surface-variant': '#E0E2EA',
+        'light-on-surface-variant': '#43474D',
+        'light-outline': '#74777E',
+        'light-outline-variant': '#C4C6CE',
+        'light-inverse-surface': '#213145',
+        'light-inverse-on-surface': '#EAF1FF',
+        'light-inverse-primary': '#B0C8EB',
+        'light-flag-red': '#BF0715',
+        'light-on-flag-red': '#FFFFFF',
+        'light-flag-red-container': '#FFDAD6',
+        'light-on-flag-red-container': '#410002',
+        'light-flag-orange': '#A73A00',
+        'light-on-flag-orange': '#FFFFFF',
+        'light-flag-orange-container': '#FFDBCE',
+        'light-on-flag-orange-container': '#370E00',
+        'light-flag-amber': '#904D00',
+        'light-on-flag-amber': '#FFFFFF',
+        'light-flag-amber-container': '#FFDCC3',
+        'light-on-flag-amber-container': '#2F1500',
+        'light-flag-green': '#006E2D',
+        'light-on-flag-green': '#FFFFFF',
+        'light-flag-green-container': '#7FFC97',
+        'light-on-flag-green-container': '#002109',
+        'light-flag-blue': '#0053DB',
+        'light-on-flag-blue': '#FFFFFF',
+        'light-flag-blue-container': '#DBE1FF',
+        'light-on-flag-blue-container': '#00174B',
+        'dark-primary': '#B0C8EB',
+        'dark-on-primary': '#19324D',
+        'dark-primary-container': '#0A2540',
+        'dark-on-primary-container': '#768DAD',
+        'dark-secondary': '#79DB8D',
+        'dark-on-secondary': '#003916',
+        'dark-secondary-container': '#007635',
+        'dark-on-secondary-container': '#97FAA8',
+        'dark-tertiary': '#93CCFF',
+        'dark-on-tertiary': '#003351',
+        'dark-tertiary-container': '#00263E',
+        'dark-on-tertiary-container': '#2792D5',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000B',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#031427',
+        'dark-on-background': '#D3E4FE',
+        'dark-surface': '#031427',
+        'dark-surface-dim': '#031427',
+        'dark-surface-bright': '#2A3A4F',
+        'dark-surface-container-lowest': '#000F21',
+        'dark-surface-container-low': '#0B1C30',
+        'dark-surface-container': '#102034',
+        'dark-surface-container-high': '#1B2B3F',
+        'dark-surface-container-highest': '#26364A',
+        'dark-on-surface': '#D3E4FE',
+        'dark-surface-variant': '#43474D',
+        'dark-on-surface-variant': '#C4C6CE',
+        'dark-outline': '#8E9198',
+        'dark-outline-variant': '#43474D',
+        'dark-inverse-surface': '#D3E4FE',
+        'dark-inverse-on-surface': '#213145',
+        'dark-inverse-primary': '#49607E',
+        'dark-flag-red': '#FFB4AB',
+        'dark-on-flag-red': '#690005',
+        'dark-flag-red-container': '#93000B',
+        'dark-on-flag-red-container': '#FFDAD6',
+        'dark-flag-orange': '#FFB599',
+        'dark-on-flag-orange': '#5A1C00',
+        'dark-flag-orange-container': '#7F2B00',
+        'dark-on-flag-orange-container': '#FFDBCE',
+        'dark-flag-amber': '#FFB77D',
+        'dark-on-flag-amber': '#4D2600',
+        'dark-flag-amber-container': '#6E3900',
+        'dark-on-flag-amber-container': '#FFDCC3',
+        'dark-flag-green': '#62DF7D',
+        'dark-on-flag-green': '#003914',
+        'dark-flag-green-container': '#005320',
+        'dark-on-flag-green-container': '#7FFC97',
+        'dark-flag-blue': '#B4C5FF',
+        'dark-on-flag-blue': '#002A78',
+        'dark-flag-blue-container': '#003EA8',
+        'dark-on-flag-blue-container': '#DBE1FF',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Work Sans"', 'sans-serif'],
+        'headline': ['"Work Sans"', 'sans-serif'],
+        'title': ['"Work Sans"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'label': ['"Manrope"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['11px', { lineHeight: '15px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@400;500&amp;family=Work+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+
+  <div class="min-h-screen flex flex-col bg-light-surface dark:bg-dark-surface pb-20">
+    <!-- Sticky Mobile PWA Header -->
+    <header class="sticky top-0 z-20 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-sm flex flex-col gap-gutter-sm">
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm">
+          <button type="button" aria-label="Abrir carpetas y buzones" class="inline-flex items-center justify-center w-10 h-10 rounded text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">menu</span>
+          </button>
+          <div class="flex items-center gap-gutter-xs">
+            <svg width="24" height="24" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M18 2L5 7.5V16.8C5 25.1 10.5 32.2 18 34.5C25.5 32.2 31 25.1 31 16.8V7.5L18 2Z" fill="#0A2540" stroke="#79DB8D" stroke-width="2"></path>
+              <path d="M11.5 13L13.5 8.5L16.5 11.2H19.5L22.5 8.5L24.5 13V17.5C24.5 20.5 21.6 22.8 18 22.8C14.4 22.8 11.5 20.5 11.5 17.5V13Z" fill="#FFFFFF"></path>
+              <rect x="12.5" y="13.5" width="4.5" height="2.8" rx="1" fill="#0A2540"></rect>
+              <rect x="19" y="13.5" width="4.5" height="2.8" rx="1" fill="#0A2540"></rect>
+              <path d="M11 21.5L18 25.8L25 21.5V27.5H11V21.5Z" fill="#FFFFFF"></path>
+              <circle cx="18" cy="24.8" r="1.4" fill="#08783E"></circle>
+            </svg>
+            <h1 data-design-text-token="title-md" class="font-headline text-title-md text-light-primary dark:text-dark-primary">Bandeja de entrada</h1>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center min-w-5 h-5 px-gutter-xs rounded-full bg-light-primary-container dark:bg-dark-secondary text-light-on-primary dark:text-dark-on-secondary font-label text-label-sm tabular-nums">12</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-gutter-xs">
+          <button type="button" aria-label="Buscar correos" class="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">search</span>
+          </button>
+          <span class="w-8 h-8 rounded-full bg-light-primary-container dark:bg-dark-secondary-container text-light-on-primary dark:text-dark-on-secondary-container flex items-center justify-center font-label text-label-md">EV</span>
+        </div>
+      </div>
+
+      <!-- Quick Filter Chips -->
+      <div class="flex items-center gap-gutter-sm overflow-x-auto pb-gutter-xs" role="tablist" aria-label="Filtros rápidos">
+        <button type="button" role="tab" aria-selected="true" class="shrink-0 px-gutter-md py-gutter-xs rounded-full bg-light-primary-container dark:bg-dark-secondary text-light-on-primary dark:text-dark-on-secondary font-label text-label-md">Todos</button>
+        <button type="button" role="tab" aria-selected="false" class="shrink-0 px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md">No leídos</button>
+        <button type="button" role="tab" aria-selected="false" class="shrink-0 px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md">Adjuntos</button>
+        <button type="button" role="tab" aria-selected="false" class="shrink-0 px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md">Banderas</button>
+      </div>
+    </header>
+
+    <!-- Main Mobile Message Feed -->
+    <main class="flex-1 flex flex-col">
+      <div class="px-gutter-lg py-gutter-xs bg-light-surface-container-low dark:bg-dark-surface-container-low border-b border-light-outline-variant dark:border-dark-outline-variant">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Hoy</span>
+      </div>
+
+      <div class="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+        <article class="px-gutter-lg py-gutter-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low flex items-start gap-gutter-md">
+          <div class="w-10 h-10 rounded-full bg-light-primary-container dark:bg-dark-secondary-container text-light-on-primary dark:text-dark-on-secondary-container flex items-center justify-center font-label text-label-md shrink-0">ES</div>
+          <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-xs min-w-0">
+                <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" aria-label="No leído" class="inline-block w-2 h-2 rounded-full bg-light-secondary dark:bg-dark-secondary shrink-0"></span>
+                <span data-design-text-token="title-sm" class="font-body text-title-sm text-light-primary dark:text-dark-primary truncate">Equipo de Seguridad Miautrix</span>
+                <span class="inline-flex items-center px-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container-high font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">3</span>
+              </div>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary dark:text-dark-primary tabular-nums shrink-0">14:20</span>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-xs">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">Auditoría de seguridad Q4 — Certificados TLS</span>
+              <span class="material-symbols-outlined text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0" aria-label="Adjuntos">attach_file</span>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">Adjunto el informe actualizado con la verificación SPF/DKIM de los dominios.</p>
+          </div>
+        </article>
+
+        <article class="px-gutter-lg py-gutter-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low flex items-start gap-gutter-md">
+          <div class="w-10 h-10 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container flex items-center justify-center font-label text-label-md shrink-0">CR</div>
+          <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-xs min-w-0">
+                <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" aria-label="No leído" class="inline-block w-2 h-2 rounded-full bg-light-secondary dark:bg-dark-secondary shrink-0"></span>
+                <span data-design-text-token="title-sm" class="font-body text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">Carlos Ruiz</span>
+              </div>
+              <div class="flex items-center gap-gutter-xs shrink-0">
+                <span class="material-symbols-outlined text-body-md text-light-flag-red dark:text-dark-flag-red" style="font-variation-settings: &#39;FILL&#39; 1;" aria-label="Bandera roja">flag</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary dark:text-dark-primary tabular-nums">11:45</span>
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-xs">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">Invitación: Revisión de despliegue v2.7</span>
+              <span class="material-symbols-outlined text-body-md text-light-secondary dark:text-dark-secondary shrink-0" aria-label="Evento">event</span>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">Mañana 10:00 – 10:45 CET · Sala Virtual Miautrix.</p>
+          </div>
+        </article>
+
+        <article class="px-gutter-lg py-gutter-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low flex items-start gap-gutter-md">
+          <div class="w-10 h-10 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-primary dark:text-dark-primary flex items-center justify-center font-label text-label-md shrink-0">LM</div>
+          <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-xs min-w-0">
+                <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" aria-label="No leído" class="inline-block w-2 h-2 rounded-full bg-light-secondary dark:bg-dark-secondary shrink-0"></span>
+                <span data-design-text-token="title-sm" class="font-body text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">Laura Méndez</span>
+                <span class="inline-flex items-center px-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container-high font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">2</span>
+              </div>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary dark:text-dark-primary tabular-nums shrink-0">09:12</span>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-xs">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">Renovación contrato cliente Norte S.A.</span>
+              <span class="material-symbols-outlined text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0" aria-label="Adjunto">attach_file</span>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">Ya firmaron el anexo de SLA. ¿Lo movemos a Contratos 2026?</p>
+          </div>
+        </article>
+
+        <div class="px-gutter-lg py-gutter-xs bg-light-surface-container-low dark:bg-dark-surface-container-low">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Ayer</span>
+        </div>
+
+        <article class="px-gutter-lg py-gutter-md bg-light-surface dark:bg-dark-surface flex items-start gap-gutter-md">
+          <div class="w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant flex items-center justify-center font-label text-label-md shrink-0">MI</div>
+          <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">Monitorización Infra</span>
+              <div class="flex items-center gap-gutter-xs shrink-0">
+                <span class="material-symbols-outlined text-body-md text-light-flag-amber dark:text-dark-flag-amber" style="font-variation-settings: &#39;FILL&#39; 1;" aria-label="Bandera ámbar">flag</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">12 dic</span>
+              </div>
+            </div>
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface truncate">Reporte semanal de entregabilidad Postfix/Rspamd</span>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">Tasa de entrega 99.84%. Sin rebotes por reputación IP.</p>
+          </div>
+        </article>
+      </div>
+    </main>
+
+    <!-- Floating Compose Button (PWA) -->
+    <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="fixed bottom-20 right-gutter-lg z-30 inline-flex items-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-lg bg-light-secondary dark:bg-dark-secondary text-light-on-secondary dark:text-dark-on-secondary font-label text-label-lg shadow-lg hover:opacity-90 transition-opacity duration-state-change">
+      <span class="material-symbols-outlined text-title-lg" aria-hidden="true">edit_square</span>
+      <span data-design-text-token="label-lg">Redactar</span>
+    </button>
+
+    <!-- Bottom PWA Navigation Dock (64px) -->
+    <nav aria-label="Navegación PWA" class="fixed bottom-0 inset-x-0 h-16 z-30 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border-t border-light-outline-variant dark:border-dark-outline-variant grid grid-cols-4">
+      <a href="#correo" aria-current="page" class="flex flex-col items-center justify-center gap-gutter-xs text-light-primary dark:text-dark-secondary">
+        <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">mail</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Correo</span>
+      </a>
+      <a href="#contactos" class="flex flex-col items-center justify-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">contacts</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Contactos</span>
+      </a>
+      <a href="#calendario" class="flex flex-col items-center justify-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">calendar_month</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Calendario</span>
+      </a>
+      <a href="#ajustes" class="flex flex-col items-center justify-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">tune</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Ajustes</span>
+      </a>
+    </nav>
+  </div>
+
+
+</body></html>
