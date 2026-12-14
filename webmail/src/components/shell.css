@@ -328,3 +328,30 @@
   background: var(--secondary-container);
   border-color: var(--secondary-container);
 }
+.settings-section-menu {
+  position: sticky;
+  top: 72px;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+  margin: 0 0 20px;
+  padding: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--outline-variant, #c4c6ce);
+  border-radius: 12px;
+  background: var(--surface-container-low, #eff4ff);
+}
+.settings-section-menu a { min-height: 44px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 8px; color: inherit; white-space: nowrap; text-decoration: none; }
+.settings-section-menu a:focus-visible { outline: 2px solid var(--secondary, #006d30); outline-offset: 2px; }
+.settings-folder-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--outline-variant, #c4c6ce); }
+.settings-folder-row form, .settings-folder-row > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.settings-create-folder { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-top: 16px; }
+.settings-create-folder label { display: grid; gap: 6px; }
+@media (min-width: 1024px) {
+  .settings-section-menu { position: fixed; top: 128px; left: max(16px, calc((100vw - 1360px) / 2)); width: 220px; display: grid; }
+  .settings-section-menu ~ * { margin-left: 250px; }
+}
+@media (max-width: 768px) {
+  .settings-section-menu { top: 0; margin-inline: -8px; border-radius: 0; }
+  .settings-folder-row { align-items: flex-start; flex-wrap: wrap; padding-block: 8px; }
+}

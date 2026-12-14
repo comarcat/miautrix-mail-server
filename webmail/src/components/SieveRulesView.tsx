@@ -7,6 +7,7 @@ import { MfaSecuritySettings } from "./MfaSecuritySettings";
 import { DeviceSettings } from "./DeviceSettings";
 import { useI18n } from "../i18n";
 import DOMPurify from "dompurify";
+import { FolderSettings } from "./settings/FolderSettings";
 
 const FLAG_COLORS = ["red", "blue", "green", "orange", "purple"] as const;
 const WORK_DAY_OPTIONS = [
@@ -307,12 +308,22 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
             </p>
           </div>
 
+          <aside className="settings-section-menu" aria-label={t("settings.preferences")}>
+            {(["generalLanguage", "folders", "security", "devices", "rules", "signatures", "flagAlerts"] as const).map(key => <a key={key} href={`#settings-${key}`}>{t(`settings.${key}` as "settings.generalLanguage" | "settings.folders" | "settings.security" | "settings.devices" | "settings.rules" | "settings.signatures" | "settings.flagAlerts")}</a>)}
+          </aside>
+          <section id="settings-security" aria-label={t("settings.security")}>
+            <MfaSecuritySettings />
+          </section>
+          <section id="settings-devices" aria-label={t("settings.devices")}>
+            <DeviceSettings username={currentUserEmail} />
+          </section>
+          <div id="settings-folders"><FolderSettings mailboxId={mailboxId} /></div>
+          <section id="settings-rules" aria-label={t("settings.rules")}>
           <SieveScriptSettings mailboxId={mailboxId} />
-          <MfaSecuritySettings />
-          <DeviceSettings username={currentUserEmail} />
 
           <section
             className="card"
+            id="settings-generalLanguage"
             aria-labelledby="preferences-heading"
             style={{ marginBottom: "32px" }}
           >
@@ -360,7 +371,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
             </label>
           </section>
 
-          <div className="card" style={{ marginBottom: "32px" }}>
+          <div id="settings-signatures" className="card" style={{ marginBottom: "32px" }}>
             <h3 style={{ fontSize: "1.25rem", marginBottom: "16px" }}>
               General Settings
             </h3>
@@ -649,7 +660,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
             </div>
           </div>
 
-          <div className="card" style={{ marginBottom: "32px" }}>
+          <div id="settings-flagAlerts" className="card" style={{ marginBottom: "32px" }}>
             <h3 style={{ fontSize: "1.25rem", marginBottom: "16px" }}>
               Create Sieve Rule
             </h3>
@@ -993,6 +1004,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
               </tbody>
             </table>
           </div>
+          </section>
         </main>
       </div>
     </div>
