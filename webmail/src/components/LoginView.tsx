@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { webmailClient } from './WebmailApiClient';
 import { QRCodeSVG } from 'qrcode.react';
+import { brand } from '../brand';
+import { useI18n } from '../i18n';
 
 interface LoginViewProps {
   onLoginSuccess: (user: any) => Promise<void> | void;
 }
 
 export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
+  const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -55,13 +58,13 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
         <div className="auth-header">
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '20px' }}>
             <img
-              src="/images/LogoIcon.png"
-              alt="Miautrix Webmail Logo"
+              src={brand.logo}
+              alt={brand.name}
               style={{ height: '64px', objectFit: 'contain' }}
             />
           </div>
-          <h1>Miautrix Webmail</h1>
-          <p>Sign in to your mailbox</p>
+          <h1>{brand.name} Webmail</h1>
+          <p>{t('login.title')}</p>
         </div>
 
         {error && (
@@ -72,7 +75,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
 
         {!enrollmentToken && <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label htmlFor="email">Email address</label>
+            <label htmlFor="email">{t('login.email')}</label>
             <input
               id="email"
               className="input-base"
@@ -89,10 +92,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
 
           <div className="form-group">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-              <label htmlFor="password" style={{ marginBottom: 0 }}>Password</label>
-              <a href="#forgot" style={{ color: 'var(--iris-violet)', fontSize: '13px', textDecoration: 'none', fontWeight: 500 }}>
-                Forgot password?
-              </a>
+              <label htmlFor="password" style={{ marginBottom: 0 }}>{t('login.password')}</label>
             </div>
             <input
               id="password"
@@ -112,7 +112,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
             style={{ padding: '12px', marginTop: '8px', fontSize: '16px' }}
             disabled={loading}
           >
-            {loading ? 'Signing in...' : 'Sign In'}
+            {loading ? t('login.loading') : t('login.submit')}
           </button>
         </form>}
         {enrollmentToken && !enrollment && <div><p>Your domain requires two-factor authentication. Set up an authenticator to continue.</p><button className="btn btn-primary w-full" onClick={() => void beginEnrollment()}>Set up MFA</button></div>}
@@ -126,3 +126,4 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
     </div>
   );
 };
+

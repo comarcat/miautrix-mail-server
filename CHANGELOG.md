@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased] — v2.7
+
+- Add responsive webmail shell with desktop and mobile navigation, persistent theme and language preferences, and local brand configuration.
+- Add typed Spanish and English catalogs, bundled design fonts, Tailwind CSS v4 build tooling, light and dark design tokens, and shared accessible UI primitives.
+- Remove the password recovery link pending the v2.8 server work.
+
 ## [2.6.0] - 2026-12-13
 
 **Released:** deployed to production on 2026-12-13 as `v2.6.0-570323f-202612131248` (4 migrations applied, verified DB backup taken first).

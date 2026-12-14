@@ -1,0 +1,5 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, beforeEach } from 'vitest';
+import { I18nProvider, useI18n } from '../i18n';
+function Preferences() { const value=useI18n(); return <><span>{value.language}:{value.theme}</span><button onClick={()=>value.setLanguage('es')}>Spanish</button><button onClick={()=>value.setTheme('dark')}>Dark</button></>; }
+describe('persisted preferences',()=>{beforeEach(()=>localStorage.clear());it('loads language and theme overrides from local storage',()=>{localStorage.setItem('miautrix.lang','es');localStorage.setItem('miautrix.theme','dark');render(<I18nProvider><Preferences/></I18nProvider>);expect(screen.getByText('es:dark')).toBeInTheDocument();});it('persists changes',()=>{render(<I18nProvider><Preferences/></I18nProvider>);fireEvent.click(screen.getByText('Spanish'));fireEvent.click(screen.getByText('Dark'));expect(localStorage.getItem('miautrix.lang')).toBe('es');expect(localStorage.getItem('miautrix.theme')).toBe('dark');});});

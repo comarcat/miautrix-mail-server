@@ -5,6 +5,7 @@ import { readWorkHours, writeWorkHours } from './workHours';
 import { SieveScriptSettings } from './SieveScriptSettings';
 import { MfaSecuritySettings } from './MfaSecuritySettings';
 import { DeviceSettings } from './DeviceSettings';
+import { useI18n } from '../i18n';
 
 const FLAG_COLORS = ['red', 'blue', 'green', 'orange', 'purple'] as const;
 const WORK_DAY_OPTIONS = [
@@ -40,6 +41,7 @@ interface SieveRulesViewProps {
 }
 
 export const SieveRulesView: React.FC<SieveRulesViewProps> = ({ initialRules, mailboxId, currentUserEmail, onRulesChanged }) => {
+  const { language, setLanguage, theme, setTheme, t } = useI18n();
   const [rules, setRules] = useState<SieveFilterRule[]>(initialRules);
   const [newRuleName, setNewRuleName] = useState('');
   const [newRuleField, setNewRuleField] = useState<'from' | 'subject' | 'to' | 'header'>('subject');
@@ -255,6 +257,20 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({ initialRules, ma
           <SieveScriptSettings mailboxId={mailboxId} />
           <MfaSecuritySettings />
           <DeviceSettings username={currentUserEmail} />
+
+          <section className="card" aria-labelledby="preferences-heading" style={{ marginBottom: '32px' }}>
+            <h3 id="preferences-heading" style={{ fontSize: '1.25rem', marginBottom: '16px' }}>{t('settings.preferences')}</h3>
+            <label style={{ display: 'grid', gap: '6px', maxWidth: '280px', marginBottom: '12px' }}>{t('language')}
+              <select className="input-base" aria-label={t('language')} value={language} onChange={(event) => setLanguage(event.target.value as 'es' | 'en')}>
+                <option value="es">{t('language.es')}</option><option value="en">{t('language.en')}</option>
+              </select>
+            </label>
+            <label style={{ display: 'grid', gap: '6px', maxWidth: '280px' }}>{t('nav.theme')}
+              <select className="input-base" aria-label={t('nav.theme')} value={theme} onChange={(event) => setTheme(event.target.value as 'system' | 'light' | 'dark')}>
+                <option value="system">{t('theme.system')}</option><option value="light">{t('theme.light')}</option><option value="dark">{t('theme.dark')}</option>
+              </select>
+            </label>
+          </section>
 
           <div className="card" style={{ marginBottom: '32px' }}>
             <h3 style={{ fontSize: '1.25rem', marginBottom: '16px' }}>General Settings</h3>

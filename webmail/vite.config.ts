@@ -1,5 +1,6 @@
 /// <reference types="vitest" />
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vitest/config';
 import { execSync } from 'node:child_process';
 
@@ -12,7 +13,7 @@ const buildId = process.env.VITE_BUILD_ID ?? (() => {
 })();
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   define: { 'import.meta.env.VITE_BUILD_ID': JSON.stringify(buildId) },
   test: {
     globals: true,

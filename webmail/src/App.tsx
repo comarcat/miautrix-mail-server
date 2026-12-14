@@ -9,6 +9,9 @@ import { LoginView } from './components/LoginView';
 import { ChangePasswordView } from './components/ChangePasswordView';
 import { webmailClient } from './components/WebmailApiClient';
 import './webmail.css';
+import './components/shell.css';
+import { AppShell } from './components/AppShell';
+import { I18nProvider } from './i18n';
 
 const folderIconMap: Record<string, string> = {
   inbox: 'inbox.png',
@@ -47,7 +50,7 @@ const mapFolders = (folders: any[], account: MailboxAccount): Mailbox[] => folde
   usedBytes: account.usedBytes ?? 0,
 }));
 
-export const App: React.FC = () => {
+const AppContent: React.FC = () => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [isInitializing, setIsInitializing] = useState<boolean>(true);
   const [currentUserEmail, setCurrentUserEmail] = useState<string>('');
@@ -726,72 +729,13 @@ export const App: React.FC = () => {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', minHeight: 0, overflow: 'hidden' }}>
+    <AppShell active={activeTab === 'contacts' ? 'contacts' : activeTab === 'calendar' ? 'calendar' : activeTab === 'rules' ? 'settings' : 'mail'} onNavigate={(section) => setActiveTab(section === 'settings' ? 'rules' : section === 'mail' ? 'inbox' : section)} onCompose={handleNewMessage} email={currentUserEmail} onSignOut={handleSignOut}>
       {newVersionAvailable && <div className="sanitization-banner" role="status">
         <span>A new version is available</span>
         <button type="button" onClick={() => window.location.reload()}>Reload</button>
       </div>}
       {showDeviceNotice && <div className="sanitization-banner" role="status"><span>Conecta tus dispositivos</span><button type="button" onClick={() => setActiveTab('rules')}>Settings → Devices</button><button type="button" aria-label="Dismiss device notice" onClick={() => { localStorage.setItem(`miautrix_device_notice_dismissed_${currentUserId}`, '1'); setShowDeviceNotice(false); }}>Dismiss</button></div>}
-      {/* Top Universal App Bar */}
-      <header className="wm-header">
-        <nav className="wm-tabs" aria-label="Main Navigation">
-          <div
-            className={`wm-tab ${activeTab === 'inbox' ? 'active' : ''}`}
-            onClick={() => setActiveTab('inbox')}
-            role="button"
-            tabIndex={0}
-          >
-            Inbox
-          </div>
-          <div
-            className={`wm-tab ${activeTab === 'compose' ? 'active' : ''}`}
-            onClick={handleNewMessage}
-            role="button"
-            tabIndex={0}
-          >
-            New Message
-          </div>
-          <div
-            className={`wm-tab ${activeTab === 'contacts' ? 'active' : ''}`}
-            onClick={() => setActiveTab('contacts')}
-            role="button"
-            tabIndex={0}
-          >
-            Contacts
-          </div>
-          <div
-            className={`wm-tab ${activeTab === 'calendar' ? 'active' : ''}`}
-            onClick={() => setActiveTab('calendar')}
-            role="button"
-            tabIndex={0}
-          >
-            Calendar
-          </div>
-          <div
-            className={`wm-tab ${activeTab === 'rules' ? 'active' : ''}`}
-            onClick={() => setActiveTab('rules')}
-            role="button"
-            tabIndex={0}
-          >
-            Settings & Rules
-          </div>
-
-          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <span style={{ fontSize: '13px', color: 'var(--neutral-body)' }}>{currentUserEmail}</span>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              style={{ fontSize: '12px', padding: '4px 8px' }}
-              onClick={handleSignOut}
-            >
-              Sign Out
-            </button>
-          </div>
-        </nav>
-      </header>
-
       {/* Main View Display */}
-      <div style={{ flex: '1 1 auto', minHeight: 0, overflow: 'hidden' }}>
         {activeTab === 'inbox' && (
           <InboxView
             mailboxes={mailboxes}
@@ -870,9 +814,11 @@ export const App: React.FC = () => {
             <SieveRulesView initialRules={rules} mailboxId={selectedMailboxAccount} currentUserEmail={currentUserEmail} onRulesChanged={(nextRules) => setRules(nextRules)} />
           </>
         )}
-      </div>
-    </div>
+    </AppShell>
   );
 };
 
+export const App: React.FC = () => <I18nProvider><AppContent /></I18nProvider>;
 export default App;
+
+
