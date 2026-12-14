@@ -8,7 +8,7 @@ describe('SieveScriptSettings', () => {
     vi.spyOn(webmailClient, 'getSieveScripts').mockResolvedValue([{ id: '1', name: 'Inbox filter', content: 'keep;', isActive: true }]);
     render(<SieveScriptSettings mailboxId="mailbox" />);
     expect(await screen.findByText('Inbox filter')).toBeTruthy();
-    expect(screen.getByLabelText('Sieve script')).toBeTruthy();
+    expect(screen.getByLabelText('Filter script content')).toBeTruthy();
   });
 
   it('shows compile error positions from the API', async () => {
@@ -25,7 +25,7 @@ describe('SieveScriptSettings', () => {
     const activate = vi.spyOn(webmailClient, 'setSieveScriptActive').mockResolvedValue();
     render(<SieveScriptSettings mailboxId="mailbox" />);
     fireEvent.click(screen.getByLabelText('Out of office'));
-    fireEvent.click(screen.getByText('Save out-of-office'));
+    fireEvent.click(screen.getByText('Save out-of-office settings'));
     await waitFor(() => expect(activate).toHaveBeenCalledWith('mailbox', 'vacation', true));
     expect(vacationScript('Gone', 'Back soon', 90)).toContain('vacation :days 30');
   });

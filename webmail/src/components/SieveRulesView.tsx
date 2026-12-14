@@ -6,8 +6,8 @@ import { SieveScriptSettings } from "./SieveScriptSettings";
 import { MfaSecuritySettings } from "./MfaSecuritySettings";
 import { DeviceSettings } from "./DeviceSettings";
 import { useI18n } from "../i18n";
-import DOMPurify from "dompurify";
 import { FolderSettings } from "./settings/FolderSettings";
+import { sanitizeSignatureHtml } from "./settings/signaturePreview";
 import { ChangePasswordView } from "./ChangePasswordView";
 import { ConfirmDialog } from "./ui";
 import type { Mailbox } from "../types";
@@ -97,6 +97,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
   const [folderOptions, setFolderOptions] = useState<Mailbox[]>([]);
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
   const [deleteRuleId, setDeleteRuleId] = useState<string | null>(null);
+  const [deleteSignatureId, setDeleteSignatureId] = useState<string | null>(null);
 
   const loadSignatures = async () => {
     const res = await webmailClient.getSignatures().catch(() => ({ data: [] }));
@@ -525,7 +526,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
           </div>
           <div className="card" style={{ marginBottom: "32px" }}>
             <h3 style={{ fontSize: "1.25rem", marginBottom: "16px" }}>
-              Signatures
+              {t("settings.signatures")}
             </h3>
             <form
               onSubmit={handleSaveSignature}
@@ -533,20 +534,20 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
             >
               <input
                 className="input-base"
-                placeholder="Signature name"
+                placeholder={t("signature.name")}
                 value={signatureName}
                 onChange={(e) => setSignatureName(e.target.value)}
               />
               <textarea
                 className="input-base"
-                placeholder="Plain-text signature fallback"
+                placeholder={t("signature.plainText")}
                 rows={3}
                 value={signatureContent}
                 onChange={(e) => setSignatureContent(e.target.value)}
               />
               <textarea
                 className="input-base"
-                placeholder="HTML signature (optional, supports formatting and images)"
+                placeholder={t("signature.html")}
                 rows={5}
                 value={signatureHtml}
                 onChange={(e) => setSignatureHtml(e.target.value)}
@@ -564,7 +565,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                   checked={signatureDefault}
                   onChange={(e) => setSignatureDefault(e.target.checked)}
                 />
-                Use as default signature
+                {t("signature.setDefault")}
               </label>
               <div style={{ display: "flex", gap: "8px" }}>
                 <button
@@ -572,7 +573,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                   className="btn btn-primary"
                   style={{ padding: "8px 16px" }}
                 >
-                  {editingSignatureId ? "Update Signature" : "Create Signature"}
+                  {editingSignatureId ? t("signature.update") : t("signature.create")}
                 </button>
                 {editingSignatureId && (
                   <button
@@ -581,7 +582,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                     style={{ padding: "8px 16px" }}
                     onClick={resetSignatureForm}
                   >
-                    Cancel
+                    {t("common.cancel")}
                   </button>
                 )}
               </div>
@@ -608,7 +609,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                       <div style={{ fontWeight: 600 }}>
                         {signature.name}{" "}
                         {signature.isDefault && (
-                          <span className="security-badge">Default</span>
+                          <span className="security-badge">{t("signature.default")}</span>
                         )}
                       </div>
                       <div
@@ -629,7 +630,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                             fontSize: "13px",
                           }}
                           dangerouslySetInnerHTML={{
-                            __html: DOMPurify.sanitize(signature.contentHtml),
+                            __html: sanitizeSignatureHtml(signature.contentHtml),
                           }}
                         />
                       )}
@@ -647,7 +648,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                         style={{ padding: "4px 8px", fontSize: "12px" }}
                         onClick={() => handleEditSignature(signature)}
                       >
-                        Edit
+                        {t("rules.edit")}
                       </button>
                       <button
                         type="button"
@@ -658,7 +659,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                           await loadSignatures();
                         }}
                       >
-                        Default
+                        {t("signature.makeDefault")}
                       </button>
                       <button
                         type="button"
@@ -668,12 +669,9 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                           fontSize: "12px",
                           color: "var(--accent-ruby)",
                         }}
-                        onClick={async () => {
-                          await webmailClient.deleteSignature(signature.id);
-                          await loadSignatures();
-                        }}
+                        onClick={() => setDeleteSignatureId(signature.id)}
                       >
-                        Delete
+                        {t("rules.delete")}
                       </button>
                     </div>
                   </div>
@@ -1027,6 +1025,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
             </table>
           </div>
           <ConfirmDialog open={!!deleteRuleId} title={t("rules.deleteTitle")} message={t("rules.deleteConfirm")} tone="danger" onCancel={() => setDeleteRuleId(null)} onConfirm={() => { if (deleteRuleId) void deleteRule(deleteRuleId); setDeleteRuleId(null); }} />
+          <ConfirmDialog open={!!deleteSignatureId} title={t("signature.deleteTitle")} message={t("signature.deleteConfirm")} tone="danger" onCancel={() => setDeleteSignatureId(null)} onConfirm={() => { if (deleteSignatureId) void webmailClient.deleteSignature(deleteSignatureId).then(loadSignatures); setDeleteSignatureId(null); }} />
           </section>
         </main>
       </div>
