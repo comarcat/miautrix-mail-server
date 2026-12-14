@@ -8,6 +8,16 @@ export interface MessageDateGroup {
   items: EmailMessage[];
 }
 
+export function formatInboxTimestamp(value: string, language: Language, now = new Date()): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const sameLocalDay = date.getFullYear() === now.getFullYear()
+    && date.getMonth() === now.getMonth()
+    && date.getDate() === now.getDate();
+  if (sameLocalDay) return date.toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" });
+  return date.toLocaleDateString(language, { day: "2-digit", month: "short" });
+}
+
 /** Group adjacent messages by local calendar day using the active UI locale. */
 export function groupMessagesByDate(
   messages: EmailMessage[],

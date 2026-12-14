@@ -21,9 +21,9 @@ function readLanguage(): Language {
 
 function readTheme(): Theme {
   if (import.meta.env.DEV) {
-    const previewTheme = new URLSearchParams(window.location.search).get(
-      "e1-theme",
-    );
+    const query = new URLSearchParams(window.location.search);
+    const previewTheme = query.get("e1-theme") ??
+      (query.get("mock") === "e2" ? query.get("theme") : null);
     if (previewTheme === "light" || previewTheme === "dark")
       return previewTheme;
   }

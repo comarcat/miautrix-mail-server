@@ -226,7 +226,7 @@ describe('Webmail SPA UI Flow', () => {
       fireEvent.click(inboxLinks[inboxLinks.length - 1]);
       fireEvent.contextMenu(screen.getByRole('link', { name: /Shared custom/ }));
       expect(screen.queryByRole('dialog', { name: /personal folder/i })).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: '+' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Create personal folder' }));
       expect(screen.getByRole('dialog', { name: /create personal folder/i })).toBeInTheDocument();
       fireEvent.change(screen.getByLabelText(/folder name/i), { target: { value: 'System Notifications' } });
       fireEvent.click(screen.getByRole('button', { name: 'Create' }));
@@ -253,7 +253,7 @@ describe('Webmail SPA UI Flow', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
       await waitFor(() => expect(deleteFolder).toHaveBeenCalledWith('primary', 'personal-created'));
       createFolder.mockRejectedValueOnce(new Error('Duplicate folder name'));
-      fireEvent.click(screen.getByRole('button', { name: '+' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Create personal folder' }));
       fireEvent.change(screen.getByLabelText(/folder name/i), { target: { value: 'System Notifications' } });
       fireEvent.click(screen.getByRole('button', { name: 'Create' }));
       expect(await screen.findByRole('alert')).toHaveTextContent('Duplicate folder name');
@@ -279,6 +279,18 @@ describe('Webmail SPA UI Flow', () => {
       fireEvent.click(inboxLinks[inboxLinks.length - 1]);
       await waitFor(() => expect(document.querySelector('.wm-ribbon .btn-primary')).toBeDisabled());
       expect(screen.getByRole('button', { name: 'Reply' })).toBeDisabled();
+    });
+
+    it('opens a message in the mobile reader and returns to the list', async () => {
+      vi.spyOn(webmailClient, 'markRead').mockResolvedValue({ data: true });
+      render(<App />);
+      await screen.findAllByText('Quarterly TLS & Security Audit Completed');
+      const messageRow = document.querySelector('.msg-item');
+      expect(messageRow).not.toBeNull();
+      fireEvent.click(messageRow!);
+      await waitFor(() => expect(document.querySelector('.inbox-grid')).toHaveClass('is-mobile-reading'));
+      fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
+      await waitFor(() => expect(document.querySelector('.inbox-grid')).not.toHaveClass('is-mobile-reading'));
     });
 
     it('moves a selected message to a real folder from the bulk move dialog', async () => {

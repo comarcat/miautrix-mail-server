@@ -24,6 +24,7 @@ describe("language and theme preferences", () => {
   beforeEach(() => {
     localStorage.clear();
     document.documentElement.classList.remove("dark");
+    window.history.replaceState({}, "", "/");
   });
 
   it("detects Spanish from the browser when there is no saved language", () => {
@@ -48,6 +49,17 @@ describe("language and theme preferences", () => {
     expect(screen.getByText("es:dark")).toBeInTheDocument();
     expect(document.documentElement).toHaveClass("dark");
     expect(document.documentElement).toHaveAttribute("lang", "es");
+  });
+
+  it("honors the E2 screenshot theme query in dev previews", () => {
+    window.history.replaceState({}, "", "/?mock=e2&lang=es&theme=dark");
+    render(
+      <I18nProvider>
+        <PreferencesProbe />
+      </I18nProvider>,
+    );
+    expect(screen.getByText("es:dark")).toBeInTheDocument();
+    expect(document.documentElement).toHaveClass("dark");
   });
 
   it("persists theme choices and updates the root class", () => {

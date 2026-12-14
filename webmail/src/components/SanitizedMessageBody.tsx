@@ -13,7 +13,8 @@ export const SanitizedMessageBody: React.FC<SanitizedMessageBodyProps> = ({
   allowRemoteImagesDefault = false,
   remoteImagesDisabled = false,
 }) => {
-  const { t } = useI18n();
+  const { t, theme } = useI18n();
+  const darkTheme = theme === "dark" || (theme === "system" && window.matchMedia?.("(prefers-color-scheme: dark)").matches === true);
   const [allowRemoteImages, setAllowRemoteImages] = useState(allowRemoteImagesDefault && !remoteImagesDisabled);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
@@ -21,7 +22,9 @@ export const SanitizedMessageBody: React.FC<SanitizedMessageBodyProps> = ({
   const csp = allowRemoteImages
     ? "default-src 'none'; img-src data: cid: https: http:; style-src 'unsafe-inline'"
     : "default-src 'none'; img-src data:; style-src 'unsafe-inline'";
-  const srcDoc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>html,body{margin:0;padding:0;overflow-wrap:anywhere}img{max-width:100%;height:auto}</style></head><body>${cleanHtml}</body></html>`;
+  const canvasBackground = darkTheme ? "#031427" : "#f8f9ff";
+  const canvasText = darkTheme ? "#d3e4fe" : "#0b1c30";
+  const srcDoc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>html,body{margin:0;padding:0;overflow-wrap:anywhere;background-color:${canvasBackground};color:${canvasText}}img{max-width:100%;height:auto}</style></head><body>${cleanHtml}</body></html>`;
 
   const handleFrameLoad = useCallback(() => {
     resizeObserverRef.current?.disconnect();
