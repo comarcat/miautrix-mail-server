@@ -30,7 +30,7 @@ export function ReadingPane({
   const [viewerAttachmentId, setViewerAttachmentId] = useState<string | null>(null);
   const viewerAttachment = displayedMessage?.attachments.find((attachment) => attachment.id === viewerAttachmentId) ?? null;
   return (
-    <main id="wm-print-email" className="reading-col" aria-label="Reading Pane">
+    <main id="wm-print-email" className="reading-col" aria-label={t("mail.readingPane")}>
       {" "}
       {displayedMessage ? (
         <>
@@ -110,7 +110,7 @@ export function ReadingPane({
                       displayedMessage.securityChecks?.dkimPass && (
                         <span
                           className="security-badge"
-                          title="Verified SPF and DKIM signatures"
+                          title={t("mail.authVerified")}
                         >
                           <svg
                             width="12"
@@ -122,7 +122,7 @@ export function ReadingPane({
                           >
                             <polyline points="20 6 9 17 4 12"></polyline>
                           </svg>
-                          SPF & DKIM Valid
+                          {t("mail.authVerifiedShort")}
                         </span>
                       )}
                   </div>
@@ -132,7 +132,7 @@ export function ReadingPane({
                       color: "var(--neutral-body)",
                     }}
                   >
-                    To: {displayedMessage.to.map((t) => t.email).join(", ")}
+                    {t("mail.to")} {displayedMessage.to.map((t) => t.email).join(", ")}
                   </div>
                   {displayedMessage.cc && displayedMessage.cc.length > 0 && (
                     <div
@@ -141,7 +141,7 @@ export function ReadingPane({
                         color: "var(--neutral-body)",
                       }}
                     >
-                      Cc: {displayedMessage.cc.map((t) => t.email).join(", ")}
+                    {t("mail.cc")} {displayedMessage.cc.map((t) => t.email).join(", ")}
                     </div>
                   )}
                   {displayedMessage.bcc && displayedMessage.bcc.length > 0 && (
@@ -151,7 +151,7 @@ export function ReadingPane({
                         color: "var(--neutral-body)",
                       }}
                     >
-                      Bcc: {displayedMessage.bcc.map((t) => t.email).join(", ")}
+                    {t("mail.bcc")} {displayedMessage.bcc.map((t) => t.email).join(", ")}
                     </div>
                   )}
                 </div>
@@ -186,8 +186,7 @@ export function ReadingPane({
                   marginBottom: "12px",
                 }}
               >
-                Attachments ({displayedMessage.attachments.length} file
-                {displayedMessage.attachments.length > 1 ? "s" : ""})
+                {t("mail.attachmentsCount", { count: displayedMessage.attachments.length })}
               </div>
               <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
                 {displayedMessage.attachments.map((att) => (
@@ -260,7 +259,7 @@ export function ReadingPane({
 
           {/* Sanitized Message Body */}
           {isLoadingDetail ? (
-            <div className="reading-body">Loading message content…</div>
+            <div className="reading-body">{t("mail.loadingMessage")}</div>
           ) : displayedMessage.bodyHtml ? (
             <div className="reading-body">
             <SanitizedMessageBody key={displayedMessage.id} htmlContent={displayedMessage.bodyHtml} />
@@ -284,7 +283,7 @@ export function ReadingPane({
             color: "var(--neutral-body)",
           }}
         >
-          Select a message to view its contents
+          {t("mail.selectMessage")}
         </div>
       )}
       {displayedMessage && viewerAttachment && <AttachmentViewer message={displayedMessage} attachment={viewerAttachment} onClose={() => setViewerAttachmentId(null)} onSelect={(next) => setViewerAttachmentId(next.id)} />}

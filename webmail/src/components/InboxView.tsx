@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 import { Menu, Paperclip, X } from "lucide-react";
 
 import type { Mailbox, SharedMailboxGroup, EmailMessage } from "../types";
-import { webmailClient } from "./WebmailApiClient";
 import { ConfirmDialog } from "./common/ConfirmDialog";
 import { InboxToolbar } from "./mail/InboxToolbar";
 import { FolderSidebar } from "./mail/FolderSidebar";
@@ -12,6 +11,7 @@ import { InboxLayout } from "./mail/InboxLayout";
 import { MenusAndDialogs } from "./mail/MenusAndDialogs";
 import { useMessagePages } from "./mail/useMessagePages";
 import { useInboxSelection } from "./mail/useInboxSelection";
+import { useSelectedMessageDetail } from "./mail/useSelectedMessageDetail";
 import { useI18n } from "../i18n";
 import {
   clamp,
@@ -136,8 +136,6 @@ export const InboxView: React.FC<InboxViewProps> = ({
   const [selectedMessageId, setSelectedMessageId] = useState<string>(messages[0]?.id || "");
 
   // Multi-select: ids currently ticked, plus the anchor row for shift-click ranges.
-  const [detailMessage, setDetailMessage] = useState<EmailMessage | null>(null);
-  const [isLoadingDetail, setIsLoadingDetail] = useState<boolean>(false);
 
   const [contextMenu, setContextMenu] = useState<{
     x: number;
@@ -340,7 +338,6 @@ export const InboxView: React.FC<InboxViewProps> = ({
     if (!canWriteCurrentMailbox || selectedIds.length === 0) return;
     if (selectedIds.includes(selectedMessageId)) {
       setSelectedMessageId("");
-      setDetailMessage(null);
     }
     await onDeleteMessages(selectedIds, permanent);
     clearSelection();
@@ -449,36 +446,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
     };
   }, [contextMenu, flagMenu]);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    const loadDetail = async () => {
-      if (!selectedMessageId) return;
-      if (!currentMessage) return;
-
-      setIsLoadingDetail(true);
-      setDetailMessage(null);
-      try {
-        // The list endpoint intentionally omits message bodies; always hydrate the selected row.
-        const d = await webmailClient.getMessageDetail(
-          currentMessage.mailboxId,
-          selectedMessageId,
-        );
-        if (!cancelled) setDetailMessage(d.data);
-      } catch {
-        if (!cancelled) setDetailMessage(currentMessage);
-      } finally {
-        if (!cancelled) setIsLoadingDetail(false);
-      }
-    };
-
-    loadDetail();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedMessageId, currentMessage?.id, currentMessage?.mailboxId, currentMessage]);
-
+  const { detailMessage, isLoadingDetail } = useSelectedMessageDetail(selectedMessageId, currentMessage);
   const displayedMessage = detailMessage ?? currentMessage;
   const refreshMessages = async () => {
     await Promise.all([onRefreshMessages(), page.reload()]);
@@ -503,8 +471,6 @@ export const InboxView: React.FC<InboxViewProps> = ({
     setFolderDrawerOpen(false);
     setMobileReadingOpen(false);
     setSelectedMessageId("");
-    setDetailMessage(null);
-    setIsLoadingDetail(false);
     setContextMenu(null);
     setFlagMenu(null);
     clearSelection();
@@ -758,7 +724,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                 alignItems: "center",
               }}
             >
-              <span>Personal Folders</span>
+              <span>{t("mail.personalFolders")}</span>
               <button
                 type="button"
                 className="btn btn-ghost"
@@ -833,7 +799,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                         setNewFolderParentId(event.target.value)
                       }
                     >
-                      <option value="">Top level</option>
+                      <option value="">{t("mail.topLevel")}</option>
                       {sortCustomFolders(
                         mailboxes.filter(
                           (folder) =>
@@ -1450,7 +1416,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                         <>
                           {systemFolders.length > 0 && (
                             <>
-                              <div className="wm-context-empty">System</div>
+                              <div className="wm-context-empty">{t("mail.system")}</div>
                               {systemFolders.map((f) => (
                                 <div
                                   key={f.id}
@@ -1485,7 +1451,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                               {systemFolders.length > 0 && (
                                 <div className="wm-context-separator" />
                               )}
-                              <div className="wm-context-empty">Personal</div>
+                              <div className="wm-context-empty">{t("mail.personal")}</div>
                               {personalFolders.map((f) => (
                                 <div
                                   key={f.id}
