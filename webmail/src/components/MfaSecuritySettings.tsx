@@ -18,7 +18,11 @@ export function MfaSecuritySettings() {
   const [busy, setBusy] = useState(false);
 
   const refresh = async () => setStatus(await webmailClient.getMfaStatus());
-  useEffect(() => { void refresh().catch((e: unknown) => setError(e instanceof Error ? e.message : t("mfa.loadError"))); }, []);
+  useEffect(() => {
+    let active = true;
+    void webmailClient.getMfaStatus().then(result => { if (active) setStatus(result); }).catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : t("mfa.loadError")); });
+    return () => { active = false; };
+  }, [t]);
   const run = async (operation: () => Promise<void>) => {
     setBusy(true);
     setError("");

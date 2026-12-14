@@ -15,7 +15,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [factorStep, setFactorStep] = useState(false);
-  const [useRecovery, setUseRecovery] = useState(false);
   const [code, setCode] = useState("");
   const [enrollmentToken, setEnrollmentToken] = useState<string | null>(null);
   const [enrollment, setEnrollment] = useState<{
@@ -23,6 +22,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
     otpauthUri: string;
   } | null>(null);
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const [codesAcknowledged, setCodesAcknowledged] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -132,7 +132,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
             <img
               src={brand.logo}
               alt={brand.name}
-              style={{ height: "64px", objectFit: "contain" }}
+              style={{ width: "100%", maxHeight: "72px", objectFit: "contain", background: "transparent" }}
             />
           </div>
           <h1>{brand.productName}</h1>
@@ -157,7 +157,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                 id="email"
                 className="input-base"
                 type="email"
-                placeholder="user@yourdomain.com"
+                placeholder={t("login.emailPlaceholder")}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 disabled={loading}
@@ -168,26 +168,17 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
             {factorStep && (
               <div className="form-group">
                 <label htmlFor="mfa-code">
-                  {useRecovery ? t("login.recovery") : t("login.mfa")}
+                  {t("login.mfa")}
                 </label>
                 <input
                   id="mfa-code"
                   className="input-base"
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
-                  autoComplete={useRecovery ? "off" : "one-time-code"}
+                  autoComplete="one-time-code"
                   disabled={loading}
                   required
                 />
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setUseRecovery((current) => !current)}
-                >
-                  {useRecovery
-                    ? t("login.useAuthenticator")
-                    : t("login.useRecovery")}
-                </button>
               </div>
             )}
 
@@ -264,8 +255,10 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
             <h2>{t("login.saveRecoveryCodes")}</h2>
             <p>{t("login.codesShownOnce")}</p>
             <pre>{recoveryCodes.join("\n")}</pre>
+            <label><input type="checkbox" checked={codesAcknowledged} onChange={event => setCodesAcknowledged(event.target.checked)} />{t("mfa.acknowledge")}</label>
             <button
               className="btn btn-primary"
+              disabled={!codesAcknowledged}
               onClick={() => setRecoveryCodes(null)}
             >
               {t("login.done")}

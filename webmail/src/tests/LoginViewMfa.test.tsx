@@ -8,20 +8,20 @@ vi.mock('../components/WebmailApiClient', () => ({ webmailClient: { login } }));
 describe('LoginView MFA step', () => {
   beforeEach(() => login.mockReset());
 
-  it('asks for a TOTP code and allows switching to a recovery code', async () => {
+  it('shows the MFA code step only after the server requires it', async () => {
     login.mockRejectedValueOnce(Object.assign(new Error('MFA required'), { code: 'mfa_required' }));
     login.mockResolvedValueOnce({ data: { id: 'user-1' } });
     const onLoginSuccess = vi.fn();
     render(<LoginView onLoginSuccess={onLoginSuccess} />);
+    expect(screen.queryByLabelText('Authenticator code')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'person@example.test' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
     expect(await screen.findByLabelText('Authenticator code')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Use a recovery code' }));
-    expect(screen.getByLabelText('Recovery code')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Recovery code'), { target: { value: 'recovery-code' } });
+    expect(screen.queryByRole('button', { name: 'Use a recovery code' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Authenticator code'), { target: { value: '123456' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
-    await waitFor(() => expect(login).toHaveBeenLastCalledWith('person@example.test', 'password', 'recovery-code'));
+    await waitFor(() => expect(login).toHaveBeenLastCalledWith('person@example.test', 'password', '123456'));
     await waitFor(() => expect(onLoginSuccess).toHaveBeenCalled());
   });
 });

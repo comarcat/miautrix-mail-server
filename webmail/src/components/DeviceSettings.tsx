@@ -16,7 +16,11 @@ export function DeviceSettings({ username: _username }: { username: string }) {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const refresh = async () => setDevices(await webmailClient.listDevices());
-  useEffect(() => { void refresh().catch((e: unknown) => setError(e instanceof Error ? e.message : t("devices.loadError"))); }, []);
+  useEffect(() => {
+    let active = true;
+    void webmailClient.listDevices().then(result => { if (active) setDevices(result); }).catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : t("devices.loadError")); });
+    return () => { active = false; };
+  }, [t]);
   const create = async () => {
     try {
       const result = await webmailClient.createDevice(name, password, code);

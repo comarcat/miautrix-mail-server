@@ -20,7 +20,11 @@ export function FolderSettings({ mailboxId }: Props) {
   const refresh = async () => {
     if (mailboxId) setFolders((await webmailClient.getFolders(mailboxId)).data);
   };
-  useEffect(() => { void refresh().catch((e: unknown) => setError(e instanceof Error ? e.message : t("settings.folderError"))); }, [mailboxId]);
+  useEffect(() => {
+    let active = true;
+    if (mailboxId) void webmailClient.getFolders(mailboxId).then(result => { if (active) setFolders(result.data); }).catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : t("settings.folderError")); });
+    return () => { active = false; };
+  }, [mailboxId, t]);
   const act = async (operation: () => Promise<unknown>) => {
     try { setError(""); await operation(); await refresh(); }
     catch (e) { setError(e instanceof Error ? e.message : t("settings.folderError")); }

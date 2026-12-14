@@ -176,5 +176,6 @@ export const en = {
   "signature.deleteTitle": "Delete signature",
   "signature.deleteConfirm": "Delete this signature?",
   "login.emailPlaceholder": "name@domain.com",
+  "login.logoAlt": "{brand} logo",
   "confirm.typeToContinue": "Type {value} to continue",
 } as const;
