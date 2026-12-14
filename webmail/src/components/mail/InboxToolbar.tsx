@@ -1,4 +1,6 @@
 import type { EmailMessage } from "../../types";
+import { useI18n } from "../../i18n";
+import { MailCheck, MoveRight } from "lucide-react";
 
 export interface InboxToolbarProps {
   onComposeClick: () => void;
@@ -7,10 +9,11 @@ export interface InboxToolbarProps {
   canWriteCurrentMailbox: boolean;
   selectedIds: string[];
   displayedMessage: EmailMessage | null;
-  handleBulkDelete: (permanent: boolean) => void;
-  onDeleteMessage: (messageId: string) => void;
   onArchiveSelected: (messageId: string) => void;
   onJunkSelected: (messageId: string) => void;
+  onMoveDisplayed: () => void;
+  onMarkDisplayedRead: (messageId: string, isRead: boolean) => void;
+  onRequestDelete: () => void;
   openFlagMenu: (messageIds: string[], x?: number, y?: number) => void;
   handlePrint: () => void;
 }
@@ -22,19 +25,22 @@ export function InboxToolbar({
   canWriteCurrentMailbox,
   selectedIds,
   displayedMessage,
-  handleBulkDelete,
-  onDeleteMessage,
   onArchiveSelected,
   onJunkSelected,
+  onMoveDisplayed,
+  onMarkDisplayedRead,
+  onRequestDelete,
   openFlagMenu,
   handlePrint,
 }: InboxToolbarProps) {
+  const { t } = useI18n();
   return (
     <div className="wm-ribbon">
       <div className="wm-ribbon-group">
         <button
           type="button"
           className="btn btn-primary"
+          disabled={!canWriteCurrentMailbox}
           style={{ padding: "6px 14px", fontSize: "14px" }}
           onClick={onComposeClick}
         >
@@ -43,15 +49,15 @@ export function InboxToolbar({
             alt=""
             style={{ width: "14px", filter: "brightness(0) invert(1)" }}
           />
-          New Message
+          {t("nav.newMessage")}
         </button>
       </div>
       <div className="wm-ribbon-group">
         <button
           type="button"
           className="wm-tool-btn"
-          title="Refresh"
-          aria-label="Refresh"
+          title={t("mail.refresh")}
+          aria-label={t("mail.refresh")}
           onClick={onRefreshMessages}
         >
           <svg
@@ -75,48 +81,66 @@ export function InboxToolbar({
           type="button"
           className="wm-tool-btn"
           disabled={!canWriteCurrentMailbox}
-          title="Delete"
-          aria-label="Delete"
+          title={t("mail.delete")}
+          aria-label={t("mail.delete")}
           onClick={() => {
-            if (selectedIds.length > 0) {
-              void handleBulkDelete(false);
-              return;
-            }
-            if (displayedMessage) onDeleteMessage(displayedMessage.id);
+            onRequestDelete();
           }}
         >
-          <img src="/images/icons/webmail/trash.png" alt="Delete" />
+          <img src="/images/icons/webmail/trash.png" alt="" />
         </button>
         <button
           type="button"
           className="wm-tool-btn"
           disabled={!canWriteCurrentMailbox}
-          title="Archive"
-          aria-label="Archive"
+          title={t("mail.archive")}
+          aria-label={t("mail.archive")}
           onClick={() =>
             displayedMessage && onArchiveSelected(displayedMessage.id)
           }
         >
-          <img src="/images/icons/webmail/archive.png" alt="Archive" />
+          <img src="/images/icons/webmail/archive.png" alt="" />
+        </button>
+        <button
+          type="button"
+          className="wm-tool-btn wm-tool-btn-labeled"
+          disabled={!canWriteCurrentMailbox || !displayedMessage}
+          title={t("mail.moveToFolder")}
+          aria-label={t("mail.moveToFolder")}
+          onClick={onMoveDisplayed}
+        >
+          <MoveRight aria-hidden="true" size={18} />
+          {t("mail.moveToFolder")}
+        </button>
+        <button
+          type="button"
+          className="wm-tool-btn wm-tool-btn-labeled"
+          disabled={!canWriteCurrentMailbox || !displayedMessage}
+          title={displayedMessage?.isUnread ? t("mail.markRead") : t("mail.markUnread")}
+          aria-label={displayedMessage?.isUnread ? t("mail.markRead") : t("mail.markUnread")}
+          onClick={() => displayedMessage && onMarkDisplayedRead(displayedMessage.id, displayedMessage.isUnread)}
+        >
+          <MailCheck aria-hidden="true" size={18} />
+          {displayedMessage?.isUnread ? t("mail.markRead") : t("mail.markUnread")}
         </button>
         <button
           type="button"
           className="wm-tool-btn"
           disabled={!canWriteCurrentMailbox}
-          title="Mark as Junk"
-          aria-label="Junk"
+          title={t("mail.junk")}
+          aria-label={t("mail.junk")}
           onClick={() =>
             displayedMessage && onJunkSelected(displayedMessage.id)
           }
         >
-          <img src="/images/icons/webmail/security.png" alt="Junk" />
+          <img src="/images/icons/webmail/security.png" alt="" />
         </button>
         <button
           type="button"
           className="wm-tool-btn"
           disabled={!canWriteCurrentMailbox}
-          title="Flag"
-          aria-label="Flag"
+          title={t("mail.flag")}
+          aria-label={t("mail.flag")}
           onClick={(event) => {
             event.stopPropagation();
             const rect = event.currentTarget.getBoundingClientRect();
@@ -136,8 +160,8 @@ export function InboxToolbar({
         <button
           type="button"
           className="wm-tool-btn"
-          title="Print"
-          aria-label="Print"
+          title={t("mail.print")}
+          aria-label={t("mail.print")}
           onClick={handlePrint}
         >
           <img src="/images/icons/webmail/print.png" alt="" />
@@ -145,8 +169,8 @@ export function InboxToolbar({
         <button
           type="button"
           className="wm-tool-btn"
-          title="Filter Rules"
-          aria-label="Filter Rules"
+          title={t("mail.filterRules")}
+          aria-label={t("mail.filterRules")}
           onClick={onOpenRulesClick}
         >
           <img src="/images/icons/webmail/settings.png" alt="" />

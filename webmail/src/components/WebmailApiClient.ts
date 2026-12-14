@@ -289,6 +289,13 @@ export class WebmailApiClient {
     }
   }
 
+  async fetchAttachmentBlob(downloadPath: string): Promise<Blob> {
+    const url = downloadPath.startsWith('/') ? downloadPath : `/${downloadPath}`;
+    const response = await this.fetchWithRefresh(url, { method: 'GET', headers: this.getDefaultHeaders() });
+    if (!response.ok) throw new Error(`Download failed (${response.status}): ${response.statusText}`);
+    return response.blob();
+  }
+
   async logout(): Promise<void> {
     try {
       await this.request('/auth/logout', { method: 'POST' });
@@ -350,7 +357,7 @@ export class WebmailApiClient {
     return res;
   }
 
-  async getMessages(mailboxId: string, folderId: string, params: { search?: string; limit?: number; cursor?: string } = {}): Promise<{ data: EmailMessage[] }> {
+  async getMessages(mailboxId: string, folderId: string, params: { search?: string; limit?: number; cursor?: string } = {}): Promise<{ data: EmailMessage[]; meta?: { nextCursor?: string | null; hasMore?: boolean; totalCount?: number } }> {
     const query = new URLSearchParams();
     query.set('folder_id', folderId);
     if (params.search) query.set('search', params.search);
@@ -374,11 +381,19 @@ export class WebmailApiClient {
       receivedAt: msg.date ?? '',
       isUnread: !msg.is_read,
       flagColor: msg.flag_color ?? msg.flagColor ?? undefined,
-      securityChecks: { spfPass: true, dkimPass: true, dmarcPass: true },
       attachments: [],
+      hasAttachments: Boolean(msg.has_attachments),
     }));
 
-    return { data: messages };
+    const rawMeta = res?.meta ?? res?.pagination ?? {};
+    return {
+      data: messages,
+      meta: {
+        nextCursor: rawMeta.next_cursor ?? rawMeta.nextCursor ?? null,
+        hasMore: rawMeta.has_more ?? rawMeta.hasMore,
+        totalCount: rawMeta.total_count ?? rawMeta.totalCount,
+      },
+    };
   }
 
   async getMessageDetail(mailboxId: string, messageId: string): Promise<{ data: EmailMessage }> {
@@ -392,6 +407,21 @@ export class WebmailApiClient {
       contentType: a.content_type ?? a.contentType ?? 'application/octet-stream',
       blobId: a.download_url ?? a.downloadUrl,
     }));
+
+    const rawSecurityChecks = d?.security_checks ?? {};
+    const securityChecks: NonNullable<EmailMessage["securityChecks"]> = {};
+    const checkFields = [
+      ["spf_pass", "spf_pass", "spfPass"],
+      ["dkim_pass", "dkim_pass", "dkimPass"],
+      ["dmarc_pass", "dmarc_pass", "dmarcPass"],
+    ] as const;
+    for (const [apiKey, directKey, resultKey] of checkFields) {
+      const hasNestedResult = Object.hasOwn(rawSecurityChecks, apiKey) && rawSecurityChecks[apiKey] != null;
+      const hasDirectResult = Object.hasOwn(d, directKey) && d[directKey] != null;
+      if (hasNestedResult || hasDirectResult) {
+        securityChecks[resultKey] = Boolean(hasNestedResult ? rawSecurityChecks[apiKey] : d[directKey]);
+      }
+    }
 
     const email: EmailMessage = {
       id: d.id,
@@ -409,7 +439,7 @@ export class WebmailApiClient {
       receivedAt: d.date,
       isUnread: !d.is_read,
       flagColor: d.flag_color ?? d.flagColor ?? undefined,
-      securityChecks: { spfPass: true, dkimPass: true, dmarcPass: true },
+      ...(Object.keys(securityChecks).length > 0 ? { securityChecks } : {}),
       attachments,
     };
 

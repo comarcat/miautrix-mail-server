@@ -1,275 +1,132 @@
+import { useState } from "react";
+import { ArrowLeft, Download, Eye, FileImage, FileText, Forward, Reply, ReplyAll } from "lucide-react";
 import type { EmailMessage } from "../../types";
 import { SanitizedMessageBody } from "../SanitizedMessageBody";
 import { webmailClient } from "../WebmailApiClient";
 import { buildBodyFallbackHtml, hydrateMessageDetail } from "./helpers";
+import { AttachmentViewer } from "./AttachmentViewer";
+import { isPreviewableAttachment } from "./attachmentTypes";
+import { useI18n } from "../../i18n";
 
 export interface ReadingPaneProps {
   displayedMessage: EmailMessage | null;
   isLoadingDetail: boolean;
   onReplyMessage: (message: EmailMessage) => void;
+  onReplyAllMessage: (message: EmailMessage) => void;
   onForwardMessage: (message: EmailMessage) => void;
+  onMobileBack: () => void;
+  canWrite: boolean;
+}
+
+function initials(name: string, email: string) {
+  return (name || email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+}
+
+function formatMessageTime(value: string, language: "en" | "es") {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat(language, { hour: "2-digit", minute: "2-digit" }).format(date);
 }
 
 export function ReadingPane({
   displayedMessage,
   isLoadingDetail,
   onReplyMessage,
+  onReplyAllMessage,
   onForwardMessage,
+  onMobileBack,
+  canWrite,
 }: ReadingPaneProps) {
+  const { t, language } = useI18n();
+  const [viewerAttachmentId, setViewerAttachmentId] = useState<string | null>(null);
+  const viewerAttachment = displayedMessage?.attachments.find((attachment) => attachment.id === viewerAttachmentId) ?? null;
+
+  if (!displayedMessage) {
+    return <main id="wm-print-email" className="reading-col !min-w-0 !flex-1 !overflow-y-auto !bg-light-surface dark:!bg-dark-surface !p-gutter-lg" aria-label={t("mail.readingPane")}>
+      <div className="flex h-full items-center justify-center text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("mail.selectMessage")}</div>
+    </main>;
+  }
+
+  const reply = async (action: (message: EmailMessage) => void) => action(await hydrateMessageDetail(displayedMessage));
+  const checks = displayedMessage.securityChecks;
+  const hasCheck = (key: "spfPass" | "dkimPass" | "dmarcPass") => typeof checks?.[key] === "boolean";
+  const recipients = [
+    displayedMessage.to.length ? `${t("mail.to")} ${displayedMessage.to.map((item) => item.email).join(", ")}` : "",
+    displayedMessage.cc?.length ? `${t("mail.cc")} ${displayedMessage.cc.map((item) => item.email).join(", ")}` : "",
+    displayedMessage.bcc?.length ? `${t("mail.bcc")} ${displayedMessage.bcc.map((item) => item.email).join(", ")}` : "",
+  ].filter(Boolean);
+
   return (
-    <main id="wm-print-email" className="reading-col" aria-label="Reading Pane">
-      {" "}
-      {displayedMessage ? (
-        <>
-          <div className="reading-header" style={{ paddingBottom: "14px" }}>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "flex-start",
-                justifyContent: "space-between",
-                gap: "12px",
-              }}
-            >
-              <h1 className="reading-title" style={{ marginBottom: "10px" }}>
-                {displayedMessage.subject}
-              </h1>
-              <div style={{ display: "flex", gap: "8px", flexShrink: 0 }}>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  style={{ padding: "6px 12px", fontSize: "13px" }}
-                  onClick={() => {
-                    void (async () => {
-                      const full = await hydrateMessageDetail(displayedMessage);
-                      onReplyMessage(full);
-                    })();
-                  }}
-                >
-                  Reply
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  style={{ padding: "6px 12px", fontSize: "13px" }}
-                  onClick={() => {
-                    void (async () => {
-                      const full = await hydrateMessageDetail(displayedMessage);
-                      onForwardMessage(full);
-                    })();
-                  }}
-                >
-                  Forward
-                </button>
-              </div>
-            </div>
-
-            <div className="sender-card">
-              <div className="sender-details">
-                <div className="sender-avatar">
-                  {(displayedMessage.from.name || displayedMessage.from.email)
-                    .split(" ")
-                    .map((n) => n[0])
-                    .join("")
-                    .substring(0, 2)
-                    .toUpperCase()}
-                </div>
-                <div>
-                  <div
-                    style={{
-                      fontWeight: 600,
-                      color: "var(--deep-navy)",
-                      fontSize: "15px",
-                      display: "flex",
-                      alignItems: "center",
-                      flexWrap: "wrap",
-                      gap: "6px",
-                    }}
-                  >
-                    {displayedMessage.from.name} &lt;
-                    {displayedMessage.from.email}&gt;
-                    {displayedMessage.securityChecks.spfPass &&
-                      displayedMessage.securityChecks.dkimPass && (
-                        <span
-                          className="security-badge"
-                          title="Verified SPF and DKIM signatures"
-                        >
-                          <svg
-                            width="12"
-                            height="12"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.5"
-                          >
-                            <polyline points="20 6 9 17 4 12"></polyline>
-                          </svg>
-                          SPF & DKIM Valid
-                        </span>
-                      )}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: "13px",
-                      color: "var(--neutral-body)",
-                    }}
-                  >
-                    To: {displayedMessage.to.map((t) => t.email).join(", ")}
-                  </div>
-                  {displayedMessage.cc && displayedMessage.cc.length > 0 && (
-                    <div
-                      style={{
-                        fontSize: "13px",
-                        color: "var(--neutral-body)",
-                      }}
-                    >
-                      Cc: {displayedMessage.cc.map((t) => t.email).join(", ")}
-                    </div>
-                  )}
-                  {displayedMessage.bcc && displayedMessage.bcc.length > 0 && (
-                    <div
-                      style={{
-                        fontSize: "13px",
-                        color: "var(--neutral-body)",
-                      }}
-                    >
-                      Bcc: {displayedMessage.bcc.map((t) => t.email).join(", ")}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div
-                style={{
-                  fontFamily: "var(--font-mono)",
-                  fontSize: "13px",
-                  color: "var(--neutral-body)",
-                }}
-              >
-                {displayedMessage.receivedAt}
-              </div>
-            </div>
+    <main id="wm-print-email" className="reading-col !min-w-0 !flex-1 !overflow-y-auto !bg-light-surface dark:!bg-dark-surface !p-gutter-md md:!p-gutter-lg" aria-label={t("mail.readingPane")}>
+      <header className="mb-gutter-lg border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-lg">
+        <div className="mb-gutter-md flex items-center justify-between gap-gutter-md">
+          <button type="button" className="wm-mobile-back inline-flex items-center gap-gutter-xs rounded px-gutter-sm py-gutter-xs text-body-md text-light-on-surface dark:text-dark-on-surface" onClick={onMobileBack}>
+            <ArrowLeft aria-hidden="true" size={18} />{t("mail.backToMessages")}
+          </button>
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-gutter-xs">
+            <button type="button" className="inline-flex min-h-9 items-center gap-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant px-gutter-sm text-label-md text-light-on-surface dark:text-dark-on-surface disabled:cursor-not-allowed disabled:opacity-50" disabled={!canWrite} onClick={() => void reply(onReplyMessage)}>
+              <Reply size={16} aria-hidden="true" />{t("mail.reply")}
+            </button>
+            <button type="button" className="inline-flex min-h-9 items-center gap-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant px-gutter-sm text-label-md text-light-on-surface dark:text-dark-on-surface disabled:cursor-not-allowed disabled:opacity-50" disabled={!canWrite} onClick={() => void reply(onReplyAllMessage)}>
+              <ReplyAll size={16} aria-hidden="true" />{t("mail.replyAll")}
+            </button>
+            <button type="button" className="inline-flex min-h-9 items-center gap-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant px-gutter-sm text-label-md text-light-on-surface dark:text-dark-on-surface disabled:cursor-not-allowed disabled:opacity-50" disabled={!canWrite} onClick={() => void reply(onForwardMessage)}>
+              <Forward size={16} aria-hidden="true" />{t("mail.forward")}
+            </button>
           </div>
-
-          {/* Attachments Section (top) */}
-          {displayedMessage.attachments.length > 0 && (
-            <div
-              style={{
-                marginBottom: "24px",
-                paddingBottom: "20px",
-                borderBottom: "1px solid var(--neutral-border)",
-              }}
-            >
-              <div
-                style={{
-                  fontWeight: 500,
-                  fontSize: "14px",
-                  color: "var(--deep-navy)",
-                  marginBottom: "12px",
-                }}
-              >
-                Attachments ({displayedMessage.attachments.length} file
-                {displayedMessage.attachments.length > 1 ? "s" : ""})
-              </div>
-              <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
-                {displayedMessage.attachments.map((att) => (
-                  <div
-                    key={att.id}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "10px",
-                      padding: "10px 16px",
-                      border: "1px solid var(--neutral-border)",
-                      borderRadius: "var(--radius-sm)",
-                      background: "var(--surface-canvas)",
-                    }}
-                  >
-                    <img
-                      src="/images/icons/webmail/attach-file.png"
-                      alt=""
-                      style={{ width: "18px", opacity: 0.7 }}
-                    />
-                    <div>
-                      <div
-                        style={{
-                          fontSize: "14px",
-                          fontWeight: 500,
-                          color: "var(--deep-navy)",
-                        }}
-                      >
-                        {att.name}
-                      </div>
-                      <div
-                        style={{
-                          fontSize: "12px",
-                          color: "var(--neutral-body)",
-                          fontFamily: "var(--font-mono)",
-                        }}
-                      >
-                        {(att.size / 1024).toFixed(0)} KB · {att.contentType}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      style={{
-                        padding: "4px 10px",
-                        fontSize: "12px",
-                        marginLeft: "12px",
-                      }}
-                      onClick={() => {
-                        // Backend provides attachment download URL as `blobId`.
-                        // Use it directly; it already includes the correct /api/v1/messages/.../attachments/... route.
-                        const downloadPath = att.blobId
-                          ? att.blobId
-                          : `/api/v1/messages/${displayedMessage.id}/attachments/${att.id}`;
-
-                        // Use in-app fetch download so the browser never navigates to the API URL.
-                        // (Also avoids exposing the API URL in address bar.)
-                        void webmailClient.downloadAttachment(
-                          downloadPath,
-                          att.name,
-                        );
-                        return;
-                      }}
-                    >
-                      Download
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Sanitized Message Body */}
-          {isLoadingDetail ? (
-            <div className="reading-body">Loading message content…</div>
-          ) : displayedMessage.bodyHtml ? (
-            <div className="reading-body">
-              <SanitizedMessageBody htmlContent={displayedMessage.bodyHtml} />
-            </div>
-          ) : (
-            <div
-              className="reading-body"
-              dangerouslySetInnerHTML={{
-                __html: buildBodyFallbackHtml(displayedMessage.bodyText),
-              }}
-            />
-          )}
-        </>
-      ) : (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            height: "100%",
-            color: "var(--neutral-body)",
-          }}
-        >
-          Select a message to view its contents
         </div>
+
+        <h1 className="!m-0 !mb-gutter-md !font-headline !text-headline-lg !font-semibold !tracking-normal !text-light-primary dark:!text-dark-primary">{displayedMessage.subject || t("mail.noSubject")}</h1>
+        <div className="flex min-w-0 items-start gap-gutter-sm">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-light-primary-container font-label text-label-md text-light-on-primary dark:bg-dark-primary-container dark:text-dark-primary">
+            {initials(displayedMessage.from.name, displayedMessage.from.email)}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-baseline gap-x-gutter-xs gap-y-0 text-title-sm text-light-on-surface dark:text-dark-on-surface">
+              <strong>{displayedMessage.from.name || displayedMessage.from.email}</strong>
+              {displayedMessage.from.name && <span className="break-all text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">&lt;{displayedMessage.from.email}&gt;</span>}
+            </div>
+            {recipients.map((recipient) => <p key={recipient} className="break-words text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{recipient}</p>)}
+          </div>
+          <time className="shrink-0 font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" dateTime={displayedMessage.receivedAt}>{formatMessageTime(displayedMessage.receivedAt, language)}</time>
+        </div>
+
+        {(hasCheck("spfPass") || hasCheck("dkimPass") || hasCheck("dmarcPass")) && (
+          <div className="mt-gutter-md flex flex-wrap gap-gutter-xs" aria-label={t("mail.authenticationResults")}>
+            {hasCheck("spfPass") && <span className={`rounded-full px-gutter-sm py-gutter-xs text-label-sm ${checks?.spfPass === true ? "bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container" : "bg-light-error-container text-light-on-error-container dark:bg-dark-error-container dark:text-dark-on-error-container"}`}>SPF: {checks?.spfPass === true ? t("mail.pass") : t("mail.fail")}</span>}
+            {hasCheck("dkimPass") && <span className={`rounded-full px-gutter-sm py-gutter-xs text-label-sm ${checks?.dkimPass === true ? "bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container" : "bg-light-error-container text-light-on-error-container dark:bg-dark-error-container dark:text-dark-on-error-container"}`}>DKIM: {checks?.dkimPass === true ? t("mail.pass") : t("mail.fail")}</span>}
+            {hasCheck("dmarcPass") && <span className={`rounded-full px-gutter-sm py-gutter-xs text-label-sm ${checks?.dmarcPass === true ? "bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container" : "bg-light-error-container text-light-on-error-container dark:bg-dark-error-container dark:text-dark-on-error-container"}`}>DMARC: {checks?.dmarcPass === true ? t("mail.pass") : t("mail.fail")}</span>}
+          </div>
+        )}
+      </header>
+
+      {displayedMessage.attachments.length > 0 && (
+        <section className="mb-gutter-lg border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-lg" aria-label={t("mail.attachmentsCount", { count: displayedMessage.attachments.length })}>
+          <h2 className="!mb-gutter-sm !text-title-sm !font-semibold !text-light-on-surface dark:!text-dark-on-surface">{t("mail.attachmentsCount", { count: displayedMessage.attachments.length })}</h2>
+          <ul className="grid grid-cols-1 gap-gutter-sm sm:grid-cols-2">
+            {displayedMessage.attachments.map((attachment) => {
+              const previewable = isPreviewableAttachment(attachment);
+              const Icon = attachment.contentType.toLowerCase().startsWith("image/") ? FileImage : FileText;
+              const path = attachment.blobId || `/api/v1/messages/${displayedMessage.id}/attachments/${attachment.id}`;
+              return <li key={attachment.id} className="flex min-w-0 items-center gap-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low p-gutter-sm">
+                <Icon aria-hidden="true" size={20} className="shrink-0 text-light-primary dark:text-dark-primary" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-body-sm font-semibold text-light-on-surface dark:text-dark-on-surface" title={attachment.name}>{attachment.name}</p>
+                  <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{(attachment.size / 1024).toFixed(0)} KB · {attachment.contentType}</p>
+                </div>
+                {previewable ? <button type="button" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded text-light-primary hover:bg-light-surface-container dark:text-dark-primary dark:hover:bg-dark-surface-container" aria-label={`${t("mail.preview")} ${attachment.name}`} onClick={() => setViewerAttachmentId(attachment.id)}><Eye size={18} /></button>
+                  : <button type="button" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded text-light-primary hover:bg-light-surface-container dark:text-dark-primary dark:hover:bg-dark-surface-container" aria-label={`${t("mail.download")} ${attachment.name}`} onClick={() => void webmailClient.downloadAttachment(path, attachment.name)}><Download size={18} /></button>}
+              </li>;
+            })}
+          </ul>
+        </section>
       )}
+
+      {isLoadingDetail ? <div className="py-gutter-lg text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-live="polite">{t("mail.loadingMessage")}</div>
+        : displayedMessage.bodyHtml ? <div className="reading-body !min-w-0 !bg-transparent"><SanitizedMessageBody key={displayedMessage.id} htmlContent={displayedMessage.bodyHtml} /></div>
+          : <div className="reading-body !min-w-0 !bg-transparent" dangerouslySetInnerHTML={{ __html: buildBodyFallbackHtml(displayedMessage.bodyText) }} />}
+
+      {viewerAttachment && <AttachmentViewer message={displayedMessage} attachment={viewerAttachment} onClose={() => setViewerAttachmentId(null)} onSelect={(next) => setViewerAttachmentId(next.id)} />}
     </main>
   );
 }

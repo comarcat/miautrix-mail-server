@@ -71,14 +71,15 @@ export interface EmailMessage {
   isUnread: boolean;
   isFlagged?: boolean;
   flagColor?: 'red' | 'blue' | 'green' | 'orange' | 'purple';
-  securityChecks: {
-    spfPass: boolean;
-    dkimPass: boolean;
-    dmarcPass: boolean;
+  securityChecks?: {
+    spfPass?: boolean;
+    dkimPass?: boolean;
+    dmarcPass?: boolean;
     tlsVersion?: string;
     spamScore?: number;
   };
   attachments: EmailAttachment[];
+  hasAttachments?: boolean;
   rawHeaders?: string;
 }
 
@@ -96,6 +97,7 @@ export interface RawEmailMessage {
   size_bytes: number;
   flag_color?: 'red' | 'blue' | 'green' | 'orange' | 'purple' | null;
   flagColor?: 'red' | 'blue' | 'green' | 'orange' | 'purple' | null;
+  has_attachments?: boolean;
 }
 
 export interface Contact {

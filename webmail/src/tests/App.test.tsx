@@ -132,7 +132,6 @@ describe('Webmail SPA UI Flow', () => {
           bodyHtml: '<p>Security audit summary</p>',
           receivedAt: '2026-09-18T10:00:00Z',
           isUnread: true,
-          securityChecks: { spfPass: true, dkimPass: true, dmarcPass: true },
           attachments: [],
         } as any],
       });
@@ -179,7 +178,7 @@ describe('Webmail SPA UI Flow', () => {
       const readingPane = screen.getByRole('main', { name: /reading pane/i });
       expect(readingPane.textContent).toContain('Miautrix Security Ops');
       expect(readingPane.textContent).toContain('security@miautrix.org');
-      expect(readingPane.textContent).toContain('SPF & DKIM Valid');
+      expect(readingPane.textContent).not.toContain('SPF & DKIM Valid');
       expect(readingPane.textContent).toContain('To: alex.vance@miautrix.org');
     });
 
@@ -200,7 +199,7 @@ describe('Webmail SPA UI Flow', () => {
       });
       render(<App />);
       await screen.findByRole('status');
-      expect(screen.getByText('A new version is available')).toBeInTheDocument();
+      expect(await screen.findByText('A new version is available')).toBeInTheDocument();
       fireEvent(window, new Event('focus'));
       await waitFor(() => expect(versionSpy).toHaveBeenCalledTimes(2));
     });
@@ -230,7 +229,7 @@ describe('Webmail SPA UI Flow', () => {
       fireEvent.click(inboxLinks[inboxLinks.length - 1]);
       fireEvent.contextMenu(screen.getByRole('link', { name: /Shared custom/ }));
       expect(screen.queryByRole('dialog', { name: /personal folder/i })).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: '+' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Create personal folder' }));
       expect(screen.getByRole('dialog', { name: /create personal folder/i })).toBeInTheDocument();
       fireEvent.change(screen.getByLabelText(/folder name/i), { target: { value: 'System Notifications' } });
       fireEvent.click(screen.getByRole('button', { name: 'Create' }));
@@ -257,7 +256,7 @@ describe('Webmail SPA UI Flow', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
       await waitFor(() => expect(deleteFolder).toHaveBeenCalledWith('primary', 'personal-created'));
       createFolder.mockRejectedValueOnce(new Error('Duplicate folder name'));
-      fireEvent.click(screen.getByRole('button', { name: '+' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Create personal folder' }));
       fireEvent.change(screen.getByLabelText(/folder name/i), { target: { value: 'System Notifications' } });
       fireEvent.click(screen.getByRole('button', { name: 'Create' }));
       expect(await screen.findByRole('alert')).toHaveTextContent('Duplicate folder name');
@@ -267,6 +266,51 @@ describe('Webmail SPA UI Flow', () => {
       expect(text.indexOf('Personal Folders')).toBeLessThan(text.indexOf('Shared Mailboxes'));
       expect(text).toContain('Shared custom');
       expect(text).toContain('Ask an admin to move or delete this folder');
+    });
+
+    it('shows the read-only shared mailbox badge and disables writing actions', async () => {
+      vi.spyOn(webmailClient, 'getMailboxes').mockResolvedValue({ data: [
+        { id: 'primary', address: 'alex.vance@miautrix.org', kind: 'user' } as any,
+        { id: 'readonly', address: 'archive@miautrix.org', kind: 'shared', accessLevel: 'read' } as any,
+      ] });
+      vi.spyOn(webmailClient, 'getFolders').mockImplementation(async (mailboxId) => ({ data: [
+        { id: mailboxId === 'primary' ? 'primary-inbox' : 'readonly-inbox', name: 'Inbox', role: 'inbox' },
+      ] as any }));
+      render(<App />);
+      await screen.findByText('Read only');
+      const inboxLinks = await screen.findAllByRole('link', { name: 'Inbox' });
+      fireEvent.click(inboxLinks[inboxLinks.length - 1]);
+      await waitFor(() => expect(document.querySelector('.wm-ribbon .btn-primary')).toBeDisabled());
+      expect(screen.getByRole('button', { name: 'Reply' })).toBeDisabled();
+    });
+
+    it('opens a message in the mobile reader and returns to the list', async () => {
+      vi.spyOn(webmailClient, 'markRead').mockResolvedValue({ data: true });
+      render(<App />);
+      await screen.findAllByText('Quarterly TLS & Security Audit Completed');
+      const messageRow = document.querySelector('.msg-item');
+      expect(messageRow).not.toBeNull();
+      fireEvent.click(messageRow!);
+      await waitFor(() => expect(document.querySelector('.inbox-grid')).toHaveClass('is-mobile-reading'));
+      fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
+      await waitFor(() => expect(document.querySelector('.inbox-grid')).not.toHaveClass('is-mobile-reading'));
+    });
+
+    it('moves a selected message to a real folder from the bulk move dialog', async () => {
+      vi.spyOn(webmailClient, 'getFolders').mockResolvedValue({ data: [
+        { id: 'inbox', name: 'Inbox', role: 'inbox' },
+        { id: 'archive', name: 'Archive', role: 'archive' },
+      ] as any });
+      const moveMessage = vi.spyOn(webmailClient, 'moveMessage').mockResolvedValue({ data: true });
+      render(<App />);
+      await screen.findAllByText('Quarterly TLS & Security Audit Completed');
+      const checkbox = await screen.findByRole('checkbox', { name: 'Select all messages' });
+      fireEvent.click(checkbox);
+      await screen.findByText('1 selected');
+      fireEvent.click(within(screen.getByRole('toolbar', { name: 'Bulk actions' })).getByRole('button', { name: 'Move to folder' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Move to folder' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Archive' }));
+      await waitFor(() => expect(moveMessage).toHaveBeenCalledWith('mb1', 'm1', 'archive'));
     });
 
     it('navigates to Compose view when New Message is clicked', async () => {

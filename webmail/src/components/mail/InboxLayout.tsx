@@ -1,4 +1,4 @@
-import type { RegionProps } from "./types";
-export function InboxLayout({ children }: RegionProps) {
-  return <div className="inbox-grid">{children}</div>;
+import type { ReactNode } from "react";
+export function InboxLayout({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <div className={`inbox-grid ${className}`}>{children}</div>;
 }

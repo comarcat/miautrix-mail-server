@@ -10,6 +10,7 @@ import type {
   SendIdentity,
 } from "./types";
 import { InboxView } from "./components/InboxView";
+import { getReplyAllRecipients } from "./components/mail/replyRecipients";
 import {
   ComposerView,
   type ComposeInitialState,
@@ -27,6 +28,7 @@ import { I18nProvider } from "./i18n";
 import { useI18n } from "./i18n";
 import { brand } from "./brand";
 import { ComposerScreenshotMock } from "./dev/ComposerScreenshotMock";
+import { installE2ScreenshotMock } from "./dev/e2ScreenshotMock";
 
 const folderIconMap: Record<string, string> = {
   inbox: "inbox.png",
@@ -284,6 +286,16 @@ const AppContent: React.FC = () => {
 
   useEffect(() => {
     const initAuth = async () => {
+      if (installE2ScreenshotMock()) {
+        const screenshotEmail = "alex@miautrix.example";
+        setCurrentUserEmail(screenshotEmail);
+        setCurrentUserId("e2-screenshot-user");
+        setCurrentUserRoles(["user"]);
+        setIsAuthenticated(true);
+        await loadAppData(screenshotEmail);
+        setIsInitializing(false);
+        return;
+      }
       const token = webmailClient.getToken();
       if (!token) {
         setIsAuthenticated(false);
@@ -469,6 +481,27 @@ const AppContent: React.FC = () => {
       subject: /^re:/i.test(message.subject)
         ? message.subject
         : `Re: ${message.subject}`,
+      body: quoteMessage(message),
+      bodyHtml: `<div><br></div>${quoteMessageHtml(message)}`,
+    });
+    setActiveTab("compose");
+  };
+
+  const handleReplyAllMessage = (message: EmailMessage) => {
+    const ownAddresses = composerAccounts.map((identity) => identity.address);
+    const recipients = getReplyAllRecipients(message, ownAddresses);
+    const replyFrom = ownAddresses.find((address) =>
+      [
+        ...message.to.map((recipient) => recipient.email),
+        ...(message.cc ?? []).map((recipient) => recipient.email),
+      ].some((recipient) => recipient.toLowerCase() === address.toLowerCase()),
+    );
+    setComposeInitialState({
+      mode: "reply",
+      fromAddress: replyFrom,
+      to: recipients.to.join(", "),
+      cc: recipients.cc.join(", "),
+      subject: /^re:/i.test(message.subject) ? message.subject : `Re: ${message.subject}`,
       body: quoteMessage(message),
       bodyHtml: `<div><br></div>${quoteMessageHtml(message)}`,
     });
@@ -772,6 +805,8 @@ const AppContent: React.FC = () => {
       if (refreshTimerRef.current) clearInterval(refreshTimerRef.current);
       refreshTimerRef.current = null;
     };
+    // Keep the interval listener bound to the current mailbox and folder values.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeFolderId, selectedMailboxAccount]);
 
   const getPrimaryMailboxId = () =>
@@ -1056,6 +1091,7 @@ const AppContent: React.FC = () => {
           onOpenRulesClick={() => setActiveTab("rules")}
           onRefreshMessages={handleRefreshMessages}
           onReplyMessage={handleReplyMessage}
+          onReplyAllMessage={handleReplyAllMessage}
           onForwardMessage={handleForwardMessage}
           onEditDraft={handleEditDraft}
           onMarkRead={handleMarkRead}
@@ -1146,3 +1182,5 @@ export const App: React.FC = () => (
   </I18nProvider>
 );
 export default App;
+
+

@@ -11,15 +11,19 @@ import {
 import { PreferencesContext } from "./context";
 
 function readLanguage(): Language {
+  if (import.meta.env.DEV && new URLSearchParams(window.location.search).get("mock") === "e2") {
+    const previewLanguage = new URLSearchParams(window.location.search).get("lang");
+    if (previewLanguage === "es" || previewLanguage === "en") return previewLanguage;
+  }
   const saved = localStorage.getItem(languageStorageKey);
   return saved === "es" || saved === "en" ? saved : detectLanguage();
 }
 
 function readTheme(): Theme {
   if (import.meta.env.DEV) {
-    const previewTheme = new URLSearchParams(window.location.search).get(
-      "e1-theme",
-    );
+    const query = new URLSearchParams(window.location.search);
+    const previewTheme = query.get("e1-theme") ??
+      (query.get("mock") === "e2" ? query.get("theme") : null);
     if (previewTheme === "light" || previewTheme === "dark")
       return previewTheme;
   }

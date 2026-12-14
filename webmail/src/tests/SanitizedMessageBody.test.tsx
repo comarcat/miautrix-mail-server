@@ -1,6 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import { SanitizedMessageBody, sanitizeEmailHtml } from '../components/SanitizedMessageBody';
+import { SanitizedMessageBody } from '../components/SanitizedMessageBody';
+import { sanitizeEmailHtml } from '../components/mail/sanitizeEmailHtml';
 
 describe('SanitizedMessageBody isolation', () => {
   it('renders sanitized content in a sandboxed iframe without scripts', () => {
@@ -22,6 +23,24 @@ describe('SanitizedMessageBody isolation', () => {
     Object.defineProperty(doc.body, 'scrollHeight', { configurable: true, value: 120 });
     fireEvent.load(frame);
     expect(frame.style.height).toBe('184px');
+  });
+
+  it('uses light and dark canvas defaults for unstyled email bodies', () => {
+    localStorage.setItem('miautrix.theme', 'light');
+    const { getByTestId, rerender } = render(<SanitizedMessageBody htmlContent="<p>Unstyled message</p>" />);
+    expect(getByTestId('sanitized-email-body').getAttribute('srcdoc')).toContain('background-color:#f8f9ff;color:#0b1c30');
+
+    localStorage.setItem('miautrix.theme', 'dark');
+    rerender(<SanitizedMessageBody htmlContent="<p>Unstyled message</p>" />);
+    expect(getByTestId('sanitized-email-body').getAttribute('srcdoc')).toContain('background-color:#031427;color:#d3e4fe');
+  });
+
+  it('preserves explicit foreground and background styles in email content', () => {
+    localStorage.setItem('miautrix.theme', 'dark');
+    render(<SanitizedMessageBody htmlContent={'<p style="background-color:#ffffff;color:#102030">Styled message</p>'} />);
+    const srcdoc = screen.getByTestId('sanitized-email-body').getAttribute('srcdoc') ?? '';
+    expect(srcdoc).toContain('background-color:#031427;color:#d3e4fe');
+    expect(srcdoc).toContain('style="background-color:#ffffff;color:#102030"');
   });
 
   it('blocks remote images by default and allows them only after the user action', () => {
