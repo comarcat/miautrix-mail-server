@@ -4,7 +4,7 @@ import { webmailClient } from "../WebmailApiClient";
 
 const PAGE_SIZE = 50;
 
-export function useMessagePages(mailboxId: string, folderId: string, initialMessages: EmailMessage[] = []) {
+export function useMessagePages(mailboxId: string, folderId: string, initialMessages: EmailMessage[] = [], search = "") {
   const [messages, setMessages] = useState<EmailMessage[]>(initialMessages);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
@@ -12,12 +12,12 @@ export function useMessagePages(mailboxId: string, folderId: string, initialMess
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(false);
 
-  const loadFirst = useCallback(async () => {
+  const loadFirst = useCallback(async (query = search) => {
     if (!mailboxId || !folderId) return;
     setLoading(true);
     setError(false);
     try {
-      const page = await webmailClient.getMessages(mailboxId, folderId, { limit: PAGE_SIZE });
+      const page = await webmailClient.getMessages(mailboxId, folderId, { limit: PAGE_SIZE, search: query || undefined });
       setMessages(page.data);
       setNextCursor(page.meta?.nextCursor ?? null);
       setHasMore(Boolean(page.meta?.hasMore));
@@ -26,15 +26,18 @@ export function useMessagePages(mailboxId: string, folderId: string, initialMess
     } finally {
       setLoading(false);
     }
-  }, [mailboxId, folderId]);
+  }, [mailboxId, folderId, search]);
 
-  useEffect(() => { void loadFirst(); }, [loadFirst]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void loadFirst(search); }, 250);
+    return () => window.clearTimeout(timer);
+  }, [loadFirst, search]);
 
   const loadMore = useCallback(async () => {
     if (!mailboxId || !folderId || !hasMore || !nextCursor || loadingMore) return;
     setLoadingMore(true);
     try {
-      const page = await webmailClient.getMessages(mailboxId, folderId, { limit: PAGE_SIZE, cursor: nextCursor });
+      const page = await webmailClient.getMessages(mailboxId, folderId, { limit: PAGE_SIZE, cursor: nextCursor, search: search || undefined });
       setMessages((current) => [...current, ...page.data.filter((item) => !current.some((old) => old.id === item.id))]);
       setNextCursor(page.meta?.nextCursor ?? null);
       setHasMore(Boolean(page.meta?.hasMore));
@@ -43,7 +46,7 @@ export function useMessagePages(mailboxId: string, folderId: string, initialMess
     } finally {
       setLoadingMore(false);
     }
-  }, [mailboxId, folderId, hasMore, nextCursor, loadingMore]);
+  }, [mailboxId, folderId, hasMore, nextCursor, loadingMore, search]);
 
   return { messages, loading, loadingMore, error, hasMore, loadMore, reload: loadFirst };
 }

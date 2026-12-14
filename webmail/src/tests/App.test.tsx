@@ -129,7 +129,6 @@ describe('Webmail SPA UI Flow', () => {
           bodyHtml: '<p>Security audit summary</p>',
           receivedAt: '2026-09-18T10:00:00Z',
           isUnread: true,
-          securityChecks: { spfPass: true, dkimPass: true, dmarcPass: true },
           attachments: [],
         } as any],
       });
@@ -176,7 +175,7 @@ describe('Webmail SPA UI Flow', () => {
       const readingPane = screen.getByRole('main', { name: /reading pane/i });
       expect(readingPane.textContent).toContain('Miautrix Security Ops');
       expect(readingPane.textContent).toContain('security@miautrix.org');
-      expect(readingPane.textContent).toContain('SPF & DKIM Valid');
+      expect(readingPane.textContent).not.toContain('SPF & DKIM Valid');
       expect(readingPane.textContent).toContain('To: alex.vance@miautrix.org');
     });
 

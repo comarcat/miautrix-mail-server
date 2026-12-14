@@ -61,4 +61,5 @@ export const es = {
   "mail.messagesLoadError": "No se pudieron cargar los mensajes.",
   "mail.noMessages": "No hay mensajes en esta carpeta",
   "mail.hasAttachment": "Tiene adjuntos",
+  "mail.searchFolder": "Buscando en esta carpeta",
 } as const;

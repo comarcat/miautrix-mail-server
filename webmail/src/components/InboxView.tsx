@@ -82,6 +82,13 @@ interface InboxViewProps {
   quotaBytes?: number;
 }
 
+function HighlightedText({ text, query }: { text: string; query: string }) {
+  const term = query.trim();
+  if (!term) return <>{text}</>;
+  const pieces = text.split(new RegExp(`(${term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "ig"));
+  return <>{pieces.map((piece, index) => piece.toLocaleLowerCase() === term.toLocaleLowerCase() ? <mark key={`${index}-${piece}`}>{piece}</mark> : piece)}</>;
+}
+
 export const InboxView: React.FC<InboxViewProps> = ({
   mailboxes,
   sharedMailboxGroups,
@@ -116,10 +123,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
   quotaBytes = 0,
 }) => {
   const { t } = useI18n();
-  const page = useMessagePages(currentMailboxId, currentFolderId, messages);
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const page = useMessagePages(currentMailboxId, currentFolderId, messages, searchQuery.trim());
   const listMessages = page.messages;
   const [selectedMessageId, setSelectedMessageId] = useState<string>(messages[0]?.id || "");
-  const [searchQuery, setSearchQuery] = useState<string>("");
 
   // Multi-select: ids currently ticked, plus the anchor row for shift-click ranges.
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -182,23 +189,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  const filteredMessages = listMessages.filter((msg) => {
-    // The active folder is paged by useMessagePages; search filtering is layered separately.
-    // Every field is coerced: list payloads are untrusted JSON and optional
-    // fields (notably `snippet`, from `preview`) can be absent at runtime.
-    const query = searchQuery.trim().toLowerCase();
-    if (!query) return true;
-
-    const haystack = [
-      msg.subject,
-      msg.from?.name,
-      msg.from?.email,
-      msg.snippet,
-    ];
-    return haystack.some((field) =>
-      (field ?? "").toLowerCase().includes(query),
-    );
-  });
+  const filteredMessages = listMessages;
 
   const currentMessage =
     listMessages.find((m) => m.id === selectedMessageId) || filteredMessages[0];
@@ -1094,6 +1085,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
               onClick={(e) => e.stopPropagation()}
               aria-label="Select all messages"
             />
+            {searchQuery.trim() && <span className="wm-search-scope">{t("mail.searchFolder")}</span>}
             <input
               className="input-base"
               type="text"
@@ -1282,7 +1274,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                               opacity: msg.isUnread ? 1 : 0.7,
                             }}
                           />
-                          <span>{msg.subject}</span>
+                          <span><HighlightedText text={msg.subject} query={searchQuery} /></span>
                           {msg.hasAttachments && <Paperclip aria-label={t("mail.hasAttachment")} size={14} />}
                         </div>
                         <div
@@ -1292,7 +1284,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                             fontFamily: "var(--font-mono)",
                           }}
                         >
-                          {clampSnippet(msg.snippet || "", 100)}
+                          <HighlightedText text={clampSnippet(msg.snippet || "", 100)} query={searchQuery} />
                         </div>
                       </div>
                     </div>

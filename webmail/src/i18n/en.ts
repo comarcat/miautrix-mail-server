@@ -60,4 +60,5 @@ export const en = {
   "mail.messagesLoadError": "Could not load messages.",
   "mail.noMessages": "No messages in this folder",
   "mail.hasAttachment": "Has attachment",
+  "mail.searchFolder": "Searching this folder",
 } as const;

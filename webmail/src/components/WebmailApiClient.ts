@@ -374,7 +374,7 @@ export class WebmailApiClient {
       receivedAt: msg.date ?? '',
       isUnread: !msg.is_read,
       flagColor: msg.flag_color ?? msg.flagColor ?? undefined,
-      securityChecks: { spfPass: true, dkimPass: true, dmarcPass: true },
+      securityChecks: { spfPass: false, dkimPass: false, dmarcPass: false },
       attachments: [],
       hasAttachments: Boolean(msg.has_attachments),
     }));
@@ -418,7 +418,11 @@ export class WebmailApiClient {
       receivedAt: d.date,
       isUnread: !d.is_read,
       flagColor: d.flag_color ?? d.flagColor ?? undefined,
-      securityChecks: { spfPass: true, dkimPass: true, dmarcPass: true },
+      securityChecks: {
+        spfPass: Boolean(d.security_checks?.spf_pass ?? d.spf_pass),
+        dkimPass: Boolean(d.security_checks?.dkim_pass ?? d.dkim_pass),
+        dmarcPass: Boolean(d.security_checks?.dmarc_pass ?? d.dmarc_pass),
+      },
       attachments,
     };
 

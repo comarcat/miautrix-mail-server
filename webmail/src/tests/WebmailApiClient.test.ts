@@ -36,6 +36,19 @@ describe('WebmailApiClient session authentication', () => {
     expect((fetchMock.mock.calls[0][1]?.headers as Record<string, string>).Authorization).toBe('Bearer sieve-access');
   });
 
+  it('sends folder, server search, page size, and cursor to the message API', async () => {
+    localStorage.setItem('miautrix_webmail_token', 'mail-access');
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      status: 200,
+      ok: true,
+      json: async () => ({ data: [], meta: { next_cursor: 'next', has_more: true } }),
+    } as Response);
+    const client = new WebmailApiClient('http://test/api/v1');
+    const page = await client.getMessages('mb-1', 'folder-1', { search: 'invoice', limit: 25, cursor: 'after' });
+    expect(fetchMock.mock.calls[0][0]).toBe('http://test/api/v1/mailboxes/mb-1/messages?folder_id=folder-1&search=invoice&limit=25&cursor=after');
+    expect(page.meta).toEqual({ nextCursor: 'next', hasMore: true, totalCount: undefined });
+  });
+
   it('uses bearer auth and refresh retry for attachment downloads', async () => {
     localStorage.setItem('miautrix_webmail_token', 'old-access');
     localStorage.setItem('miautrix_webmail_refresh_token', 'old-refresh');

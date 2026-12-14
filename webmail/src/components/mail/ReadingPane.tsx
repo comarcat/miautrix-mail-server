@@ -87,8 +87,8 @@ export function ReadingPane({
                   >
                     {displayedMessage.from.name} &lt;
                     {displayedMessage.from.email}&gt;
-                    {displayedMessage.securityChecks.spfPass &&
-                      displayedMessage.securityChecks.dkimPass && (
+                    {displayedMessage.securityChecks?.spfPass &&
+                      displayedMessage.securityChecks?.dkimPass && (
                         <span
                           className="security-badge"
                           title="Verified SPF and DKIM signatures"
