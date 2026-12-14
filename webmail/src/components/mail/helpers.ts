@@ -1,5 +1,53 @@
 import type { EmailMessage, Mailbox } from "../../types";
+import type { Language } from "../../i18n";
 import { webmailClient } from "../WebmailApiClient";
+
+export interface MessageDateGroup {
+  key: string;
+  label: string;
+  items: EmailMessage[];
+}
+
+/** Group adjacent messages by local calendar day using the active UI locale. */
+export function groupMessagesByDate(
+  messages: EmailMessage[],
+  language: Language,
+  todayLabel: string,
+  yesterdayLabel: string,
+  now = new Date(),
+): MessageDateGroup[] {
+  const dayKey = (value: string) => {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  };
+  const today = dayKey(now.toISOString());
+  const yesterdayDate = new Date(now);
+  yesterdayDate.setDate(now.getDate() - 1);
+  const yesterday = dayKey(yesterdayDate.toISOString());
+  const groups: MessageDateGroup[] = [];
+
+  for (const message of messages) {
+    const key = dayKey(message.receivedAt);
+    if (!key) {
+      groups.push({ key: "", label: "", items: [message] });
+      continue;
+    }
+    const last = groups.at(-1);
+    if (last?.key === key) {
+      last.items.push(message);
+      continue;
+    }
+    const date = new Date(message.receivedAt);
+    const label = key === today
+      ? todayLabel
+      : key === yesterday
+        ? yesterdayLabel
+        : date.toLocaleDateString(language, { month: "short", day: "2-digit", year: "numeric" });
+    groups.push({ key, label, items: [message] });
+  }
+  return groups;
+}
 
 export const FLAG_COLORS = [
   "red",

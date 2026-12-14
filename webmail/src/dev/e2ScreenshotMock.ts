@@ -31,6 +31,7 @@ export function installE2ScreenshotMock() {
   const query = new URLSearchParams(location.search);
   document.documentElement.classList.toggle("dark", query.get("theme") === "dark");
   localStorage.setItem("miautrix.lang", query.get("lang") === "es" ? "es" : "en");
+  localStorage.setItem("miautrix.theme", query.get("theme") === "dark" ? "dark" : "light");
 
   window.fetch = async (input: RequestInfo | URL) => {
     const url = new URL(String(input), location.origin);

@@ -20,6 +20,7 @@ import {
   FLAG_COLORS,
   formatBytes,
   formatReceivedAt,
+  groupMessagesByDate,
   hydrateMessageDetail,
   LIST_WIDTH_DEFAULT,
   LIST_WIDTH_MIN,
@@ -124,7 +125,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
   quotaUsedBytes = 0,
   quotaBytes = 0,
 }) => {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const flagTranslationKeys: Record<FlagColor, "mail.flagColor.red" | "mail.flagColor.blue" | "mail.flagColor.green" | "mail.flagColor.orange" | "mail.flagColor.purple"> = {
     red: "mail.flagColor.red",
     blue: "mail.flagColor.blue",
@@ -206,55 +207,12 @@ export const InboxView: React.FC<InboxViewProps> = ({
   const currentMessage =
     listMessages.find((m) => m.id === selectedMessageId) || filteredMessages[0];
 
-  const pad2 = (n: number) => String(n).padStart(2, "0");
-
-  const getLocalDayKey = (iso: string) => {
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return "";
-    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-  };
-
-  const getDateGroupLabel = (iso: string) => {
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return "";
-
-    const now = new Date();
-    const todayKey = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
-
-    const y = new Date(now);
-    y.setDate(now.getDate() - 1);
-    const yesterdayKey = `${y.getFullYear()}-${pad2(y.getMonth() + 1)}-${pad2(y.getDate())}`;
-
-    const key = getLocalDayKey(iso);
-    if (!key) return "";
-    if (key === todayKey) return t("mail.today");
-    if (key === yesterdayKey) return t("mail.yesterday");
-
-    return d.toLocaleDateString(undefined, {
-      month: "short",
-      day: "2-digit",
-      year: "numeric",
-    });
-  };
-
-  const dateGroupedMessages = filteredMessages.reduce<
-    Array<{ key: string; label: string; items: EmailMessage[] }>
-  >((acc, msg) => {
-    const key = getLocalDayKey(msg.receivedAt);
-    if (!key) {
-      // Fallback: no grouping for invalid dates.
-      acc.push({ key: "", label: "", items: [msg] });
-      return acc;
-    }
-
-    const last = acc[acc.length - 1];
-    if (last && last.key === key) {
-      last.items.push(msg);
-    } else {
-      acc.push({ key, label: getDateGroupLabel(msg.receivedAt), items: [msg] });
-    }
-    return acc;
-  }, []);
+  const dateGroupedMessages = groupMessagesByDate(
+    filteredMessages,
+    language,
+    t("mail.today"),
+    t("mail.yesterday"),
+  );
 
   const flagGroupedMessages = [
     ...FLAG_COLORS.map((color) => ({
@@ -1150,7 +1108,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                             e,
                           )
                         }
-                        aria-label={`Select ${msg.from.email}`}
+                        aria-label={t("mail.selectMessageBySender", { sender: msg.from.email })}
                       />
                       <div
                         role="listitem"
@@ -1275,7 +1233,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
           aria-valuemin={LIST_WIDTH_MIN}
           aria-valuemax={maxListWidth()}
           tabIndex={0}
-          title="Drag to resize · double-click to reset"
+          title={t("mail.resizeMessageListHint")}
           onPointerDown={handleResizerPointerDown}
           onPointerMove={handleResizerPointerMove}
           onPointerUp={handleResizerPointerUp}
@@ -1316,10 +1274,9 @@ export const InboxView: React.FC<InboxViewProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="wm-context-empty">
-              Flag{" "}
               {flagMenu.messageIds.length > 1
-                ? `${flagMenu.messageIds.length} messages`
-                : "message"}
+                ? t("mail.flagMenuTitle", { count: flagMenu.messageIds.length })
+                : t("mail.flagMenuTitleSingle")}
             </div>
             {FLAG_COLORS.map((color) => (
               <div
@@ -1347,7 +1304,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
               role="menuitem"
               onClick={() => void applyFlag(null)}
             >
-              Clear Flag
+              {t("mail.clearFlag")}
             </div>
           </div>
         )}
@@ -1589,7 +1546,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                         ).then(clearSelection);
                       }}
                     >
-                      Clear Flag
+                      {t("mail.clearFlag")}
                     </div>
                   </div>
                 </div>
