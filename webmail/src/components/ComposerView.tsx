@@ -5,6 +5,7 @@ import { ContactPickerDialog } from './ContactPickerDialog';
 import { webmailClient } from './WebmailApiClient';
 import { ConfirmDialog } from './common/ConfirmDialog';
 import { RecipientChips } from './compose/RecipientChips';
+import { useI18n } from '../i18n';
 
 interface ComposerAccount { id: string; mailboxId?: string; address: string; name?: string }
 export interface ComposeInitialState {
@@ -47,6 +48,7 @@ const insertSignatureBeforeQuote = (html: string, signature?: MailSignature | nu
 };
 
 export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAccountId, initialState, contacts = [], onDiscardClick, onSendClick, onSent }) => {
+  const { t } = useI18n();
   const initialFromId = initialState?.fromAddress
     ? accounts.find((account) => account.address.toLowerCase() === initialState.fromAddress?.toLowerCase())?.id
       ?? defaultAccountId
@@ -61,6 +63,7 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
   const [contactPickerTarget, setContactPickerTarget] = useState<'to' | 'cc' | 'bcc' | null>(null);
   const [subject, setSubject] = useState(initialState?.subject ?? '');
   const [bodyHtml, setBodyHtml] = useState(initialState?.bodyHtml ?? textToHtml(initialState?.body ?? ''));
+  const [plainMode, setPlainMode] = useState(false);
   const [draftId, setDraftId] = useState<string | null>(initialState?.draftId ?? null);
   const [status, setStatus] = useState('Draft not saved yet');
   const [signatures, setSignatures] = useState<MailSignature[]>([]);
@@ -165,7 +168,7 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
   const saveDraft = async () => {
     if (!selectedAccount) return null;
     const html = finalHtml();
-    const res = await webmailClient.upsertDraft(selectedAccount.mailboxId ?? selectedAccount.id, { draftId, from: fromAddress || selectedAccount.address, to, cc, bcc, subject: subject || '(No Subject)', body: htmlToText(html), bodyHtml: html });
+    const res = await webmailClient.upsertDraft(selectedAccount.mailboxId ?? selectedAccount.id, { draftId, from: fromAddress || selectedAccount.address, to, cc, bcc, subject: subject || '(No Subject)', body: htmlToText(html), bodyHtml: plainMode ? undefined : html });
     const result = (res as any)?.data ?? res;
     const id = result?.draftId ?? result?.draft_id;
     if (id) setDraftId(id);
@@ -468,12 +471,12 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
       const draftIdToUse = draftId ?? id;
       if (!draftIdToUse) {
         // Fallback: send via old path if server didn't return a draft id.
-        await onSendClick({ mailboxId: selectedAccount.mailboxId ?? selectedAccount.id, from: fromAddress || selectedAccount.address, to, cc, bcc, subject, body: text, bodyHtml: html });
+        await onSendClick({ mailboxId: selectedAccount.mailboxId ?? selectedAccount.id, from: fromAddress || selectedAccount.address, to, cc, bcc, subject, body: text, bodyHtml: plainMode ? undefined : html });
       } else {
         if (pendingAttachmentsRef.current.length && !isUploadingAttachments) {
           await uploadPendingAttachments(draftIdToUse);
         }
-        await webmailClient.sendDraft(selectedAccount.mailboxId ?? selectedAccount.id, draftIdToUse, { from: fromAddress || selectedAccount.address, to, cc, bcc, subject: subject || '(No Subject)', body: text, bodyHtml: html });
+        await webmailClient.sendDraft(selectedAccount.mailboxId ?? selectedAccount.id, draftIdToUse, { from: fromAddress || selectedAccount.address, to, cc, bcc, subject: subject || '(No Subject)', body: text, bodyHtml: plainMode ? undefined : html });
       }
 
       if (autosaveRef.current) clearInterval(autosaveRef.current);
@@ -606,6 +609,7 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
     )}
 
       <div style={{ background: '#f8fafc', borderTop: '1px solid var(--neutral-border)', borderBottom: '1px solid var(--neutral-border)', padding: '7px 14px', display: 'flex', gap: 8, alignItems: 'center', overflowX: 'auto' }}>
+        <button type="button" className="wm-tool-btn" aria-pressed={plainMode} onClick={() => { setEditorHtml(textToHtml(htmlToText(currentHtml()))); setPlainMode((value) => !value); dirtyRef.current = true; }}>{plainMode ? t('compose.richText') : t('compose.plainText')}</button>
         <button type="button" className="wm-tool-btn" title="Bold" onMouseDown={toolbarMouseDown('bold')}>
           <img src="/images/icons/webmail/bold.png" alt="Bold" />
         </button>
@@ -667,7 +671,7 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
         <div
           ref={bodyRef}
           className="compose-body"
-          contentEditable
+          contentEditable={!plainMode}
           suppressContentEditableWarning
           role="textbox"
           aria-multiline="true"

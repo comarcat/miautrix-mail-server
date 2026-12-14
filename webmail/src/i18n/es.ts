@@ -1,5 +1,7 @@
 export const es = {
   "compose.contacts": "Contactos",
+  "compose.plainText": "Texto plano",
+  "compose.richText": "Texto enriquecido",
   "nav.mail": "Correo",
   "nav.contacts": "Contactos",
   "nav.calendar": "Calendario",
