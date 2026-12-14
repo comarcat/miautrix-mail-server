@@ -2,7 +2,7 @@
 
 The PNGs below are Orca viewport captures of the E2 development UI at `http://127.0.0.1:5192/?mock=e2&view=mail`. The DEV fixture uses existing mailbox/message UI contracts; it does not add server endpoints.
 
-Captured from branch `comarcat/v27-e2-mail`, based on source commit `9757443`; the E2 changes were in the worktree diff when captured. The implementation commit is recorded below after commit.
+Captured from branch `comarcat/v27-e2-mail`, source commit `8020819` (`9757443` base). The screenshots were generated from the worktree diff that became this commit.
 
 | Capture | Viewport | Language | Theme |
 | --- | ---: | --- | --- |
