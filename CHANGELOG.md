@@ -9,6 +9,9 @@ All notable changes to this project are documented here.
 - Remove the password recovery link pending the v2.8 server work.
 - Add E6 settings navigation, folder management, voluntary password change, verified MFA recovery flow, device credential controls, editable mail rules, sanitized signatures, out-of-office settings, and localized login/settings UI.
 - Keep app-password controls hidden because the current webmail API does not expose app-password management; signature assignment by sending identity and out-of-office date ranges are also hidden pending server support.
+- Rework the composer with recipient chips, directory suggestions, accessible discard confirmation, identity selection, sanitized signature insertion, and drag-and-drop draft attachments.
+- Attachment maximum size cannot be enforced in v2.7: the draft upload endpoint and web configuration expose no limit. The composer displays file sizes and upload errors; a shared server limit is → v2.8.
+- Forwarded messages still omit the original attachments because the current compose flow has no server operation to copy them into a new draft; this remains → v2.8.
 
 ## [2.6.0] - 2026-12-13
 

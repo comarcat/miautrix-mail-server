@@ -8,6 +8,7 @@ export interface DialogProps {
   onClose: () => void;
   children: ReactNode;
   className?: string;
+  ariaLabel?: string;
   initialFocus?: "dialog" | "first-control";
   testId?: string;
 }
@@ -27,6 +28,7 @@ export function Dialog({
   onClose,
   children,
   className = "",
+  ariaLabel,
   initialFocus = "dialog",
   testId,
 }: DialogProps) {
@@ -103,7 +105,8 @@ export function Dialog({
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={titleId}
+        aria-labelledby={ariaLabel ? undefined : titleId}
+        aria-label={ariaLabel}
         className={`ui-dialog ${className}`}
         data-testid={testId}
       >

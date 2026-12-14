@@ -279,14 +279,14 @@ describe('Webmail SPA UI Flow', () => {
       const newMsgBtn = screen.getAllByText(/new message/i)[0];
       fireEvent.click(newMsgBtn);
 
-      expect(screen.getByPlaceholderText('Add a subject')).toBeInTheDocument();
+      expect(screen.getByPlaceholderText('Subject')).toBeInTheDocument();
       expect(screen.getByPlaceholderText('Enter recipients...')).toBeInTheDocument();
       fireEvent.click(screen.getAllByRole('button', { name: 'Contacts' }).at(-1)!);
       expect(screen.getByRole('dialog', { name: /select to recipients/i })).toBeInTheDocument();
       expect(screen.getByText('Security Team')).toBeInTheDocument();
       fireEvent.click(screen.getByLabelText(/security-team@miautrix.org/i));
       fireEvent.click(screen.getByRole('button', { name: /add selected/i }));
-      expect(screen.getByPlaceholderText('Enter recipients...')).toHaveValue('security-team@miautrix.org');
+      expect(screen.getByText('security-team@miautrix.org')).toBeInTheDocument();
     });
 
     it('navigates to Contacts view and allows searching contacts', async () => {
