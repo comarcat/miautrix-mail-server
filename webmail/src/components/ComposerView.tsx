@@ -390,16 +390,16 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
   };
 
   return <div
-    className={`webmail-layout compose-shell ${draggingFiles ? 'compose-drop-active' : ''}`}
+    className={`webmail-layout compose-shell min-h-screen flex flex-col bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased ${draggingFiles ? 'compose-drop-active' : ''}`}
     onDragOver={(event) => { event.preventDefault(); setDraggingFiles(true); }}
     onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDraggingFiles(false); }}
     onDrop={(event) => { event.preventDefault(); setDraggingFiles(false); queueAttachments(Array.from(event.dataTransfer.files)); }}
   >
-    <ComposeFooter sendLabel={t('compose.send')} discardLabel={t('compose.discard')} saveLabel={t('compose.saveDraft')} closeLabel={t('compose.close')} attachLabel={t('compose.attach')}
+    <ComposeFooter title={t('nav.newMessage')} sendLabel={t('compose.send')} discardLabel={t('compose.discard')} saveLabel={t('compose.saveDraft')} closeLabel={t('compose.close')} attachLabel={t('compose.attach')}
       onSend={handleSend} onDiscard={() => setDiscardOpen(true)} onSave={() => void handleSaveDraftAndClose().catch((error) => setStatus(t('compose.draftSaveFailed', { error: error.message })))}
       onClose={() => void handleSaveDraftAndClose().catch((error) => setStatus(t('compose.draftSaveFailed', { error: error.message })))} onAttach={() => fileInputRef.current?.click()} saving={isUploadingAttachments} />
-    <main className="compose-content">
-      <div className="compose-card">
+    <main className="compose-content flex-1 py-gutter-xl px-gutter-lg">
+      <div className="compose-card max-w-4xl mx-auto bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant rounded-lg overflow-hidden flex flex-col">
         <ComposeIdentityHeader accounts={accounts} identities={identities} defaultAccountId={defaultAccountId} selectedAddress={fromAddress}
           signatureId={signatureId} signatures={signatures} signatureByIdentity={signatureByIdentity} onIdentity={switchIdentity}
           onSignature={(value) => { dirtyRef.current = true; setSignatureId(value); setSignatureByIdentity((current) => ({ ...current, [fromAddress]: value })); }} />

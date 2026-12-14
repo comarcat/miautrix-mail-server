@@ -13,7 +13,7 @@ interface Props {
 export function ComposeRecipients(props: Props) {
   const { contacts, to, cc, bcc, showCc, showBcc, subject, onTo, onCc, onBcc, onSubject,
     onCcToggle, onBccToggle, onContacts, markDirty, labels } = props;
-  return <section className="compose-recipients">
+  return <section className="compose-recipients px-gutter-lg py-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant">
     <div className="compose-row">
       <RecipientChips label={labels.to} value={to} placeholder={labels.recipientsPlaceholder} contacts={contacts} onChange={onTo} onDirty={markDirty} onContacts={() => onContacts('to')} contactsLabel={labels.contacts} />
       <Button type="button" variant="ghost" onClick={onCcToggle}>{labels.cc}</Button>
