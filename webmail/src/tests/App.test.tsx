@@ -292,7 +292,7 @@ describe('Webmail SPA UI Flow', () => {
       const checkbox = await screen.findByRole('checkbox', { name: 'Select all messages' });
       fireEvent.click(checkbox);
       await screen.findByText('1 selected');
-      fireEvent.click(screen.getByRole('button', { name: 'Move to folder' }));
+      fireEvent.click(within(screen.getByRole('toolbar', { name: 'Bulk actions' })).getByRole('button', { name: 'Move to folder' }));
       const dialog = await screen.findByRole('dialog', { name: 'Move to folder' });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Archive' }));
       await waitFor(() => expect(moveMessage).toHaveBeenCalledWith('mb1', 'm1', 'archive'));

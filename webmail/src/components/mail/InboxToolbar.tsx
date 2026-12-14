@@ -8,10 +8,11 @@ export interface InboxToolbarProps {
   canWriteCurrentMailbox: boolean;
   selectedIds: string[];
   displayedMessage: EmailMessage | null;
-  handleBulkDelete: (permanent: boolean) => void;
-  onDeleteMessage: (messageId: string) => void;
   onArchiveSelected: (messageId: string) => void;
   onJunkSelected: (messageId: string) => void;
+  onMoveDisplayed: () => void;
+  onMarkDisplayedRead: (messageId: string, isRead: boolean) => void;
+  onRequestDelete: () => void;
   openFlagMenu: (messageIds: string[], x?: number, y?: number) => void;
   handlePrint: () => void;
 }
@@ -23,10 +24,11 @@ export function InboxToolbar({
   canWriteCurrentMailbox,
   selectedIds,
   displayedMessage,
-  handleBulkDelete,
-  onDeleteMessage,
   onArchiveSelected,
   onJunkSelected,
+  onMoveDisplayed,
+  onMarkDisplayedRead,
+  onRequestDelete,
   openFlagMenu,
   handlePrint,
 }: InboxToolbarProps) {
@@ -81,11 +83,7 @@ export function InboxToolbar({
           title={t("mail.delete")}
           aria-label={t("mail.delete")}
           onClick={() => {
-            if (selectedIds.length > 0) {
-              void handleBulkDelete(false);
-              return;
-            }
-            if (displayedMessage) onDeleteMessage(displayedMessage.id);
+            onRequestDelete();
           }}
         >
           <img src="/images/icons/webmail/trash.png" alt="" />
@@ -101,6 +99,26 @@ export function InboxToolbar({
           }
         >
           <img src="/images/icons/webmail/archive.png" alt="Archive" />
+        </button>
+        <button
+          type="button"
+          className="wm-tool-btn wm-tool-btn-labeled"
+          disabled={!canWriteCurrentMailbox || !displayedMessage}
+          title={t("mail.moveToFolder")}
+          aria-label={t("mail.moveToFolder")}
+          onClick={onMoveDisplayed}
+        >
+          {t("mail.moveToFolder")}
+        </button>
+        <button
+          type="button"
+          className="wm-tool-btn wm-tool-btn-labeled"
+          disabled={!canWriteCurrentMailbox || !displayedMessage}
+          title={displayedMessage?.isUnread ? t("mail.markRead") : t("mail.markUnread")}
+          aria-label={displayedMessage?.isUnread ? t("mail.markRead") : t("mail.markUnread")}
+          onClick={() => displayedMessage && onMarkDisplayedRead(displayedMessage.id, displayedMessage.isUnread)}
+        >
+          {displayedMessage?.isUnread ? t("mail.markRead") : t("mail.markUnread")}
         </button>
         <button
           type="button"

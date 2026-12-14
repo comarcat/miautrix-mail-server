@@ -346,6 +346,27 @@ export const InboxView: React.FC<InboxViewProps> = ({
     clearSelection();
   };
 
+  const moveDisplayedToFolder = () => {
+    if (!displayedMessage || !canWriteCurrentMailbox) return;
+    setSelectedIds([displayedMessage.id]);
+    setBulkMoveOpen(true);
+  };
+
+  const requestToolbarDelete = () => {
+    if (!canWriteCurrentMailbox) return;
+    const messageIds = selectedIds.length > 0 ? [...selectedIds] : displayedMessage ? [displayedMessage.id] : [];
+    if (messageIds.length === 0) return;
+    setConfirmState({
+      title: t("mail.confirmDeleteTitle"),
+      message: messageIds.length > 1 ? t("mail.confirmDeleteMany", { count: messageIds.length }) : t("mail.confirmDeleteOne"),
+      onConfirm: () => {
+        setConfirmState(null);
+        if (selectedIds.length > 0) void handleBulkDelete(false);
+        else onDeleteMessage(messageIds[0]);
+      },
+    });
+  };
+
   const openFlagMenu = (messageIds: string[], x?: number, y?: number) => {
     if (!canWriteCurrentMailbox || messageIds.length === 0) return;
     setFlagMenu({
@@ -459,6 +480,9 @@ export const InboxView: React.FC<InboxViewProps> = ({
   }, [selectedMessageId, currentMessage?.id, currentMessage?.mailboxId, currentMessage]);
 
   const displayedMessage = detailMessage ?? currentMessage;
+  const refreshMessages = async () => {
+    await Promise.all([onRefreshMessages(), page.reload()]);
+  };
 
   const sortedSharedMailboxGroups = [...sharedMailboxGroups].sort((a, b) =>
     compareMailboxLabels(
@@ -631,15 +655,16 @@ export const InboxView: React.FC<InboxViewProps> = ({
     >
       <InboxToolbar
         onComposeClick={onComposeClick}
-        onRefreshMessages={onRefreshMessages}
+        onRefreshMessages={refreshMessages}
         onOpenRulesClick={onOpenRulesClick}
         canWriteCurrentMailbox={canWriteCurrentMailbox}
         selectedIds={selectedIds}
         displayedMessage={displayedMessage}
-        handleBulkDelete={handleBulkDelete}
-        onDeleteMessage={onDeleteMessage}
         onArchiveSelected={onArchiveSelected}
         onJunkSelected={onJunkSelected}
+        onMoveDisplayed={moveDisplayedToFolder}
+        onMarkDisplayedRead={onMarkRead}
+        onRequestDelete={requestToolbarDelete}
         openFlagMenu={openFlagMenu}
         handlePrint={handlePrint}
       />
@@ -1097,7 +1122,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                 type="button"
                 className="btn btn-secondary"
                 disabled={!canWriteCurrentMailbox}
-                onClick={() => handleBulkDelete(false)}
+                onClick={requestToolbarDelete}
               >
                 {t("mail.delete")}
               </button>
