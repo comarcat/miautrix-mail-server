@@ -196,7 +196,7 @@ describe('Webmail SPA UI Flow', () => {
       });
       render(<App />);
       await screen.findByRole('status');
-      expect(screen.getByText('A new version is available')).toBeInTheDocument();
+      expect(await screen.findByText('A new version is available')).toBeInTheDocument();
       fireEvent(window, new Event('focus'));
       await waitFor(() => expect(versionSpy).toHaveBeenCalledTimes(2));
     });

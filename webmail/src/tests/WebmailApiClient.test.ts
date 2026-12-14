@@ -56,6 +56,33 @@ describe('WebmailApiClient session authentication', () => {
     expect(page.meta).toEqual({ nextCursor: 'next', hasMore: true, totalCount: undefined });
   });
 
+  it('preserves only authentication results returned by the message API', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      status: 200,
+      ok: true,
+      json: async () => ({ data: { id: 'm-1', mailbox_id: 'mb-1', folder_id: 'inbox', sender: 'sender@example.test', recipient: 'user@example.test', date: '2026-12-14T12:00:00Z', security_checks: { spf_pass: false, dkim_pass: true }, attachments: [] } }),
+    } as Response);
+    const client = new WebmailApiClient('http://test/api/v1');
+
+    const { data } = await client.getMessageDetail('mb-1', 'm-1');
+
+    expect(data.securityChecks).toEqual({ spfPass: false, dkimPass: true });
+    expect(data.securityChecks).not.toHaveProperty('dmarcPass');
+  });
+
+  it('leaves authentication results absent when the API omits them', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      status: 200,
+      ok: true,
+      json: async () => ({ data: { id: 'm-1', mailbox_id: 'mb-1', folder_id: 'inbox', sender: 'sender@example.test', recipient: 'user@example.test', date: '2026-12-14T12:00:00Z', attachments: [] } }),
+    } as Response);
+    const client = new WebmailApiClient('http://test/api/v1');
+
+    const { data } = await client.getMessageDetail('mb-1', 'm-1');
+
+    expect(data.securityChecks).toBeUndefined();
+  });
+
   it('uses bearer auth and refresh retry for attachment downloads', async () => {
     localStorage.setItem('miautrix_webmail_token', 'old-access');
     localStorage.setItem('miautrix_webmail_refresh_token', 'old-refresh');

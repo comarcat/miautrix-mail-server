@@ -381,7 +381,6 @@ export class WebmailApiClient {
       receivedAt: msg.date ?? '',
       isUnread: !msg.is_read,
       flagColor: msg.flag_color ?? msg.flagColor ?? undefined,
-      securityChecks: { spfPass: false, dkimPass: false, dmarcPass: false },
       attachments: [],
       hasAttachments: Boolean(msg.has_attachments),
     }));
@@ -409,6 +408,21 @@ export class WebmailApiClient {
       blobId: a.download_url ?? a.downloadUrl,
     }));
 
+    const rawSecurityChecks = d?.security_checks ?? {};
+    const securityChecks: NonNullable<EmailMessage["securityChecks"]> = {};
+    const checkFields = [
+      ["spf_pass", "spf_pass", "spfPass"],
+      ["dkim_pass", "dkim_pass", "dkimPass"],
+      ["dmarc_pass", "dmarc_pass", "dmarcPass"],
+    ] as const;
+    for (const [apiKey, directKey, resultKey] of checkFields) {
+      const hasNestedResult = Object.hasOwn(rawSecurityChecks, apiKey) && rawSecurityChecks[apiKey] != null;
+      const hasDirectResult = Object.hasOwn(d, directKey) && d[directKey] != null;
+      if (hasNestedResult || hasDirectResult) {
+        securityChecks[resultKey] = Boolean(hasNestedResult ? rawSecurityChecks[apiKey] : d[directKey]);
+      }
+    }
+
     const email: EmailMessage = {
       id: d.id,
       mailboxId: d.mailbox_id,
@@ -425,11 +439,7 @@ export class WebmailApiClient {
       receivedAt: d.date,
       isUnread: !d.is_read,
       flagColor: d.flag_color ?? d.flagColor ?? undefined,
-      securityChecks: {
-        spfPass: Boolean(d.security_checks?.spf_pass ?? d.spf_pass),
-        dkimPass: Boolean(d.security_checks?.dkim_pass ?? d.dkim_pass),
-        dmarcPass: Boolean(d.security_checks?.dmarc_pass ?? d.dmarc_pass),
-      },
+      ...(Object.keys(securityChecks).length > 0 ? { securityChecks } : {}),
       attachments,
     };
 

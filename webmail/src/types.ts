@@ -71,10 +71,10 @@ export interface EmailMessage {
   isUnread: boolean;
   isFlagged?: boolean;
   flagColor?: 'red' | 'blue' | 'green' | 'orange' | 'purple';
-  securityChecks: {
-    spfPass: boolean;
-    dkimPass: boolean;
-    dmarcPass: boolean;
+  securityChecks?: {
+    spfPass?: boolean;
+    dkimPass?: boolean;
+    dmarcPass?: boolean;
     tlsVersion?: string;
     spamScore?: number;
   };

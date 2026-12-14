@@ -246,6 +246,11 @@ h3 {
 
 /* --- WEBMAIL SPECIFIC LAYOUT --- */
 
+.wm-mobile-inbox-heading { display: none; }
+.wm-mobile-compose { display: none; }
+.wm-message-avatar { display: none; }
+.wm-desktop-folder-toggle { display: inline-flex; }
+
 .webmail-layout {
   display: flex;
   flex-direction: column;
@@ -521,17 +526,29 @@ h3 {
 .wm-bulk-folder-list button { min-height: 44px; text-align: left; }
 
 @media (max-width: 767px) {
-  .wm-ribbon { width: 100%; max-width: 100vw; flex-wrap: nowrap; overflow-x: auto; gap: 8px; scrollbar-width: none; }
+  .wm-ribbon { display: none; }
   .wm-ribbon::-webkit-scrollbar { display: none; }
   .wm-ribbon-group { flex: 0 0 auto; padding-right: 8px; }
   .wm-tool-btn-labeled { width: 44px; min-width: 44px; height: 44px; padding: 0; font-size: 0; }
   .wm-tool-btn-labeled svg { flex: 0 0 auto; }
   .msg-list-col { width: 100% !important; max-width: 100vw; flex: 1 1 auto !important; }
-  .msg-search-bar { max-width: 100%; gap: 6px; }
+  .wm-mobile-inbox-heading { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 4px 16px; background: var(--color-light-surface-container-lowest); border-bottom: 1px solid var(--color-light-outline-variant); }
+  .dark .wm-mobile-inbox-heading { background: var(--color-dark-surface-container-lowest); border-color: var(--color-dark-outline-variant); }
+  .wm-mobile-inbox-title { display: flex; min-width: 0; align-items: center; gap: 8px; }
+  .wm-mobile-inbox-title h1 { overflow: hidden; margin: 0; color: var(--color-light-primary); font-family: var(--font-display); font-size: 18px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .dark .wm-mobile-inbox-title h1 { color: var(--color-dark-primary); }
+  .wm-mobile-unread-count { display: inline-flex; min-width: 20px; height: 20px; align-items: center; justify-content: center; border-radius: 999px; background: var(--color-light-primary-container); padding: 0 6px; color: var(--color-light-on-primary); font: 600 11px/1 var(--font-body); }
+  .dark .wm-mobile-unread-count { background: var(--color-dark-primary-container); color: var(--color-dark-primary); }
+  .wm-desktop-folder-toggle { display: none; }
+  .msg-search-bar { max-width: 100%; gap: 6px; padding: 8px 12px; background: var(--color-light-surface); }
+  .dark .msg-search-bar { background: var(--color-dark-surface); }
   .msg-search-bar .input-base { min-width: 0; flex: 1 1 auto; }
   .msg-row .msg-item { width: 100%; }
   .msg-from { width: 100%; min-width: 0; gap: 4px; flex-wrap: wrap; justify-content: flex-start; }
-  .msg-from > span:first-child { flex: 1 0 100%; }
+  .msg-from > .wm-message-avatar { display: inline-flex; width: 40px; height: 40px; flex: 0 0 40px; align-items: center; justify-content: center; border-radius: 999px; background: var(--color-light-primary-container); color: var(--color-light-on-primary); font: 600 12px/1 var(--font-body); }
+  .dark .msg-from > .wm-message-avatar { background: var(--color-dark-primary-container); color: var(--color-dark-primary); }
+  .msg-from > span:nth-child(2) { flex: 1 1 auto; }
+  .msg-from > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .msg-time { max-width: 100%; flex: 0 1 auto; margin-left: 18px; overflow: visible; text-overflow: clip; white-space: nowrap; }
   .mobile-folder-toggle { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
   .wm-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 40; width: min(300px, 84vw); transform: translateX(-105%); transition: transform 220ms cubic-bezier(.2, 0, 0, 1); box-shadow: 0 12px 36px #0003; }
@@ -542,6 +559,10 @@ h3 {
   .msg-row.selected .msg-select-box { display: inline-block; }
   .wm-bulk-move-dialog { align-self: end; width: 100%; border-radius: 16px 16px 0 0; }
   .wm-mobile-back { display: inline-flex; min-height: 44px; align-items: center; }
+  .wm-mobile-compose { position: fixed; right: 16px; bottom: 82px; z-index: 20; display: inline-flex; min-height: 48px; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 999px; background: var(--color-light-secondary); padding: 0 20px; color: var(--color-light-on-secondary); font: 600 14px/1 var(--font-body); box-shadow: 0 8px 24px #0b1c3033; }
+  .wm-mobile-compose:disabled { cursor: not-allowed; opacity: .5; }
+  .dark .wm-mobile-compose { background: var(--color-dark-secondary); color: var(--color-dark-on-secondary); }
+  .inbox-grid.is-mobile-reading + .wm-mobile-compose { display: none; }
   .inbox-grid.is-mobile-reading .wm-sidebar,
   .inbox-grid.is-mobile-reading .msg-list-col,
   .inbox-grid.is-mobile-reading .wm-col-resizer { display: none; }

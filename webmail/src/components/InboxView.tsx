@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Menu, Paperclip, X } from "lucide-react";
+import { MailPlus, Menu, Paperclip, X } from "lucide-react";
 
 import type { Mailbox, SharedMailboxGroup, EmailMessage } from "../types";
 import { ConfirmDialog } from "./common/ConfirmDialog";
@@ -206,6 +206,9 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
   const currentMessage =
     listMessages.find((m) => m.id === selectedMessageId) || filteredMessages[0];
+  const allFolders = [...mailboxes, ...sharedMailboxGroups.flatMap((group) => group.folders)];
+  const currentFolder = allFolders.find((folder) => folder.id === currentFolderId);
+  const unreadCount = filteredMessages.filter((message) => message.isUnread).length;
 
   const dateGroupedMessages = groupMessagesByDate(
     filteredMessages,
@@ -983,8 +986,17 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
         {/* Center Message List */}
         <MessageList style={{ width: listWidth, flex: `0 0 ${listWidth}px` }}>
-          <div className="msg-search-bar">
+          <div className="wm-mobile-inbox-heading">
             <button type="button" className="btn btn-secondary mobile-folder-toggle" aria-label={folderDrawerOpen ? t("mail.closeFolders") : t("mail.openFolders")} onClick={() => setFolderDrawerOpen((open) => !open)}>
+              {folderDrawerOpen ? <X size={18} /> : <Menu size={18} />}
+            </button>
+            <div className="wm-mobile-inbox-title">
+              <h1>{currentFolder?.name ?? t("nav.mail")}</h1>
+              {unreadCount > 0 && <span className="wm-mobile-unread-count">{unreadCount}</span>}
+            </div>
+          </div>
+          <div className="msg-search-bar">
+            <button type="button" className="btn btn-secondary wm-desktop-folder-toggle" aria-label={folderDrawerOpen ? t("mail.closeFolders") : t("mail.openFolders")} onClick={() => setFolderDrawerOpen((open) => !open)}>
               {folderDrawerOpen ? <X size={18} /> : <Menu size={18} />}
             </button>
             <button
@@ -1085,13 +1097,13 @@ export const InboxView: React.FC<InboxViewProps> = ({
               groupedMessages.map((group) => (
                 <React.Fragment key={group.key || group.items[0]?.id}>
                   {group.label && (
-                    <div className="wm-date-group">{group.label}</div>
+                    <div className="wm-date-group !border-b !border-light-outline-variant !bg-light-surface-container-low !px-gutter-md !py-gutter-sm !font-label !text-label-md !text-light-on-surface-variant dark:!border-dark-outline-variant dark:!bg-dark-surface-container-low dark:!text-dark-on-surface-variant">{group.label}</div>
                   )}
 
                   {group.items.map((msg) => (
                     <div
                       key={msg.id}
-                      className={`msg-row ${selectedIds.includes(msg.id) ? "selected" : ""}`}
+                      className={`msg-row flex items-start ${selectedIds.includes(msg.id) ? "selected" : ""}`}
                     >
                       <input
                         declare-hidden-index="true"
@@ -1112,7 +1124,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                       />
                       <div
                         role="listitem"
-                        className={`msg-item ${selectedMessageId === msg.id ? "active" : ""} ${
+                        className={`msg-item !flex !min-h-[78px] !flex-col !gap-gutter-xs !border-b !border-light-outline-variant !px-gutter-md !py-gutter-md !font-body dark:!border-dark-outline-variant ${selectedMessageId === msg.id ? "active !border-l-4 !border-l-light-secondary !bg-light-surface-container-highest dark:!border-l-dark-secondary dark:!bg-dark-surface-container-highest" : "!border-l-4 !border-l-transparent !bg-light-surface-container-lowest dark:!bg-dark-surface-container-lowest"} ${
                           msg.isUnread ? "unread" : ""
                         }`}
                         draggable={canWriteCurrentMailbox}
@@ -1163,7 +1175,8 @@ export const InboxView: React.FC<InboxViewProps> = ({
                           });
                         }}
                       >
-                        <div className="msg-from">
+                        <div className="msg-from !flex !items-center !justify-between !gap-gutter-sm !font-body !text-title-sm !text-light-on-surface dark:!text-dark-on-surface">
+                          <span className="wm-message-avatar" aria-hidden="true">{(msg.from.name || msg.from.email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</span>
                           <span>
                             {msg.isUnread ? "● " : ""}
                             {msg.flagColor && (
@@ -1179,14 +1192,14 @@ export const InboxView: React.FC<InboxViewProps> = ({
                                 title={`Flag: ${msg.flagColor}`}
                               />
                             )}
-                            {msg.from.email}
+                            {msg.from.name || msg.from.email}
                           </span>
                           <span className="msg-time">
                             {formatReceivedAt(msg.receivedAt)}
                           </span>
                         </div>
                         <div
-                          className="msg-subj"
+                          className="msg-subj !flex !items-center !gap-gutter-xs !font-body !text-title-sm !font-semibold !text-light-on-surface dark:!text-dark-on-surface"
                           style={{
                             display: "flex",
                             alignItems: "center",
@@ -1205,7 +1218,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                           {msg.hasAttachments && <Paperclip aria-label={t("mail.hasAttachment")} size={14} />}
                         </div>
                         <div
-                          className="msg-snippet"
+                          className="msg-snippet !font-body !text-body-sm !text-light-on-surface-variant dark:!text-dark-on-surface-variant"
                           style={{
                             color: "var(--neutral-body)",
                             fontFamily: "var(--font-mono)",
@@ -1253,6 +1266,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
           canWrite={canWriteCurrentMailbox}
         />
       </InboxLayout>
+
+      <button type="button" className="wm-mobile-compose" onClick={onComposeClick} disabled={!canWriteCurrentMailbox}>
+        <MailPlus aria-hidden="true" size={18} />{t("nav.newMessage")}
+      </button>
 
       {bulkMoveOpen && <div className="wm-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setBulkMoveOpen(false); }}>
         <section className="wm-bulk-move-dialog" role="dialog" aria-modal="true" aria-labelledby="wm-bulk-move-title">
