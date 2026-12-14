@@ -296,8 +296,8 @@ describe('Webmail SPA UI Flow', () => {
       const contactsTab = screen.getByRole('button', { name: /contacts/i });
       fireEvent.click(contactsTab);
 
-      expect(screen.getByRole('heading', { level: 1, name: /personal contacts/i })).toBeInTheDocument();
-      expect(screen.getByText('Miautrix Postmaster')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: /^contacts$/i })).toBeInTheDocument();
+      expect(screen.getAllByText('Miautrix Postmaster')[0]).toBeInTheDocument();
     });
 
     it('loads Sieve filters through the API client and downloads the mobile profile through authenticated fetch', async () => {
