@@ -100,5 +100,8 @@ export const en = {
   "mail.today": "Today",
   "mail.yesterday": "Yesterday",
   "mail.bulkActions": "Bulk actions",
+  "mail.confirmDeleteTitle": "Delete message",
+  "mail.confirmDeleteOne": "Move this message to Trash?",
+  "mail.confirmDeleteMany": "Move these {count} messages to Trash?",
   "common.clear": "Clear",
 } as const;
