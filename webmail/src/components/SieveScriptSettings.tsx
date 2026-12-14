@@ -51,23 +51,23 @@ export function SieveScriptSettings({ mailboxId }: { mailboxId: string }) {
       await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : t("advanced.saveError")); }
   };
-  return <section className="card" aria-label={t("advanced.filters")} style={{ marginBottom: 24 }}>
-    <h3>{t("advanced.filters")}</h3>
-    <div>{scripts.map(script => <div key={script.id} className="settings-device-row">
-      <label><input type="checkbox" checked={isActive(script)} onChange={async e => { await webmailClient.setSieveScriptActive(mailboxId, script.id, e.target.checked); await refresh(); }} /> {script.name}</label>
-      <button type="button" onClick={() => { setScriptId(script.id); setName(script.name); setContent(script.content); }}>{t("rules.edit")}</button>
-      <button type="button" onClick={() => setDeleteId(script.id)}>{t("rules.delete")}</button>
+  return <section className="flex min-w-0 flex-col gap-gutter-md rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" aria-label={t("advanced.filters")}>
+    <h3 className="font-headline text-title-lg text-light-primary dark:text-dark-primary">{t("advanced.filters")}</h3>
+    <div className="grid gap-gutter-sm">{scripts.map(script => <div key={script.id} className="flex flex-wrap items-center justify-between gap-gutter-sm rounded-md border border-light-outline-variant p-gutter-md dark:border-dark-outline-variant">
+      <label className="flex min-h-11 min-w-0 flex-1 items-center gap-gutter-sm font-body text-body-md"><input type="checkbox" checked={isActive(script)} onChange={async e => { await webmailClient.setSieveScriptActive(mailboxId, script.id, e.target.checked); await refresh(); }} /> <span className="truncate">{script.name}</span></label>
+      <button className="inline-flex min-h-11 items-center rounded border border-light-outline-variant px-gutter-md font-label text-label-sm dark:border-dark-outline-variant" type="button" onClick={() => { setScriptId(script.id); setName(script.name); setContent(script.content); }}>{t("rules.edit")}</button>
+      <button className="inline-flex min-h-11 items-center rounded px-gutter-md font-label text-label-sm text-light-error dark:text-dark-error" type="button" onClick={() => setDeleteId(script.id)}>{t("rules.delete")}</button>
     </div>)}</div>
-    <label>{t("advanced.scriptName")} <input value={name} onChange={e => setName(e.target.value)} /></label>
-    <label>{t("advanced.scriptContent")} <textarea aria-label={t("advanced.scriptContent")} rows={10} value={content} onChange={e => setContent(e.target.value)} /></label>
-    <button type="button" onClick={() => void save()}>{t("advanced.saveScript")}</button> <button type="button" onClick={() => void save(true)}>{t("advanced.saveActivate")}</button>
-    {error && <div role="alert">{error}</div>}
-    <hr /><h4>{t("advanced.outOfOffice")}</h4>
-    <label><input aria-label={t("advanced.outOfOffice")} type="checkbox" checked={vacationOn} onChange={e => void toggleVacation(e.target.checked)} /> {t("advanced.enabled")}</label>
-    <label>{t("advanced.subject")} <input value={subject} onChange={e => setSubject(e.target.value)} /></label>
-    <label>{t("advanced.message")} <textarea value={message} onChange={e => setMessage(e.target.value)} /></label>
-    <label>{t("advanced.daysBetweenReplies")} <input type="number" min={1} max={30} value={days} onChange={e => setDays(Number(e.target.value))} /></label>
-    <button type="button" onClick={() => void saveVacation()}>{t("advanced.saveOutOfOffice")}</button>
+    <label className="grid gap-gutter-xs font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{t("advanced.scriptName")} <input className="min-h-11 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md text-body-md dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" value={name} onChange={e => setName(e.target.value)} /></label>
+    <label className="grid gap-gutter-xs font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{t("advanced.scriptContent")} <textarea className="min-h-48 rounded border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md font-mono text-mono-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" aria-label={t("advanced.scriptContent")} rows={10} value={content} onChange={e => setContent(e.target.value)} /></label>
+    <div className="flex flex-wrap gap-gutter-sm"><button className="inline-flex min-h-11 items-center rounded border border-light-outline-variant px-gutter-lg font-label text-label-md dark:border-dark-outline-variant" type="button" onClick={() => void save()}>{t("advanced.saveScript")}</button><button className="inline-flex min-h-11 items-center rounded bg-light-secondary px-gutter-lg font-label text-label-md text-light-on-secondary dark:bg-dark-secondary dark:text-dark-on-secondary" type="button" onClick={() => void save(true)}>{t("advanced.saveActivate")}</button></div>
+    {error && <div role="alert" className="rounded border border-light-error/40 bg-light-error-container/40 p-gutter-md text-light-on-error-container dark:border-dark-error/40 dark:bg-dark-error-container/40 dark:text-dark-error">{error}</div>}
+    <hr className="my-gutter-sm border-light-outline-variant dark:border-dark-outline-variant" /><h4 className="font-headline text-title-lg text-light-primary dark:text-dark-primary">{t("advanced.outOfOffice")}</h4>
+    <label className="flex min-h-11 items-center gap-gutter-sm font-body text-body-md"><input aria-label={t("advanced.outOfOffice")} type="checkbox" checked={vacationOn} onChange={e => void toggleVacation(e.target.checked)} /> {t("advanced.enabled")}</label>
+    <label className="grid gap-gutter-xs font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{t("advanced.subject")} <input className="min-h-11 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md text-body-md dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" value={subject} onChange={e => setSubject(e.target.value)} /></label>
+    <label className="grid gap-gutter-xs font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{t("advanced.message")} <textarea className="min-h-32 rounded border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md text-body-md dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" value={message} onChange={e => setMessage(e.target.value)} /></label>
+    <label className="grid max-w-xs gap-gutter-xs font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{t("advanced.daysBetweenReplies")} <input className="min-h-11 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md text-body-md dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" type="number" min={1} max={30} value={days} onChange={e => setDays(Number(e.target.value))} /></label>
+    <button className="inline-flex min-h-11 items-center self-start rounded bg-light-secondary px-gutter-lg font-label text-label-md text-light-on-secondary dark:bg-dark-secondary dark:text-dark-on-secondary" type="button" onClick={() => void saveVacation()}>{t("advanced.saveOutOfOffice")}</button>
     <ConfirmDialog open={!!deleteId} title={t("rules.deleteTitle")} message={t("advanced.deleteScriptConfirm")} tone="danger" onCancel={() => setDeleteId(null)} onConfirm={() => { if (deleteId) void webmailClient.deleteSieveScript(mailboxId, deleteId).then(refresh); setDeleteId(null); }} />
   </section>;
 }

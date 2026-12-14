@@ -37,24 +37,24 @@ export const ChangePasswordView: React.FC<ChangePasswordViewProps> = ({ onChange
 
   return (
     <div className={required ? "auth-wrapper" : "settings-password"}>
-      <div className={required ? "card auth-card" : "card"}>
-        <div className="auth-header">
-          <h1>{t("password.title")}</h1>
-          <p>{required ? t("password.requiredDescription") : t("password.description")}</p>
+      <div className={required ? "auth-card mx-auto w-full max-w-xl rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg shadow-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" : "settings-password rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest"}>
+        <div className="auth-header mb-gutter-lg">
+          <h1 className="font-headline text-headline-md text-light-primary dark:text-dark-primary">{t("password.title")}</h1>
+          <p className="mt-gutter-xs font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{required ? t("password.requiredDescription") : t("password.description")}</p>
         </div>
 
         {error && (
-          <div className="alert alert-error" style={{ marginBottom: '16px' }} role="alert">
+          <div className="mb-gutter-md rounded border border-light-error bg-light-error-container p-gutter-md text-light-on-error-container dark:border-dark-error dark:bg-dark-error-container dark:text-dark-on-error-container" role="alert">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit}>
+        <form className="flex flex-col gap-gutter-md" onSubmit={handleSubmit}>
           <div className="form-group">
-            <label htmlFor="currentPassword">{t("password.current")}</label>
+            <label className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" htmlFor="currentPassword">{t("password.current")}</label>
             <input
               id="currentPassword"
-              className="input-base"
+              className="min-h-11 w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface"
               type="password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
@@ -64,10 +64,10 @@ export const ChangePasswordView: React.FC<ChangePasswordViewProps> = ({ onChange
           </div>
 
           <div className="form-group">
-            <label htmlFor="newPassword">{t("password.new")}</label>
+            <label className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" htmlFor="newPassword">{t("password.new")}</label>
             <input
               id="newPassword"
-              className="input-base"
+              className="min-h-11 w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface"
               type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
@@ -76,16 +76,15 @@ export const ChangePasswordView: React.FC<ChangePasswordViewProps> = ({ onChange
             />
           </div>
           <div className="form-group">
-            <label htmlFor="confirmPassword">{t("password.confirm")}</label>
-            <input id="confirmPassword" className="input-base" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} disabled={loading} required />
-            <small>{t("password.strength", { strength: newPassword.length >= 14 ? t("password.strong") : newPassword.length >= 9 ? t("password.medium") : t("password.weak") })}</small>
-            {confirmPassword && confirmPassword !== newPassword && <small role="alert">{t("password.mismatch")}</small>}
+            <label className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" htmlFor="confirmPassword">{t("password.confirm")}</label>
+            <input id="confirmPassword" className="min-h-11 w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} disabled={loading} required />
+            <small className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("password.strength", { strength: newPassword.length >= 14 ? t("password.strong") : newPassword.length >= 9 ? t("password.medium") : t("password.weak") })}</small>
+            {confirmPassword && confirmPassword !== newPassword && <small className="text-light-error dark:text-dark-error" role="alert">{t("password.mismatch")}</small>}
           </div>
 
           <button
-            className="btn btn-primary w-full"
+            className="inline-flex min-h-11 w-full items-center justify-center rounded bg-light-secondary px-gutter-lg font-label text-label-lg text-light-on-secondary disabled:opacity-50 dark:bg-dark-secondary dark:text-dark-on-secondary"
             type="submit"
-            style={{ padding: '12px', marginTop: '8px', fontSize: '16px' }}
             disabled={loading || newPassword !== confirmPassword}
           >
             {loading ? t("password.updating") : t("password.update")}

@@ -241,14 +241,15 @@
 }
 
 .login-shell {
-  position: relative;
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+  justify-content: center;
   background: var(--background);
   color: var(--foreground);
 }
 .login-preferences {
-  position: absolute;
-  top: 16px;
-  right: 16px;
+  position: static;
   display: flex;
   gap: 8px;
 }
@@ -271,14 +272,7 @@
 }
 @media (max-width: 768px) {
   .login-preferences {
-    top: 8px;
-    right: 8px;
-  }
-  .login-shell {
-    padding: 64px 16px 16px;
-  }
-  .login-shell .auth-card {
-    padding: 24px;
+    max-width: 440px;
   }
 }
 .compose-header-action {
@@ -368,4 +362,28 @@
   .settings-section-menu { position: static; top: auto; margin-inline: -8px; border-radius: 0; display: grid; grid-template-columns: 1fr; }
   .settings-section-menu a { width: 100%; }
   .settings-folder-row { align-items: flex-start; flex-wrap: wrap; padding-block: 8px; }
+  .settings-page[data-active-section=""] .settings-section-content { display: none; }
+  .settings-page[data-active-section=""] .settings-section-list { display: block; }
+  .settings-page:not([data-active-section=""]) .settings-section-list { display: none; }
+  .settings-page:not([data-active-section=""]) .settings-section-content { display: flex; }
 }
+.settings-page:not([data-active-section=""]) .settings-section-content > #settings-security,
+.settings-page:not([data-active-section=""]) .settings-section-content > #settings-devices,
+.settings-page:not([data-active-section=""]) .settings-section-content > #settings-folders,
+.settings-page:not([data-active-section=""]) .settings-section-content > #settings-rules { display: none; }
+.settings-page[data-active-section="security"] .settings-section-content > #settings-security,
+.settings-page[data-active-section="devices"] .settings-section-content > #settings-devices,
+.settings-page[data-active-section="folders"] .settings-section-content > #settings-folders { display: block; }
+.settings-page[data-active-section="generalLanguage"] .settings-section-content > #settings-rules,
+.settings-page[data-active-section="signatures"] .settings-section-content > #settings-rules,
+.settings-page[data-active-section="rules"] .settings-section-content > #settings-rules,
+.settings-page[data-active-section="flagAlerts"] .settings-section-content > #settings-rules { display: block; }
+.settings-page:not([data-active-section=""]) #settings-rules > * { display: none; }
+.settings-page[data-active-section="generalLanguage"] #settings-generalLanguage,
+.settings-page[data-active-section="generalLanguage"] #settings-generalSettings,
+.settings-page[data-active-section="signatures"] #settings-signatures,
+.settings-page[data-active-section="rules"] #settings-ruleEditor,
+.settings-page[data-active-section="rules"] #settings-ruleList,
+  .settings-page[data-active-section="rules"] #settings-sieveScripts,
+  .settings-page[data-active-section="rules"] #settings-ruleHeading,
+.settings-page[data-active-section="flagAlerts"] #settings-flagAlerts { display: block; }

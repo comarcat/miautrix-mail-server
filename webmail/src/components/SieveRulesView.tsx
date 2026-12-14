@@ -14,6 +14,13 @@ import type { Mailbox } from "../types";
 import { Flag, Folder, ListFilter, PenLine, Settings2, ShieldCheck, Smartphone } from "lucide-react";
 
 const FLAG_COLORS = ["red", "blue", "green", "orange", "purple"] as const;
+const FLAG_SWATCH_CLASSES: Record<FlagColor, string> = {
+  red: "bg-light-flag-red dark:bg-dark-flag-red",
+  blue: "bg-light-flag-blue dark:bg-dark-flag-blue",
+  green: "bg-light-flag-green dark:bg-dark-flag-green",
+  orange: "bg-light-flag-orange dark:bg-dark-flag-orange",
+  purple: "bg-light-flag-purple dark:bg-dark-flag-purple",
+};
 const WORK_DAY_OPTIONS = [1, 2, 3, 4, 5, 6, 0] as const;
 type FlagColor = (typeof FLAG_COLORS)[number];
 
@@ -37,6 +44,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
   onRulesChanged,
 }) => {
   const { language, setLanguage, theme, setTheme, t } = useI18n();
+  const [activeSettingsSection, setActiveSettingsSection] = useState<string | null>(() => typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px)").matches ? null : "generalLanguage");
   const [rules, setRules] = useState<SieveFilterRule[]>(initialRules);
   const [newRuleName, setNewRuleName] = useState("");
   const [newRuleField, setNewRuleField] = useState<
@@ -286,7 +294,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
   ] as const;
 
   return (
-    <div className="min-h-full bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface">
+    <div className="settings-page min-h-full bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface" data-active-section={activeSettingsSection ?? ""}>
       <main className="min-w-0 bg-light-surface-container-lowest px-gutter-lg py-gutter-xl dark:bg-dark-surface-container-lowest md:px-gutter-xl">
         <div className="mx-auto flex max-w-7xl flex-col gap-gutter-xl">
           <header className="flex flex-col gap-gutter-xs">
@@ -294,13 +302,14 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
             <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("settings.description")}</p>
           </header>
           <div className="grid min-w-0 gap-gutter-xl lg:grid-cols-[260px_minmax(0,1fr)]">
-            <aside className="rounded-md border border-light-outline-variant bg-light-surface-container-low p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low" aria-label={t("settings.preferences")}>
+            <aside className="settings-section-list rounded-md border border-light-outline-variant bg-light-surface-container-low p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low" aria-label={t("settings.preferences")}>
               <span className="px-gutter-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("settings.preferences")}</span>
               <nav className="mt-gutter-sm flex flex-col gap-gutter-xs" aria-label={t("settings.preferences")}>
-                {settingsSections.map(([key, Icon]) => <a key={key} href={`#settings-${key}`} className="flex min-h-11 items-center gap-gutter-sm rounded px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container"><Icon className="size-5 shrink-0" aria-hidden="true" /><span>{t(`settings.${key}` as "settings.generalLanguage" | "settings.folders" | "settings.security" | "settings.devices" | "settings.rules" | "settings.signatures" | "settings.flagAlerts")}</span></a>)}
+                {settingsSections.map(([key, Icon]) => <a key={key} href={`#settings-${key}`} aria-current={activeSettingsSection === key ? "page" : undefined} onClick={() => setActiveSettingsSection(key)} className={`flex min-h-11 items-center gap-gutter-sm rounded px-gutter-md py-gutter-sm font-body text-body-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container ${activeSettingsSection === key ? "bg-light-surface-container-high text-light-primary dark:bg-dark-surface-container-high dark:text-dark-primary" : "text-light-on-surface-variant dark:text-dark-on-surface-variant"}`}><Icon className="size-5 shrink-0" aria-hidden="true" /><span>{t(`settings.${key}` as "settings.generalLanguage" | "settings.folders" | "settings.security" | "settings.devices" | "settings.rules" | "settings.signatures" | "settings.flagAlerts")}</span></a>)}
               </nav>
             </aside>
-            <div className="flex min-w-0 flex-col gap-gutter-xl">
+            <div className="settings-section-content flex min-w-0 flex-col gap-gutter-xl">
+          <button type="button" className="settings-back inline-flex min-h-11 items-center gap-gutter-sm self-start rounded border border-light-outline-variant px-gutter-md font-label text-label-md dark:border-dark-outline-variant md:hidden" onClick={() => setActiveSettingsSection(null)}>{t("settings.backToSections")}</button>
           <section id="settings-security" aria-label={t("settings.security")}>
             <ChangePasswordView required={false} onChanged={async () => undefined} />
             <MfaSecuritySettings />
@@ -310,7 +319,11 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
           </section>
           <div id="settings-folders"><FolderSettings mailboxId={mailboxId} /></div>
           <section id="settings-rules" aria-label={t("settings.rules")}>
-          <details className="card">
+          <header id="settings-ruleHeading" className="mb-gutter-md flex flex-col gap-gutter-xs">
+            <h2 className="font-headline text-headline-md text-light-primary dark:text-dark-primary">{t("rules.pageTitle")}</h2>
+            <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("rules.pageDescription")}</p>
+          </header>
+          <details className="card" id="settings-sieveScripts">
             <summary>{t("settings.advancedScripts")}</summary>
             <SieveScriptSettings mailboxId={mailboxId} />
           </details>
@@ -365,25 +378,18 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
             </label>
           </section>
 
-          <div id="settings-signatures" className="card" style={{ marginBottom: "32px" }}>
-            <h3 style={{ fontSize: "1.25rem", marginBottom: "16px" }}>
+          <div id="settings-generalSettings" className="flex min-w-0 flex-col gap-gutter-md rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest">
+            <h3 className="font-headline text-title-lg text-light-primary dark:text-dark-primary">
               {t("settings.generalSettings")}
             </h3>
-            <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-              <div style={{ flex: "0 0 200px" }}>
-                <label
-                  style={{
-                    fontSize: "13px",
-                    fontWeight: 500,
-                    color: "var(--deep-navy)",
-                  }}
-                >
+            <div className="grid min-w-0 gap-gutter-sm sm:grid-cols-[200px_minmax(0,1fr)] sm:items-center">
+              <div>
+                <label className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
                   {t("settings.refreshInterval")}
                 </label>
               </div>
               <select
-                className="input-base"
-                style={{ width: "200px" }}
+                className="min-h-11 w-full max-w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md text-body-md dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest sm:max-w-56"
                 value={refreshInterval}
                 onChange={(e) => handleRefreshIntervalChange(e.target.value)}
               >
@@ -394,48 +400,31 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                 <option value="30m">{t("settings.thirtyMinutes")}</option>
               </select>
             </div>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "16px",
-                marginTop: "16px",
-              }}
-            >
-              <div style={{ flex: "0 0 200px" }}>
-                <label
-                  style={{
-                    fontSize: "13px",
-                    fontWeight: 500,
-                    color: "var(--deep-navy)",
-                  }}
-                >
+            <div className="grid min-w-0 gap-gutter-sm sm:grid-cols-[200px_minmax(0,1fr)] sm:items-center">
+              <div>
+                <label className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
                   {t("settings.workingHours")}
                 </label>
               </div>
-              <div
-                style={{ display: "flex", alignItems: "center", gap: "8px" }}
-              >
+              <div className="flex min-w-0 flex-wrap items-center gap-gutter-sm">
                 <input
-                  className="input-base"
+                  className="min-h-11 w-full max-w-32 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm text-body-md dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest"
                   type="time"
                   aria-label={t("settings.workStart")}
-                  style={{ width: "130px" }}
                   value={workHours.startLabel}
                   onChange={(e) =>
                     handleWorkHoursChange(e.target.value, workHours.endLabel)
                   }
                 />
                 <span
-                  style={{ color: "var(--neutral-label)", fontSize: "13px" }}
+                  className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
                 >
                   {t("settings.to")}
                 </span>
                 <input
-                  className="input-base"
+                  className="min-h-11 w-full max-w-32 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm text-body-md dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest"
                   type="time"
                   aria-label={t("settings.workEnd")}
-                  style={{ width: "130px" }}
                   value={workHours.endLabel}
                   onChange={(e) =>
                     handleWorkHoursChange(workHours.startLabel, e.target.value)
@@ -443,65 +432,37 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                 />
               </div>
             </div>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "16px",
-                marginTop: "16px",
-              }}
-            >
-              <div style={{ flex: "0 0 200px" }}>
-                <label
-                  style={{
-                    fontSize: "13px",
-                    fontWeight: 500,
-                    color: "var(--deep-navy)",
-                  }}
-                >
+            <div className="grid min-w-0 gap-gutter-sm sm:grid-cols-[200px_minmax(0,1fr)] sm:items-center">
+              <div>
+                <label className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
                   {t("settings.workDays")}
                 </label>
               </div>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
+              <div className="flex flex-wrap gap-gutter-sm">
                 {WORK_DAY_OPTIONS.map((day) => (
                   <label
                     key={day}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "4px",
-                      fontSize: "13px",
-                    }}
+                    className="flex items-center gap-1 font-body text-body-sm"
                   >
                     <input
                       type="checkbox"
                       checked={workHours.workDays.includes(day)}
                       onChange={() => handleWorkDayToggle(day)}
-                      style={{ accentColor: "var(--iris-violet)" }}
                     />
                   {t(`settings.day${day}` as "settings.day0" | "settings.day1" | "settings.day2" | "settings.day3" | "settings.day4" | "settings.day5" | "settings.day6")}
                   </label>
                 ))}
               </div>
             </div>
-            <p
-              style={{
-                fontSize: "12px",
-                color: "var(--neutral-label)",
-                margin: "8px 0 0 0",
-              }}
-            >
+            <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               {t("settings.workHoursHint")}
             </p>
           </div>
-          <div className="card" style={{ marginBottom: "32px" }}>
-            <h3 style={{ fontSize: "1.25rem", marginBottom: "16px" }}>
+          <div id="settings-signatures" className="flex min-w-0 flex-col gap-gutter-md rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest">
+            <h3 className="font-headline text-title-lg text-light-primary dark:text-dark-primary">
               {t("settings.signatures")}
             </h3>
-            <form
-              onSubmit={handleSaveSignature}
-              style={{ display: "grid", gap: "12px", marginBottom: "16px" }}
-            >
+            <form className="grid min-w-0 gap-gutter-md" onSubmit={handleSaveSignature}>
               <input
                 className="input-base"
                 placeholder={t("signature.name")}
@@ -523,12 +484,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                 onChange={(e) => setSignatureHtml(e.target.value)}
               />
               <label
-                style={{
-                  display: "flex",
-                  gap: "8px",
-                  alignItems: "center",
-                  fontSize: "13px",
-                }}
+                className="flex items-center gap-gutter-sm font-body text-body-sm"
               >
                 <input
                   type="checkbox"
@@ -537,19 +493,17 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                 />
                 {t("signature.setDefault")}
               </label>
-              <div style={{ display: "flex", gap: "8px" }}>
+              <div className="flex flex-wrap gap-gutter-sm">
                 <button
                   type="submit"
-                  className="btn btn-primary"
-                  style={{ padding: "8px 16px" }}
+                  className="inline-flex min-h-11 items-center justify-center rounded bg-light-secondary px-gutter-lg font-label text-label-md text-light-on-secondary dark:bg-dark-secondary dark:text-dark-on-secondary"
                 >
                   {editingSignatureId ? t("signature.update") : t("signature.create")}
                 </button>
                 {editingSignatureId && (
                   <button
                     type="button"
-                    className="btn btn-secondary"
-                    style={{ padding: "8px 16px" }}
+                    className="inline-flex min-h-11 items-center justify-center rounded border border-light-outline-variant px-gutter-lg font-label text-label-md dark:border-dark-outline-variant"
                     onClick={resetSignatureForm}
                   >
                     {t("common.cancel")}
@@ -557,48 +511,30 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                 )}
               </div>
             </form>
-            <div style={{ display: "grid", gap: "10px" }}>
+            <div className="grid gap-gutter-sm">
               {signatures.length === 0 ? (
-                <div style={{ color: "var(--neutral-body)", fontSize: "13px" }}>
+                <div className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                   {t("signature.empty")}
                 </div>
               ) : (
                 signatures.map((signature) => (
                   <div
                     key={signature.id}
-                    style={{
-                      border: "1px solid var(--neutral-border)",
-                      borderRadius: "var(--radius-sm)",
-                      padding: "12px",
-                      display: "flex",
-                      justifyContent: "space-between",
-                      gap: "12px",
-                    }}
+                    className="flex min-w-0 flex-wrap items-start justify-between gap-gutter-md rounded-md border border-light-outline-variant p-gutter-md dark:border-dark-outline-variant"
                   >
                     <div>
-                      <div style={{ fontWeight: 600 }}>
+                      <div className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
                         {signature.name}{" "}
                         {signature.isDefault && (
                           <span className="security-badge">{t("signature.default")}</span>
                         )}
                       </div>
-                      <div
-                        style={{
-                          whiteSpace: "pre-wrap",
-                          color: "var(--neutral-body)",
-                          fontSize: "13px",
-                          marginTop: "6px",
-                        }}
-                      >
+                      <div className="mt-gutter-xs whitespace-pre-wrap font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                         {signature.contentText}
                       </div>
                       {signature.contentHtml && (
                         <div
-                          style={{
-                            marginTop: "6px",
-                            color: "var(--neutral-body)",
-                            fontSize: "13px",
-                          }}
+                          className="mt-gutter-xs font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"
                           dangerouslySetInnerHTML={{
                             __html: sanitizeSignatureHtml(signature.contentHtml),
                           }}
@@ -606,24 +542,18 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                       )}
                     </div>
                     <div
-                      style={{
-                        display: "flex",
-                        gap: "6px",
-                        alignItems: "flex-start",
-                      }}
+                      className="flex flex-wrap items-start gap-gutter-xs"
                     >
                       <button
                         type="button"
-                        className="btn btn-secondary"
-                        style={{ padding: "4px 8px", fontSize: "12px" }}
+                        className="inline-flex min-h-11 items-center justify-center rounded border border-light-outline-variant px-gutter-sm font-label text-label-sm dark:border-dark-outline-variant"
                         onClick={() => handleEditSignature(signature)}
                       >
                         {t("rules.edit")}
                       </button>
                       <button
                         type="button"
-                        className="btn btn-secondary"
-                        style={{ padding: "4px 8px", fontSize: "12px" }}
+                        className="inline-flex min-h-11 items-center justify-center rounded border border-light-outline-variant px-gutter-sm font-label text-label-sm dark:border-dark-outline-variant"
                         onClick={async () => {
                           await webmailClient.setDefaultSignature(signature.id);
                           await loadSignatures();
@@ -633,12 +563,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                       </button>
                       <button
                         type="button"
-                        className="btn btn-ghost"
-                        style={{
-                          padding: "4px 8px",
-                          fontSize: "12px",
-                          color: "var(--accent-ruby)",
-                        }}
+                        className="inline-flex min-h-11 items-center justify-center rounded px-gutter-sm font-label text-label-sm text-light-error dark:text-dark-error"
                         onClick={() => setDeleteSignatureId(signature.id)}
                       >
                         {t("rules.delete")}
@@ -650,39 +575,20 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
             </div>
           </div>
 
-          <div id="settings-flagAlerts" className="card" style={{ marginBottom: "32px" }}>
-            <h3 style={{ fontSize: "1.25rem", marginBottom: "16px" }}>
+          <div id="settings-ruleEditor" className="flex min-w-0 flex-col gap-gutter-md rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest">
+            <h3 className="font-headline text-title-lg text-light-primary dark:text-dark-primary">
               {t("rules.createTitle")}
             </h3>
             {ruleError && (
-              <div
-                style={{
-                  color: "var(--danger-red)",
-                  fontSize: "13px",
-                  marginBottom: "12px",
-                }}
-              >
+              <div className="rounded border border-light-error/40 bg-light-error-container/40 p-gutter-md text-body-sm text-light-on-error-container dark:border-dark-error/40 dark:bg-dark-error-container/40 dark:text-dark-error" role="alert">
                 {ruleError}
               </div>
             )}
-            <form onSubmit={handleAddRule}>
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-                  gap: "16px",
-                  marginBottom: "16px",
-                }}
-              >
+            <form className="flex min-w-0 flex-col gap-gutter-md" onSubmit={handleAddRule}>
+              <div className="grid min-w-0 grid-cols-1 gap-gutter-md md:grid-cols-3">
                 <div>
                   <label
-                    style={{
-                      display: "block",
-                      fontSize: "13px",
-                      fontWeight: 500,
-                      color: "var(--deep-navy)",
-                      marginBottom: "4px",
-                    }}
+                    className="mb-1 block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface"
                   >
                     {t("rules.ruleName")}
                   </label>
@@ -694,26 +600,11 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                     onChange={(e) => setNewRuleName(e.target.value)}
                     required
                   />
-                  <div
-                    style={{
-                      fontSize: "12px",
-                      color: "var(--neutral-body)",
-                      marginTop: "6px",
-                    }}
-                  >
-                    Move Jira Notifications
-                  </div>
                 </div>
 
                 <div>
                   <label
-                    style={{
-                      display: "block",
-                      fontSize: "13px",
-                      fontWeight: 500,
-                      color: "var(--deep-navy)",
-                      marginBottom: "4px",
-                    }}
+                    className="mb-1 block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface"
                   >
                     {t("rules.conditionField")}
                   </label>
@@ -731,13 +622,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
 
                 <div>
                   <label
-                    style={{
-                      display: "block",
-                      fontSize: "13px",
-                      fontWeight: 500,
-                      color: "var(--deep-navy)",
-                      marginBottom: "4px",
-                    }}
+                    className="mb-1 block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface"
                   >
                     {t("rules.pattern")}
                   </label>
@@ -753,15 +638,9 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
 
                 <div>
                   <label
-                    style={{
-                      display: "block",
-                      fontSize: "13px",
-                      fontWeight: 500,
-                      color: "var(--deep-navy)",
-                      marginBottom: "4px",
-                    }}
+                    className="mb-1 block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface"
                   >
-                    Action
+                    {t("rules.action")}
                   </label>
                   <select
                     className="input-base"
@@ -777,15 +656,9 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
               </div>
 
               {newRuleAction === "fileinto" && (
-                <div style={{ marginBottom: "16px", maxWidth: "300px" }}>
+                <div className="w-full max-w-xs">
                   <label
-                    style={{
-                      display: "block",
-                      fontSize: "13px",
-                      fontWeight: 500,
-                      color: "var(--deep-navy)",
-                      marginBottom: "4px",
-                    }}
+                    className="mb-1 block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface"
                   >
                     {t("rules.targetFolder")}
                   </label>
@@ -801,42 +674,28 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
 
               <button
                 type="submit"
-                className="btn btn-primary"
-                style={{ padding: "8px 16px" }}
+                className="inline-flex min-h-11 items-center justify-center self-start rounded bg-light-secondary px-gutter-lg font-label text-label-md text-light-on-secondary dark:bg-dark-secondary dark:text-dark-on-secondary"
               >
                 {editingRuleId ? t("rules.saveEdit") : t("rules.add")}
               </button>
             </form>
           </div>
 
-          <div className="card" style={{ marginBottom: "32px" }}>
-            <h3 style={{ fontSize: "1.25rem", marginBottom: "8px" }}>
+          <div id="settings-flagAlerts" className="flex min-w-0 flex-col gap-gutter-md rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest">
+            <h3 className="font-headline text-title-lg text-light-primary dark:text-dark-primary">
               {t("settings.flagAlertTitle")}
             </h3>
-            <p style={{ color: "var(--neutral-body)", marginTop: 0 }}>
+            <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               {t("settings.flagAlertDescription")}
             </p>
-            <div style={{ display: "grid", gap: "16px" }}>
+            <div className="grid gap-gutter-md">
               {FLAG_COLORS.map((color) => (
                 <div
                   key={color}
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "140px 1fr 1fr",
-                    gap: "12px",
-                    alignItems: "center",
-                    padding: "12px",
-                    border: "1px solid var(--neutral-border)",
-                    borderRadius: "var(--radius-sm)",
-                  }}
+                  className="grid min-w-0 grid-cols-1 items-center gap-gutter-sm rounded-md border border-light-outline-variant p-gutter-md dark:border-dark-outline-variant sm:grid-cols-[140px_minmax(0,1fr)_minmax(0,1fr)]"
                 >
                   <label
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "8px",
-                      fontWeight: 600,
-                    }}
+                    className="flex items-center gap-gutter-sm font-label text-label-md"
                   >
                     <input
                       type="checkbox"
@@ -852,17 +711,12 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                       }
                     />
                     <span
-                      style={{
-                        width: "10px",
-                        height: "10px",
-                        borderRadius: "50%",
-                        backgroundColor: `var(--flag-${color})`,
-                      }}
+                      className={`size-2.5 rounded-full ${FLAG_SWATCH_CLASSES[color]}`}
                     />
                     {t(`settings.flag.${color}` as "settings.flag.red" | "settings.flag.blue" | "settings.flag.green" | "settings.flag.orange" | "settings.flag.purple")}
                   </label>
                   <input
-                    className="input-base"
+                    className="min-h-11 min-w-0 w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm text-body-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest"
                     value={flagAlerts[color].title}
                     placeholder={t("settings.alertTitle")}
                     onChange={(e) =>
@@ -873,7 +727,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                     }
                   />
                   <input
-                    className="input-base"
+                    className="min-h-11 min-w-0 w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm text-body-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest"
                     value={flagAlerts[color].message}
                     placeholder={t("settings.alertMessage")}
                     onChange={(e) =>
@@ -888,8 +742,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
             </div>
             <button
               type="button"
-              className="btn btn-primary"
-              style={{ padding: "8px 16px", marginTop: "16px" }}
+              className="inline-flex min-h-11 items-center justify-center self-start rounded bg-light-secondary px-gutter-lg font-label text-label-md text-light-on-secondary disabled:opacity-50 dark:bg-dark-secondary dark:text-dark-on-secondary"
               disabled={isSavingFlagAlerts || !mailboxId}
               onClick={() => void saveFlagAlerts()}
             >
@@ -898,18 +751,12 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
           </div>
 
           {/* Active Rules List */}
-          <div className="card">
-            <h3 style={{ fontSize: "1.25rem", marginBottom: "16px" }}>
+          <div id="settings-ruleList" className="min-w-0 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest">
+            <h3 className="mb-gutter-md font-headline text-title-lg text-light-primary dark:text-dark-primary">
               {t("rules.activeRules")}
             </h3>
-            <table
-              style={{
-                width: "100%",
-                borderCollapse: "collapse",
-                textAlign: "left",
-                fontSize: "14px",
-              }}
-            >
+            <div className="w-full overflow-x-auto">
+            <table className="w-full min-w-[640px] border-collapse text-left text-body-sm">
               <thead>
                 <tr
                   style={{
@@ -991,6 +838,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
           <ConfirmDialog open={!!deleteRuleId} title={t("rules.deleteTitle")} message={t("rules.deleteConfirm")} tone="danger" onCancel={() => setDeleteRuleId(null)} onConfirm={() => { if (deleteRuleId) void deleteRule(deleteRuleId); setDeleteRuleId(null); }} />
           <ConfirmDialog open={!!deleteSignatureId} title={t("signature.deleteTitle")} message={t("signature.deleteConfirm")} tone="danger" onCancel={() => setDeleteSignatureId(null)} onConfirm={() => { if (deleteSignatureId) void webmailClient.deleteSignature(deleteSignatureId).then(loadSignatures); setDeleteSignatureId(null); }} />

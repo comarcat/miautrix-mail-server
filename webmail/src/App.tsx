@@ -87,7 +87,7 @@ const AppContent: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<
     "inbox" | "compose" | "contacts" | "calendar" | "rules"
-  >("inbox");
+  >(() => import.meta.env.DEV && new URLSearchParams(window.location.search).get("view") === "settings" ? "rules" : "inbox");
   const [messages, setMessages] = useState<EmailMessage[]>([]);
   const [mailboxes, setMailboxes] = useState<Mailbox[]>([]);
   const [mailboxAccounts, setMailboxAccounts] = useState<MailboxAccount[]>([]);

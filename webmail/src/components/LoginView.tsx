@@ -92,8 +92,13 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
   };
 
   return (
-    <div className="auth-wrapper login-shell">
-      <div className="login-preferences" aria-label={t("settings.preferences")}>
+    <div className="login-shell flex min-h-screen flex-col justify-between bg-light-surface px-gutter-md py-gutter-lg text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface sm:px-gutter-xl sm:py-gutter-xl">
+      <header className="flex w-full items-center justify-between gap-gutter-md">
+        <div className="flex min-w-0 items-center gap-gutter-sm font-label text-label-lg text-light-primary dark:text-dark-primary">
+          <span className="size-2 shrink-0 rounded-full bg-light-secondary dark:bg-dark-secondary" aria-hidden="true" />
+          <span className="truncate">{brand.name}</span>
+        </div>
+      <div className="login-preferences flex shrink-0 justify-end gap-gutter-sm" aria-label={t("settings.preferences")}>
         <label>
           {t("language")}
           <select
@@ -120,29 +125,18 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
           </select>
         </label>
       </div>
-      <div className="card auth-card">
-        <div className="auth-header">
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "center",
-              marginBottom: "20px",
-            }}
-          >
-            <img
-              src={brand.logo}
-              alt={brand.name}
-              style={{ width: "100%", maxHeight: "72px", objectFit: "contain", background: "transparent" }}
-            />
-          </div>
-          <h1>{brand.productName}</h1>
-          <p>{t("login.title")}</p>
+      </header>
+      <main className="flex flex-1 items-center justify-center py-gutter-xl">
+      <div className="auth-card mx-auto flex w-full max-w-md flex-col gap-gutter-lg rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md shadow-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest sm:p-gutter-xl">
+        <div className="auth-header mb-0 text-center">
+          <img className="mx-auto mb-gutter-md h-20 max-w-full object-contain" src={brand.logo} alt={brand.name} />
+          <h1 className="mb-gutter-xs font-headline text-headline-md text-light-primary dark:text-dark-primary">{brand.productName}</h1>
+          <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("login.title")}</p>
         </div>
 
         {error && (
           <div
-            className="alert alert-error"
-            style={{ marginBottom: "16px" }}
+            className="mb-gutter-md rounded border border-light-error bg-light-error-container p-gutter-md text-light-on-error-container dark:border-dark-error dark:bg-dark-error-container dark:text-dark-on-error-container"
             role="alert"
           >
             {error}
@@ -150,12 +144,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
         )}
 
         {!enrollmentToken && (
-          <form onSubmit={handleSubmit}>
+          <form className="flex flex-col gap-gutter-md" onSubmit={handleSubmit}>
             <div className="form-group">
-              <label htmlFor="email">{t("login.email")}</label>
+              <label className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface" htmlFor="email">{t("login.email")}</label>
               <input
                 id="email"
-                className="input-base"
+                className="min-h-11 w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface"
                 type="email"
                 placeholder={t("login.emailPlaceholder")}
                 value={email}
@@ -167,12 +161,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
 
             {factorStep && (
               <div className="form-group">
-                <label htmlFor="mfa-code">
+                <label className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface" htmlFor="mfa-code">
                   {t("login.mfa")}
                 </label>
                 <input
                   id="mfa-code"
-                  className="input-base"
+                  className="min-h-11 w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface"
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                   autoComplete="one-time-code"
@@ -183,21 +177,14 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
             )}
 
             <div className="form-group">
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: "8px",
-                }}
-              >
-                <label htmlFor="password" style={{ marginBottom: 0 }}>
+              <div className="flex items-center justify-between">
+                <label className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface" htmlFor="password">
                   {t("login.password")}
                 </label>
               </div>
               <input
                 id="password"
-                className="input-base"
+                className="min-h-11 w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface"
                 type="password"
                 placeholder="••••••••••••"
                 value={password}
@@ -208,9 +195,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
             </div>
 
             <button
-              className="btn btn-primary w-full"
+              className="inline-flex min-h-11 w-full items-center justify-center rounded bg-light-secondary px-gutter-lg font-label text-label-lg text-light-on-secondary hover:opacity-90 dark:bg-dark-secondary dark:text-dark-on-secondary"
               type="submit"
-              style={{ padding: "12px", marginTop: "8px", fontSize: "16px" }}
               disabled={loading}
             >
               {loading ? t("login.loading") : t("login.submit")}
@@ -218,10 +204,10 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
           </form>
         )}
         {enrollmentToken && !enrollment && (
-          <div>
+          <div className="flex flex-col gap-gutter-md">
             <p>{t("login.enrollmentRequired")}</p>
             <button
-              className="btn btn-primary w-full"
+              className="inline-flex min-h-11 w-full items-center justify-center rounded bg-light-secondary px-gutter-lg font-label text-label-lg text-light-on-secondary hover:opacity-90 dark:bg-dark-secondary dark:text-dark-on-secondary"
               onClick={() => void beginEnrollment()}
             >
               {t("login.setupMfa")}
@@ -229,21 +215,20 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
           </div>
         )}
         {enrollment && (
-          <div>
-            <p>
-              {t("login.scanQr")} <strong>{enrollment.secret}</strong>
-            </p>
+          <div className="flex flex-col items-start gap-gutter-md">
+            <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("login.scanQr")}</p>
             <QRCodeSVG value={enrollment.otpauthUri} size={180} />
-            <label htmlFor="enroll-code">{t("login.verificationCode")}</label>
+            <p className="rounded bg-light-surface-container-low p-gutter-sm font-mono text-mono-sm dark:bg-dark-surface-container-low">{enrollment.secret}</p>
+            <label className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface" htmlFor="enroll-code">{t("login.verificationCode")}</label>
             <input
               id="enroll-code"
-              className="input-base"
+              className="min-h-11 w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface"
               value={code}
               onChange={(e) => setCode(e.target.value)}
               autoComplete="one-time-code"
             />
             <button
-              className="btn btn-primary w-full"
+              className="inline-flex min-h-11 w-full items-center justify-center rounded bg-light-secondary px-gutter-lg font-label text-label-lg text-light-on-secondary hover:opacity-90 dark:bg-dark-secondary dark:text-dark-on-secondary"
               onClick={() => void confirmEnrollment()}
             >
               {t("login.confirmEnrollment")}
@@ -251,13 +236,13 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
           </div>
         )}
         {recoveryCodes && (
-          <div role="dialog" aria-modal="true">
-            <h2>{t("login.saveRecoveryCodes")}</h2>
-            <p>{t("login.codesShownOnce")}</p>
-            <pre>{recoveryCodes.join("\n")}</pre>
-            <label><input type="checkbox" checked={codesAcknowledged} onChange={event => setCodesAcknowledged(event.target.checked)} />{t("mfa.acknowledge")}</label>
+          <div className="flex flex-col gap-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-low p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low" role="dialog" aria-modal="true">
+            <h2 className="font-headline text-title-md text-light-primary dark:text-dark-primary">{t("login.saveRecoveryCodes")}</h2>
+            <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("login.codesShownOnce")}</p>
+            <pre className="max-h-48 overflow-auto rounded bg-light-surface-container-lowest p-gutter-md font-mono text-mono-sm dark:bg-dark-surface-container-lowest">{recoveryCodes.join("\n")}</pre>
+            <label className="flex items-start gap-gutter-sm font-body text-body-sm"><input type="checkbox" checked={codesAcknowledged} onChange={event => setCodesAcknowledged(event.target.checked)} />{t("mfa.acknowledge")}</label>
             <button
-              className="btn btn-primary"
+              className="inline-flex min-h-11 items-center justify-center rounded bg-light-secondary px-gutter-lg font-label text-label-md text-light-on-secondary disabled:opacity-50 dark:bg-dark-secondary dark:text-dark-on-secondary"
               disabled={!codesAcknowledged}
               onClick={() => setRecoveryCodes(null)}
             >
@@ -267,6 +252,10 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
         )}
 
       </div>
+      </main>
+      <footer className="pt-gutter-md text-center font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        {t("login.protected")}
+      </footer>
     </div>
   );
 };
