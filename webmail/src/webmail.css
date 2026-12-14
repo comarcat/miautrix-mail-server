@@ -1277,3 +1277,26 @@ h3 {
     box-shadow: none !important;
   }
 }
+/* Composer chip input and responsive compose surface. */
+.compose-shell { background: var(--surface-canvas, var(--surface-container-low)); min-height: 100dvh; }
+.compose-recipient-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; }
+.compose-recipient-label { min-width: 42px; color: var(--neutral-body); }
+.compose-recipient-field { position: relative; display: flex; flex: 1; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 40px; }
+.compose-recipient-field > input { flex: 1 1 140px; min-width: 120px; min-height: 38px; border: 0; outline: 0; background: transparent; color: inherit; }
+.compose-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--outline-variant); border-radius: 999px; padding: 3px 8px; background: var(--surface-container-low); font-size: 13px; }
+.compose-chip button { min-width: 24px; min-height: 24px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+.compose-chip-invalid { border-color: var(--error); color: var(--error); background: color-mix(in srgb, var(--error) 10%, transparent); }
+.compose-contact-button { min-height: 40px; border: 0; background: transparent; color: var(--color-dark-primary-container); cursor: pointer; }
+.compose-suggestions { position: absolute; z-index: 30; top: 100%; left: 0; display: grid; width: min(100%, 360px); padding: 4px; border: 1px solid var(--outline-variant); border-radius: 10px; background: var(--surface-container-lowest); box-shadow: var(--shadow-floating); }
+.compose-suggestions button { display: grid; gap: 2px; padding: 10px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.compose-suggestions button:hover, .compose-suggestions button:focus-visible { background: var(--surface-container-low); }
+.compose-suggestions small { color: var(--neutral-body); }
+.compose-drop-active { outline: 3px dashed var(--secondary); outline-offset: -8px; }
+@media (max-width: 640px) {
+  .compose-shell { min-height: 100dvh; }
+  .compose-shell > .wm-header { position: sticky; top: 0; z-index: 15; padding-top: max(10px, env(safe-area-inset-top)); }
+  .compose-shell > .wm-header .wm-compose-actions { display: flex; justify-content: space-between; gap: 8px; }
+  .compose-shell > div:nth-child(2) { padding: 8px !important; }
+  .compose-recipient-row { align-items: flex-start; }
+  .compose-recipient-label { padding-top: 10px; }
+}

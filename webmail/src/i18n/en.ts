@@ -1,4 +1,5 @@
 export const en = {
+  "compose.contacts": "Contacts",
   "nav.mail": "Inbox",
   "nav.contacts": "Contacts",
   "nav.calendar": "Calendar",

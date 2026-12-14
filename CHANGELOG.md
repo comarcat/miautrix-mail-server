@@ -7,6 +7,9 @@ All notable changes to this project are documented here.
 - Add responsive webmail shell with desktop and mobile navigation, persistent theme and language preferences, and local brand configuration.
 - Add typed Spanish and English catalogs, bundled design fonts, Tailwind CSS v4 build tooling, light and dark design tokens, and shared accessible UI primitives.
 - Remove the password recovery link pending the v2.8 server work.
+- Rework the composer with recipient chips, directory suggestions, accessible discard confirmation, identity selection, sanitized signature insertion, and drag-and-drop draft attachments.
+- Attachment maximum size cannot be enforced in v2.7: the draft upload endpoint and web configuration expose no limit. The composer displays file sizes and upload errors; a shared server limit is → v2.8.
+- Forwarded messages still omit the original attachments because the current compose flow has no server operation to copy them into a new draft; this remains → v2.8.
 
 ## [2.6.0] - 2026-12-13
 
