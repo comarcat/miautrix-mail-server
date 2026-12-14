@@ -8,6 +8,7 @@ import { DeviceSettings } from "./DeviceSettings";
 import { useI18n } from "../i18n";
 import DOMPurify from "dompurify";
 import { FolderSettings } from "./settings/FolderSettings";
+import { ChangePasswordView } from "./ChangePasswordView";
 
 const FLAG_COLORS = ["red", "blue", "green", "orange", "purple"] as const;
 const WORK_DAY_OPTIONS = [
@@ -312,6 +313,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
             {(["generalLanguage", "folders", "security", "devices", "rules", "signatures", "flagAlerts"] as const).map(key => <a key={key} href={`#settings-${key}`}>{t(`settings.${key}` as "settings.generalLanguage" | "settings.folders" | "settings.security" | "settings.devices" | "settings.rules" | "settings.signatures" | "settings.flagAlerts")}</a>)}
           </aside>
           <section id="settings-security" aria-label={t("settings.security")}>
+            <ChangePasswordView required={false} onChanged={async () => undefined} />
             <MfaSecuritySettings />
           </section>
           <section id="settings-devices" aria-label={t("settings.devices")}>
