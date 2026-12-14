@@ -26,6 +26,7 @@ import { AppShell } from "./components/AppShell";
 import { I18nProvider } from "./i18n";
 import { useI18n } from "./i18n";
 import { brand } from "./brand";
+import { ComposerScreenshotMock } from "./dev/ComposerScreenshotMock";
 
 const folderIconMap: Record<string, string> = {
   inbox: "inbox.png",
@@ -746,16 +747,22 @@ const AppContent: React.FC = () => {
     }, ms);
   };
 
+  const setupAutoRefreshRef = React.useRef<() => void>(() => undefined);
+  useEffect(() => {
+    setupAutoRefreshRef.current = setupAutoRefresh;
+  });
+
+  // Rebuild the interval only on its named configuration event; each invocation reads current state.
   useEffect(() => {
     const onIntervalChanged = () => {
-      setupAutoRefresh();
+      setupAutoRefreshRef.current();
     };
 
     window.addEventListener(
       "miautrix:webmail:refresh-interval-changed",
       onIntervalChanged,
     );
-    setupAutoRefresh();
+    setupAutoRefreshRef.current();
 
     return () => {
       window.removeEventListener(
@@ -1133,7 +1140,9 @@ const AppContent: React.FC = () => {
 
 export const App: React.FC = () => (
   <I18nProvider>
-    <AppContent />
+    {import.meta.env.DEV && new URLSearchParams(window.location.search).has("mockComposer")
+      ? <ComposerScreenshotMock />
+      : <AppContent />}
   </I18nProvider>
 );
 export default App;

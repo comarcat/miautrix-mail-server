@@ -2,9 +2,19 @@ import { useState, type KeyboardEvent } from 'react';
 import type { Contact } from '../../types';
 import { useI18n } from '../../i18n';
 import { isValidAddress, splitAddresses } from './recipients';
+import { Chip, IconButton } from '../ui';
 
-interface Props { label: string; value: string; contacts: Contact[]; onChange: (value: string) => void; onContacts: () => void; onDirty: () => void; placeholder?: string; }
-export function RecipientChips({ label, value, contacts, onChange, onContacts, onDirty, placeholder }: Props) {
+interface Props {
+  label: string;
+  value: string;
+  contacts: Contact[];
+  onChange: (value: string) => void;
+  onContacts: () => void;
+  onDirty: () => void;
+  placeholder?: string;
+  contactsLabel?: string;
+}
+export function RecipientChips({ label, value, contacts, onChange, onContacts, onDirty, placeholder, contactsLabel }: Props) {
   const { t } = useI18n();
   const [draft, setDraft] = useState('');
   const chips = splitAddresses(value);
@@ -25,14 +35,32 @@ export function RecipientChips({ label, value, contacts, onChange, onContacts, o
   return <div className="compose-recipient-row">
     <span className="compose-recipient-label">{label}</span>
     <div className="compose-recipient-field">
-      {chips.map((email) => <span className={`compose-chip ${isValidAddress(email) ? '' : 'compose-chip-invalid'}`} key={email}>
-        {email}<button type="button" aria-label={`Remove ${email}`} onClick={() => { onDirty(); onChange(chips.filter((item) => item !== email).join(', ')); }}>×</button>
-      </span>)}
-      <input aria-label={label} value={draft} placeholder={placeholder} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown}
-        onPaste={(event) => { const text = event.clipboardData.getData('text'); if (/[;,\n]/.test(text)) { event.preventDefault(); commit(text); } }}
+      {chips.map((email) => <Chip className={`compose-chip ${isValidAddress(email) ? '' : 'compose-chip-invalid'}`} key={email}>
+        {email}<IconButton type="button" aria-label={`${t('compose.removeRecipient')}: ${email}`} onClick={() => { onDirty(); onChange(chips.filter((item) => item !== email).join(', ')); }}>×</IconButton>
+      </Chip>)}
+      <input
+        aria-label={label}
+        value={draft}
+        placeholder={placeholder}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={onKeyDown}
+        onPaste={(event) => {
+          const text = event.clipboardData.getData('text');
+          if (/[;,\n]/.test(text)) {
+            event.preventDefault();
+            commit(text);
+          }
+        }}
         onBlur={() => { if (draft.trim()) commit(draft); }} />
-      {suggestions.length > 0 && <div className="compose-suggestions" role="listbox">{suggestions.map((contact) => <button type="button" key={contact.id} onMouseDown={(event) => event.preventDefault()} onClick={() => commit(contact.email)}>{contact.name || contact.email}<small>{contact.email}</small></button>)}</div>}
+      {suggestions.length > 0 && <div className="compose-suggestions" role="listbox">
+        {suggestions.map((contact) => <button
+          type="button"
+          key={contact.id}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => commit(contact.email)}
+        >{contact.name || contact.email}<small>{contact.email}</small></button>)}
+      </div>}
     </div>
-    <button className="compose-contact-button" type="button" onClick={onContacts}>{t('compose.contacts')}</button>
+    <button className="compose-contact-button" type="button" onClick={onContacts}>{contactsLabel ?? t('compose.contacts')}</button>
   </div>;
 }

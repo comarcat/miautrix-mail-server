@@ -1277,26 +1277,61 @@ h3 {
     box-shadow: none !important;
   }
 }
-/* Composer chip input and responsive compose surface. */
-.compose-shell { background: var(--surface-canvas, var(--surface-container-low)); min-height: 100dvh; }
+/* Composer layout follows the E1 surfaces and semantic color tokens. */
+.compose-shell { display: flex; flex-direction: column; min-height: 100dvh; background: var(--surface-low); color: var(--foreground); }
+.compose-footer { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 10px 20px; border-bottom: 1px solid var(--outline); background: var(--surface-card); }
+.compose-footer .ui-primary { margin-left: auto; }
+.compose-content { display: flex; flex: 1; justify-content: center; min-height: 0; padding: 24px; overflow: auto; }
+.compose-card { display: flex; flex-direction: column; width: min(100%, 960px); min-height: 70vh; overflow: hidden; border: 1px solid var(--outline); border-radius: var(--radius-lg); background: var(--surface-card); box-shadow: var(--shadow-card); }
+.compose-identity-header { display: grid; gap: 12px; padding: 20px 24px 12px; border-bottom: 1px solid var(--outline); }
+.compose-identity-field { display: grid; grid-template-columns: 100px minmax(0, 1fr); align-items: center; gap: 12px; color: var(--neutral-body); font-weight: 600; }
+.compose-recipients { padding: 12px 24px; border-bottom: 1px solid var(--outline); }
+.compose-subject-row { padding-block: 10px 4px; }
+.compose-subject-row .subject-input { min-height: 48px; font-size: 1.15rem; }
+.compose-attachments { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 24px; border-bottom: 1px solid var(--outline); }
+.compose-attachment-chip { gap: 8px; }
+.compose-attachment-error, .compose-image-error { flex-basis: 100%; margin: 0; color: var(--error); }
+.compose-toolbar { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; padding: 8px 14px; border-block: 1px solid var(--outline); background: var(--surface-low); overflow-x: auto; }
+.compose-toolbar .wm-tool-btn { min-width: 44px; min-height: 44px; flex: 0 0 auto; }
+.compose-editor-wrap { position: relative; flex: 1; min-height: 320px; padding: 18px 24px; overflow: auto; }
+.compose-body { min-height: 300px; padding: 0; outline: none; color: var(--foreground); background: transparent; }
+.compose-body:empty::before { content: attr(data-placeholder); color: var(--neutral-body); pointer-events: none; }
+.compose-file-input { display: none; }
+.compose-status { padding: 12px 24px; border-top: 1px solid var(--outline); color: var(--neutral-body); font-size: 13px; }
+.compose-image-tools { position: absolute; z-index: 10; top: 12px; right: 12px; display: grid; gap: 10px; width: min(320px, calc(100% - 24px)); padding: 14px; border: 1px solid var(--outline); border-radius: var(--radius-md); background: var(--surface-card); box-shadow: var(--shadow-card); }
+.compose-image-presets, .compose-image-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.compose-image-custom { display: flex; align-items: center; gap: 10px; }
+.compose-image-custom .ui-field { width: 100px; }
+.compose-image-base { color: var(--neutral-body); font-size: 12px; }
+.compose-drop-active { outline: 3px dashed var(--secondary); outline-offset: -8px; }
 .compose-recipient-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; }
 .compose-recipient-label { min-width: 42px; color: var(--neutral-body); }
 .compose-recipient-field { position: relative; display: flex; flex: 1; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 40px; }
 .compose-recipient-field > input { flex: 1 1 140px; min-width: 120px; min-height: 38px; border: 0; outline: 0; background: transparent; color: inherit; }
-.compose-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--outline-variant); border-radius: 999px; padding: 3px 8px; background: var(--surface-container-low); font-size: 13px; }
+.compose-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--outline); border-radius: 999px; padding: 3px 8px; background: var(--surface-low); font-size: 13px; }
 .compose-chip button { min-width: 24px; min-height: 24px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
 .compose-chip-invalid { border-color: var(--error); color: var(--error); background: color-mix(in srgb, var(--error) 10%, transparent); }
 .compose-contact-button { min-height: 40px; border: 0; background: transparent; color: var(--color-dark-primary-container); cursor: pointer; }
-.compose-suggestions { position: absolute; z-index: 30; top: 100%; left: 0; display: grid; width: min(100%, 360px); padding: 4px; border: 1px solid var(--outline-variant); border-radius: 10px; background: var(--surface-container-lowest); box-shadow: var(--shadow-floating); }
+.compose-suggestions { position: absolute; z-index: 30; top: 100%; left: 0; display: grid; width: min(100%, 360px); padding: 4px; border: 1px solid var(--outline); border-radius: 10px; background: var(--surface-container-lowest); box-shadow: var(--shadow-floating); }
 .compose-suggestions button { display: grid; gap: 2px; padding: 10px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
 .compose-suggestions button:hover, .compose-suggestions button:focus-visible { background: var(--surface-container-low); }
 .compose-suggestions small { color: var(--neutral-body); }
 .compose-drop-active { outline: 3px dashed var(--secondary); outline-offset: -8px; }
-@media (max-width: 640px) {
-  .compose-shell { min-height: 100dvh; }
-  .compose-shell > .wm-header { position: sticky; top: 0; z-index: 15; padding-top: max(10px, env(safe-area-inset-top)); }
-  .compose-shell > .wm-header .wm-compose-actions { display: flex; justify-content: space-between; gap: 8px; }
-  .compose-shell > div:nth-child(2) { padding: 8px !important; }
+@media (max-width: 768px) {
+  .compose-shell { position: fixed; inset: 0; min-height: 100dvh; height: 100dvh; overflow: auto; }
+  .compose-footer { top: 0; min-height: 64px; padding: max(8px, env(safe-area-inset-top)) 12px 8px; gap: 6px; }
+  .compose-footer .ui-button { min-height: 44px; padding-inline: 10px; }
+  .compose-footer .compose-close-button { margin-right: auto; }
+  .compose-footer .ui-secondary:not(.compose-mobile-attach), .compose-footer .compose-desktop-discard { display: none; }
+  .compose-content { flex: 1; padding: 0; overflow: visible; }
+  .compose-card { width: 100%; min-height: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .compose-identity-header, .compose-recipients { padding-inline: 16px; }
+  .compose-identity-field { grid-template-columns: 64px minmax(0, 1fr); gap: 8px; }
+  .compose-identity-field .ui-field { min-width: 0; }
+  .compose-editor-wrap { min-height: 240px; padding: 14px 16px; }
+  .compose-body { min-height: 220px; }
+  .compose-attachments { padding-inline: 16px; }
+  .compose-status { padding-inline: 16px; }
   .compose-recipient-row { align-items: flex-start; }
   .compose-recipient-label { padding-top: 10px; }
 }

@@ -276,7 +276,7 @@ describe('Webmail SPA UI Flow', () => {
       const newMsgBtn = screen.getAllByText(/new message/i)[0];
       fireEvent.click(newMsgBtn);
 
-      expect(screen.getByPlaceholderText('Add a subject')).toBeInTheDocument();
+      expect(screen.getByPlaceholderText('Subject')).toBeInTheDocument();
       expect(screen.getByPlaceholderText('Enter recipients...')).toBeInTheDocument();
       fireEvent.click(screen.getAllByRole('button', { name: 'Contacts' }).at(-1)!);
       expect(screen.getByRole('dialog', { name: /select to recipients/i })).toBeInTheDocument();

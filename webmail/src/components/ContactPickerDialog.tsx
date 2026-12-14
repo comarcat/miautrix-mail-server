@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useMemo, useState } from 'react';
 import type { Contact } from '../types';
+import { useI18n } from '../i18n';
+import { Button, Dialog } from './ui';
 
 type RecipientField = 'to' | 'cc' | 'bcc';
 
@@ -16,8 +17,6 @@ interface ContactPickerDialogProps {
   contactFilter?: (contact: Contact) => boolean;
   noBackdrop?: boolean;
 }
-
-const fieldLabel = { to: 'To', cc: 'Cc', bcc: 'Bcc' } satisfies Record<RecipientField, string>;
 
 const isUserMailboxContact = (contact: Contact) => !contact.isService;
 
@@ -38,17 +37,11 @@ export const ContactPickerDialog: React.FC<ContactPickerDialogProps> = ({
   title,
   description,
   contactFilter,
-  noBackdrop,
 }) => {
+  const { t } = useI18n();
+  const fieldLabel = t(`compose.recipient${target[0].toUpperCase()}${target.slice(1)}` as 'compose.recipientTo' | 'compose.recipientCc' | 'compose.recipientBcc');
   const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-
-  useEffect(() => {
-    if (open) {
-      setSearch('');
-      setSelected(parseEmails(currentValue));
-    }
-  }, [currentValue, open]);
+  const [selected, setSelected] = useState<Set<string>>(() => parseEmails(currentValue));
 
   const uniqueContacts = useMemo(() => {
     const byEmail = new Map<string, Contact>();
@@ -87,72 +80,28 @@ export const ContactPickerDialog: React.FC<ContactPickerDialogProps> = ({
 
   const selectedCount = selected.size;
 
-  const content = (
-    <div className="wm-modal-panel contact-picker-dialog" role="dialog" aria-modal="true" aria-label={`Select ${fieldLabel[target]} recipients`} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="wm-modal-header">
-          <div>
-            <h2>{title ?? `Select contacts for ${fieldLabel[target]}`}</h2>
-            <p>{description ?? 'Choose from Personal Contacts and Company Directory.'}</p>
+  return <Dialog open={open} title={title ?? t('contacts.selectFor', { field: fieldLabel })} ariaLabel={t('contacts.selectField', { field: fieldLabel })}
+    onClose={onClose} className="contact-picker-dialog" initialFocus="first-control">
+    <p>{description ?? t('contacts.chooseDirectory')}</p>
+    <input className="ui-field contact-picker-search" type="text" placeholder={t('contacts.search')} value={search} onChange={(event) => setSearch(event.target.value)} />
+    <div className="contact-picker-list">
+      {filteredContacts.length === 0 && <div className="contact-picker-empty">{t('contacts.empty')}</div>}
+      {filteredContacts.map((contact) => {
+        const email = contact.email.trim().toLowerCase();
+        const checked = selected.has(email);
+        return <label key={email} className={`contact-picker-row ${checked ? 'selected' : ''}`}>
+          <input type="checkbox" checked={checked} onChange={() => toggle(email)} />
+          <div className="contact-picker-main"><div className="contact-picker-name">{contact.name || contact.email}</div>
+            <div className="contact-picker-email">{contact.email}</div>
+            {(contact.organization || contact.department) && <div className="contact-picker-meta">{[contact.organization, contact.department].filter(Boolean).join(' · ')}</div>}
           </div>
-          <button type="button" className="btn btn-ghost" onClick={onClose}>Close</button>
-        </div>
-
-        <input
-          className="input-base contact-picker-search"
-          type="text"
-          placeholder="Search name, email, organization..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          autoFocus
-        />
-
-        <div className="contact-picker-list">
-          {filteredContacts.length === 0 && <div className="contact-picker-empty">No contacts found.</div>}
-          {filteredContacts.map((contact) => {
-            const email = contact.email.trim().toLowerCase();
-            const checked = selected.has(email);
-            return (
-              <label key={email} className={`contact-picker-row ${checked ? 'selected' : ''}`}>
-                <input type="checkbox" checked={checked} onChange={() => toggle(email)} />
-                <div className="contact-picker-main">
-                  <div className="contact-picker-name">{contact.name || contact.email}</div>
-                  <div className="contact-picker-email">{contact.email}</div>
-                  {(contact.organization || contact.department) && (
-                    <div className="contact-picker-meta">{[contact.organization, contact.department].filter(Boolean).join(' · ')}</div>
-                  )}
-                </div>
-                <div className="contact-picker-badges">
-                  <span className="contact-picker-badge">{contact.book}</span>
-                  {contact.kind && <span className="contact-picker-badge muted">{contact.kind}</span>}
-                </div>
-              </label>
-            );
-          })}
-        </div>
-
-        <div className="wm-modal-footer">
-          <span>{selectedCount} selected</span>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" className="btn btn-outline" onClick={onClose}>Cancel</button>
-            <button type="button" className="btn btn-primary" onClick={() => onApply([...selected])}>Add selected</button>
-          </div>
-        </div>
-      </div>
-  );
-
-  if (noBackdrop) {
-      return createPortal(
-          <div style={{ position: 'fixed', inset: 0, zIndex: 1200, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-            {content}
-          </div>,
-          document.body
-      );
-  }
-
-  return createPortal(
-    <div className="wm-modal-backdrop" role="presentation" onMouseDown={onClose}>
-      {content}
-    </div>,
-    document.body
-  );
+          <div className="contact-picker-badges"><span className="contact-picker-badge">{contact.book}</span>{contact.kind && <span className="contact-picker-badge muted">{contact.kind}</span>}</div>
+        </label>;
+      })}
+    </div>
+    <div className="ui-dialog-actions contact-picker-actions"><span>{t('contacts.selected', { count: selectedCount })}</span>
+      <Button type="button" variant="secondary" onClick={onClose}>{t('contacts.cancel')}</Button>
+      <Button type="button" onClick={() => onApply([...selected])}>{t('contacts.addSelected')}</Button>
+    </div>
+  </Dialog>;
 };
