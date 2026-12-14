@@ -93,6 +93,9 @@ describe('Webmail SPA UI Flow', () => {
     fireEvent.change(screen.getByLabelText(/new password/i), {
       target: { value: 'new-password' },
     });
+    fireEvent.change(screen.getByLabelText(/^confirm password$/i), {
+      target: { value: 'new-password' },
+    });
 
     fireEvent.click(screen.getByRole('button', { name: /update password/i }));
 

@@ -13,15 +13,18 @@ describe('DeviceSettings', () => {
     render(<DeviceSettings username="person@example.test" />);
     fireEvent.change(screen.getByLabelText('Device name'), { target: { value: 'Phone' } });
     fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'password' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Connect a device' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect device' }));
     expect(await screen.findByText('mdv_device_secret')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Download Apple profile' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /server address only/i })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /server address only/i }).outerHTML).not.toContain('mdv_device_secret');
     await waitFor(() => expect(webmailClient.createDevice).toHaveBeenCalledWith('Phone', 'password', ''));
   });
   it('revokes a listed device', async () => {
     vi.spyOn(webmailClient, 'listDevices').mockResolvedValue([{ id: 'device-1', name: 'Phone', createdAt: new Date().toISOString(), lastUsedAt: null }]);
     render(<DeviceSettings username="person@example.test" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Revoke' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(webmailClient.revokeDevice).toHaveBeenCalledWith('device-1'));
   });
 });
