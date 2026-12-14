@@ -11,6 +11,7 @@ import { sanitizeSignatureHtml } from "./settings/signaturePreview";
 import { ChangePasswordView } from "./ChangePasswordView";
 import { ConfirmDialog } from "./ui";
 import type { Mailbox } from "../types";
+import { Flag, Folder, ListFilter, PenLine, Settings2, ShieldCheck, Smartphone } from "lucide-react";
 
 const FLAG_COLORS = ["red", "blue", "green", "orange", "purple"] as const;
 const WORK_DAY_OPTIONS = [1, 2, 3, 4, 5, 6, 0] as const;
@@ -279,41 +280,27 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
     setNewRuleValue(rule.value); setNewRuleAction(rule.action); setNewRuleTarget(rule.targetFolder ?? "");
   };
   const effectiveRuleTarget = newRuleTarget || folderOptions.find(folder => folder.role === "archive")?.id || folderOptions[0]?.id || "";
+  const settingsSections = [
+    ["generalLanguage", Settings2], ["folders", Folder], ["security", ShieldCheck],
+    ["devices", Smartphone], ["rules", ListFilter], ["signatures", PenLine], ["flagAlerts", Flag],
+  ] as const;
 
   return (
-    <div className="webmail-layout settings-layout">
-      <div className="wm-ribbon">
-        <div className="wm-ribbon-group">
-          <button
-            type="button"
-            className="btn btn-primary"
-            style={{ padding: "6px 14px", fontSize: "14px" }}
-          >
-            <img
-              src="/images/icons/webmail/settings.png"
-              alt=""
-              style={{ width: "14px", filter: "brightness(0) invert(1)" }}
-            />
-            {t("settings.title")}
-          </button>
-        </div>
-      </div>
-
-      <div className="wm-body">
-        <main
-          className="wm-content"
-          style={{ maxWidth: "1000px", margin: "0 auto" }}
-        >
-          <div style={{ marginBottom: "24px" }}>
-            <h1 style={{ fontSize: "2rem", marginBottom: "8px" }}>{t("settings.title")}</h1>
-            <p style={{ color: "var(--neutral-body)", margin: 0 }}>
-              {t("settings.description")}
-            </p>
-          </div>
-
-          <aside className="settings-section-menu" aria-label={t("settings.preferences")}>
-            {(["generalLanguage", "folders", "security", "devices", "rules", "signatures", "flagAlerts"] as const).map(key => <a key={key} href={`#settings-${key}`}>{t(`settings.${key}` as "settings.generalLanguage" | "settings.folders" | "settings.security" | "settings.devices" | "settings.rules" | "settings.signatures" | "settings.flagAlerts")}</a>)}
-          </aside>
+    <div className="min-h-full bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface">
+      <main className="min-w-0 bg-light-surface-container-lowest px-gutter-lg py-gutter-xl dark:bg-dark-surface-container-lowest md:px-gutter-xl">
+        <div className="mx-auto flex max-w-7xl flex-col gap-gutter-xl">
+          <header className="flex flex-col gap-gutter-xs">
+            <h1 className="font-headline text-headline-lg text-light-primary dark:text-dark-primary">{t("settings.title")}</h1>
+            <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("settings.description")}</p>
+          </header>
+          <div className="grid min-w-0 gap-gutter-xl lg:grid-cols-[260px_minmax(0,1fr)]">
+            <aside className="rounded-md border border-light-outline-variant bg-light-surface-container-low p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low" aria-label={t("settings.preferences")}>
+              <span className="px-gutter-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("settings.preferences")}</span>
+              <nav className="mt-gutter-sm flex flex-col gap-gutter-xs" aria-label={t("settings.preferences")}>
+                {settingsSections.map(([key, Icon]) => <a key={key} href={`#settings-${key}`} className="flex min-h-11 items-center gap-gutter-sm rounded px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container"><Icon className="size-5 shrink-0" aria-hidden="true" /><span>{t(`settings.${key}` as "settings.generalLanguage" | "settings.folders" | "settings.security" | "settings.devices" | "settings.rules" | "settings.signatures" | "settings.flagAlerts")}</span></a>)}
+              </nav>
+            </aside>
+            <div className="flex min-w-0 flex-col gap-gutter-xl">
           <section id="settings-security" aria-label={t("settings.security")}>
             <ChangePasswordView required={false} onChanged={async () => undefined} />
             <MfaSecuritySettings />
@@ -1008,8 +995,10 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
           <ConfirmDialog open={!!deleteRuleId} title={t("rules.deleteTitle")} message={t("rules.deleteConfirm")} tone="danger" onCancel={() => setDeleteRuleId(null)} onConfirm={() => { if (deleteRuleId) void deleteRule(deleteRuleId); setDeleteRuleId(null); }} />
           <ConfirmDialog open={!!deleteSignatureId} title={t("signature.deleteTitle")} message={t("signature.deleteConfirm")} tone="danger" onCancel={() => setDeleteSignatureId(null)} onConfirm={() => { if (deleteSignatureId) void webmailClient.deleteSignature(deleteSignatureId).then(loadSignatures); setDeleteSignatureId(null); }} />
           </section>
-        </main>
-      </div>
+            </div>
+          </div>
+        </div>
+      </main>
     </div>
   );
 };
