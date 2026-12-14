@@ -350,7 +350,7 @@ export class WebmailApiClient {
     return res;
   }
 
-  async getMessages(mailboxId: string, folderId: string, params: { search?: string; limit?: number; cursor?: string } = {}): Promise<{ data: EmailMessage[] }> {
+  async getMessages(mailboxId: string, folderId: string, params: { search?: string; limit?: number; cursor?: string } = {}): Promise<{ data: EmailMessage[]; meta?: { nextCursor?: string | null; hasMore?: boolean; totalCount?: number } }> {
     const query = new URLSearchParams();
     query.set('folder_id', folderId);
     if (params.search) query.set('search', params.search);
@@ -378,7 +378,15 @@ export class WebmailApiClient {
       attachments: [],
     }));
 
-    return { data: messages };
+    const rawMeta = res?.meta ?? res?.pagination ?? {};
+    return {
+      data: messages,
+      meta: {
+        nextCursor: rawMeta.next_cursor ?? rawMeta.nextCursor ?? null,
+        hasMore: rawMeta.has_more ?? rawMeta.hasMore,
+        totalCount: rawMeta.total_count ?? rawMeta.totalCount,
+      },
+    };
   }
 
   async getMessageDetail(mailboxId: string, messageId: string): Promise<{ data: EmailMessage }> {
