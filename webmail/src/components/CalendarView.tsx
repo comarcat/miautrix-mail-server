@@ -443,7 +443,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   padding: '6px',
                   cursor: 'pointer',
                   background: isToday
-                    ? 'rgba(99, 91, 255, 0.04)'
+                    ? 'color-mix(in srgb, var(--secondary) 4%, transparent)'
                     : isWorkDay
                       ? 'transparent'
                       : 'rgba(0, 0, 0, 0.03)',
@@ -508,7 +508,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       cursor: 'pointer',
                       borderBottom: half === 1 ? '1px solid var(--neutral-border)' : '1px dashed var(--neutral-border)',
                       background: selected
-                        ? 'rgba(99, 91, 255, 0.18)'
+                        ? 'color-mix(in srgb, var(--secondary) 18%, transparent)'
                         : withinWorkHours
                           ? 'transparent'
                           : 'rgba(0, 0, 0, 0.03)',

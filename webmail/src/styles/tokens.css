@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-light-primary: #000f22;
   --color-light-on-primary: #ffffff;
@@ -116,10 +118,10 @@
   --font-label: "Manrope", sans-serif;
   --font-mono: "Source Code Pro", monospace;
   --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-  --radius-2xl: 24px;
+  --radius: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
   --radius-full: 9999px;
   --spacing-gutter-xs: 4px;
   --spacing: 4px;
@@ -226,13 +228,31 @@
   --surface-container-high: var(--color-light-surface-container-high);
   --surface-container-highest: var(--color-light-surface-container-highest);
   --surface-card: var(--surface-container-lowest);
+  --surface-canvas: var(--background);
   --surface-low: var(--surface-container-low);
   --outline: var(--color-light-outline-variant);
   --neutral-body: var(--color-light-on-surface-variant);
   --neutral-label: var(--color-light-on-surface);
-  --deep-navy: var(--color-light-primary-container);
+  --deep-navy: var(--foreground);
+  --brand-indigo: var(--color-light-primary-container);
+  --dark-navy: var(--color-light-primary-container);
+  --interactive-hover: var(--color-light-secondary);
+  --interactive-light: var(--color-light-secondary-container);
+  --interactive-mid: var(--color-light-secondary);
+  --interactive-selected: color-mix(
+    in srgb,
+    var(--color-light-secondary) 10%,
+    transparent
+  );
+  --neutral-border: var(--color-light-outline-variant);
+  --neutral-border-hard: var(--color-light-outline);
+  --neutral-success: var(--color-light-flag-green);
+  --neutral-success-txt: var(--color-light-flag-green);
+  --accent-magenta: var(--color-light-tertiary);
+  --magenta-light: var(--color-light-tertiary-container);
   --pure-white: var(--surface-container-lowest);
   --iris-violet: var(--secondary);
+  --iris-violet-hover: var(--color-light-on-secondary-container);
   --accent-ruby: var(--error);
   --flag-red: var(--color-light-flag-red);
   --flag-orange: var(--color-light-flag-orange);
@@ -241,6 +261,17 @@
   --flag-blue: var(--color-light-flag-blue);
   --surface-overlay: rgb(11 28 48 / 48%);
   --shadow-floating: 0 8px 24px rgb(11 28 48 / 12%);
+  --shadow-card: var(--shadow-floating);
+  --shadow-button: var(--shadow-floating);
+  --shadow-btn-sec: 0 1px 2px
+    color-mix(in srgb, var(--foreground) 8%, transparent);
+  --shadow-lvl0: none;
+  --shadow-lvl1: 0 1px 3px color-mix(in srgb, var(--foreground) 8%, transparent);
+  --shadow-lvl2: var(--shadow-floating);
+  --shadow-lvl3: var(--shadow-floating);
+  --shadow-lvl4: var(--shadow-floating);
+  --transition-fast: 100ms var(--ease-state-change);
+  --transition-base: 220ms var(--ease-surface-enter);
 }
 
 html.dark {
@@ -272,13 +303,31 @@ html.dark {
   --surface-container-high: var(--color-dark-surface-container-high);
   --surface-container-highest: var(--color-dark-surface-container-highest);
   --surface-card: var(--surface-container-lowest);
+  --surface-canvas: var(--background);
   --surface-low: var(--surface-container-low);
   --outline: var(--color-dark-outline-variant);
   --neutral-body: var(--color-dark-on-surface-variant);
   --neutral-label: var(--color-dark-on-surface);
-  --deep-navy: var(--color-dark-primary-container);
+  --deep-navy: var(--foreground);
+  --brand-indigo: var(--color-dark-primary-container);
+  --dark-navy: var(--color-dark-primary-container);
+  --interactive-hover: var(--color-dark-secondary);
+  --interactive-light: var(--color-dark-secondary-container);
+  --interactive-mid: var(--color-dark-secondary);
+  --interactive-selected: color-mix(
+    in srgb,
+    var(--color-dark-secondary) 16%,
+    transparent
+  );
+  --neutral-border: var(--color-dark-outline-variant);
+  --neutral-border-hard: var(--color-dark-outline);
+  --neutral-success: var(--color-dark-flag-green);
+  --neutral-success-txt: var(--color-dark-flag-green);
+  --accent-magenta: var(--color-dark-tertiary);
+  --magenta-light: var(--color-dark-tertiary-container);
   --pure-white: var(--surface-container-lowest);
   --iris-violet: var(--secondary);
+  --iris-violet-hover: var(--color-dark-on-secondary-container);
   --accent-ruby: var(--error);
   --flag-red: var(--color-dark-flag-red);
   --flag-orange: var(--color-dark-flag-orange);
@@ -287,4 +336,14 @@ html.dark {
   --flag-blue: var(--color-dark-flag-blue);
   --surface-overlay: rgb(0 15 33 / 72%);
   --shadow-floating: 0 8px 24px rgb(0 15 33 / 35%);
+  --shadow-card: var(--shadow-floating);
+  --shadow-button: var(--shadow-floating);
+  --shadow-btn-sec: 0 1px 2px
+    color-mix(in srgb, var(--foreground) 16%, transparent);
+  --shadow-lvl0: none;
+  --shadow-lvl1: 0 1px 3px
+    color-mix(in srgb, var(--foreground) 16%, transparent);
+  --shadow-lvl2: var(--shadow-floating);
+  --shadow-lvl3: var(--shadow-floating);
+  --shadow-lvl4: var(--shadow-floating);
 }
