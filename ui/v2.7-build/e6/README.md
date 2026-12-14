@@ -1,6 +1,6 @@
 # Evidencia E6 — ajustes, acceso y seguridad
 
-Estado al 2026-12-14. Worktree `v27-e6-settings`, rama `comarcat/v27-e6-settings`, HEAD base `7dc1e98` (merge E3→E6); el port E6 sigue sin commit y requiere revisión Sol. E3 está integrado en el historial de esta rama como `1f52ce9`.
+Estado al 2026-12-14. Worktree `v27-e6-settings`, rama `comarcat/v27-e6-settings`. E6 quedó comprometido en `a146f98` y fast-forwarded a `v27-integration` desde E3 `1f52ce9`. Esta documentación corresponde a la evidencia de ese port.
 
 ## Alcance portado
 
@@ -32,3 +32,4 @@ No se probó exhaustivamente la funcionalidad de E6 ni se revisó cada estado de
 ## Comparación
 
 El índice incluye enlaces a las referencias Stitch 03, 04, 11, 12, 16, 18, 20, 21, 25 y 31.
+
