@@ -10,6 +10,7 @@ import type {
   SendIdentity,
 } from "./types";
 import { InboxView } from "./components/InboxView";
+import { getReplyAllRecipients } from "./components/mail/replyRecipients";
 import {
   ComposerView,
   type ComposeInitialState,
@@ -474,6 +475,27 @@ const AppContent: React.FC = () => {
     setActiveTab("compose");
   };
 
+  const handleReplyAllMessage = (message: EmailMessage) => {
+    const ownAddresses = composerAccounts.map((identity) => identity.address);
+    const recipients = getReplyAllRecipients(message, ownAddresses);
+    const replyFrom = ownAddresses.find((address) =>
+      [
+        ...message.to.map((recipient) => recipient.email),
+        ...(message.cc ?? []).map((recipient) => recipient.email),
+      ].some((recipient) => recipient.toLowerCase() === address.toLowerCase()),
+    );
+    setComposeInitialState({
+      mode: "reply",
+      fromAddress: replyFrom,
+      to: recipients.to.join(", "),
+      cc: recipients.cc.join(", "),
+      subject: /^re:/i.test(message.subject) ? message.subject : `Re: ${message.subject}`,
+      body: quoteMessage(message),
+      bodyHtml: `<div><br></div>${quoteMessageHtml(message)}`,
+    });
+    setActiveTab("compose");
+  };
+
   const handleForwardMessage = (message: EmailMessage) => {
     setComposeInitialState({
       mode: "forward",
@@ -765,6 +787,8 @@ const AppContent: React.FC = () => {
       if (refreshTimerRef.current) clearInterval(refreshTimerRef.current);
       refreshTimerRef.current = null;
     };
+    // Keep the interval listener bound to the current mailbox and folder values.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeFolderId, selectedMailboxAccount]);
 
   const getPrimaryMailboxId = () =>
@@ -1049,6 +1073,7 @@ const AppContent: React.FC = () => {
           onOpenRulesClick={() => setActiveTab("rules")}
           onRefreshMessages={handleRefreshMessages}
           onReplyMessage={handleReplyMessage}
+          onReplyAllMessage={handleReplyAllMessage}
           onForwardMessage={handleForwardMessage}
           onEditDraft={handleEditDraft}
           onMarkRead={handleMarkRead}

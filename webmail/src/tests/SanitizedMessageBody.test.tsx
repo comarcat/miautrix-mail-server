@@ -1,6 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import { SanitizedMessageBody, sanitizeEmailHtml } from '../components/SanitizedMessageBody';
+import { SanitizedMessageBody } from '../components/SanitizedMessageBody';
+import { sanitizeEmailHtml } from '../components/mail/sanitizeEmailHtml';
 
 describe('SanitizedMessageBody isolation', () => {
   it('renders sanitized content in a sandboxed iframe without scripts', () => {

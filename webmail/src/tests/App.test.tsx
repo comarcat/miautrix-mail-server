@@ -265,6 +265,39 @@ describe('Webmail SPA UI Flow', () => {
       expect(text).toContain('Ask an admin to move or delete this folder');
     });
 
+    it('shows the read-only shared mailbox badge and disables writing actions', async () => {
+      vi.spyOn(webmailClient, 'getMailboxes').mockResolvedValue({ data: [
+        { id: 'primary', address: 'alex.vance@miautrix.org', kind: 'user' } as any,
+        { id: 'readonly', address: 'archive@miautrix.org', kind: 'shared', accessLevel: 'read' } as any,
+      ] });
+      vi.spyOn(webmailClient, 'getFolders').mockImplementation(async (mailboxId) => ({ data: [
+        { id: mailboxId === 'primary' ? 'primary-inbox' : 'readonly-inbox', name: 'Inbox', role: 'inbox' },
+      ] as any }));
+      render(<App />);
+      await screen.findByText('Read only');
+      const inboxLinks = await screen.findAllByRole('link', { name: 'Inbox' });
+      fireEvent.click(inboxLinks[inboxLinks.length - 1]);
+      await waitFor(() => expect(document.querySelector('.wm-ribbon .btn-primary')).toBeDisabled());
+      expect(screen.getByRole('button', { name: 'Reply' })).toBeDisabled();
+    });
+
+    it('moves a selected message to a real folder from the bulk move dialog', async () => {
+      vi.spyOn(webmailClient, 'getFolders').mockResolvedValue({ data: [
+        { id: 'inbox', name: 'Inbox', role: 'inbox' },
+        { id: 'archive', name: 'Archive', role: 'archive' },
+      ] as any });
+      const moveMessage = vi.spyOn(webmailClient, 'moveMessage').mockResolvedValue({ data: true });
+      render(<App />);
+      await screen.findAllByText('Quarterly TLS & Security Audit Completed');
+      const checkbox = await screen.findByRole('checkbox', { name: 'Select all messages' });
+      fireEvent.click(checkbox);
+      await screen.findByText('1 selected');
+      fireEvent.click(screen.getByRole('button', { name: 'Move to folder' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Move to folder' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Archive' }));
+      await waitFor(() => expect(moveMessage).toHaveBeenCalledWith('mb1', 'm1', 'archive'));
+    });
+
     it('navigates to Compose view when New Message is clicked', async () => {
       render(<App />);
 

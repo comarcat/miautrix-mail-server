@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { EmailMessage } from "../../types";
 import { webmailClient } from "../WebmailApiClient";
 
@@ -11,20 +11,24 @@ export function useMessagePages(mailboxId: string, folderId: string, initialMess
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(false);
+  const latestRequest = useRef(0);
 
   const loadFirst = useCallback(async (query = search) => {
     if (!mailboxId || !folderId) return;
+    const requestId = ++latestRequest.current;
     setLoading(true);
     setError(false);
     try {
       const page = await webmailClient.getMessages(mailboxId, folderId, { limit: PAGE_SIZE, search: query || undefined });
+      if (requestId !== latestRequest.current) return;
       setMessages(page.data);
       setNextCursor(page.meta?.nextCursor ?? null);
       setHasMore(Boolean(page.meta?.hasMore));
     } catch {
+      if (requestId !== latestRequest.current) return;
       setError(true);
     } finally {
-      setLoading(false);
+      if (requestId === latestRequest.current) setLoading(false);
     }
   }, [mailboxId, folderId, search]);
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Paperclip } from "lucide-react";
+import { Menu, Paperclip, X } from "lucide-react";
 
 import type { Mailbox, SharedMailboxGroup, EmailMessage } from "../types";
 import { webmailClient } from "./WebmailApiClient";
@@ -11,6 +11,7 @@ import { ReadingPane } from "./mail/ReadingPane";
 import { InboxLayout } from "./mail/InboxLayout";
 import { MenusAndDialogs } from "./mail/MenusAndDialogs";
 import { useMessagePages } from "./mail/useMessagePages";
+import { useInboxSelection } from "./mail/useInboxSelection";
 import { useI18n } from "../i18n";
 import {
   clamp,
@@ -41,6 +42,7 @@ interface InboxViewProps {
   onOpenRulesClick: () => void;
   onRefreshMessages: () => Promise<void>;
   onReplyMessage: (message: EmailMessage) => void;
+  onReplyAllMessage: (message: EmailMessage) => void;
   onForwardMessage: (message: EmailMessage) => void;
   onEditDraft: (message: EmailMessage) => void;
   currentFolderId: string;
@@ -98,6 +100,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
   onOpenRulesClick,
   onRefreshMessages,
   onReplyMessage,
+  onReplyAllMessage,
   onForwardMessage,
   onEditDraft,
   currentFolderId,
@@ -124,14 +127,15 @@ export const InboxView: React.FC<InboxViewProps> = ({
 }) => {
   const { t } = useI18n();
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [folderDrawerOpen, setFolderDrawerOpen] = useState(false);
+  const [mobileReadingOpen, setMobileReadingOpen] = useState(false);
+  const [bulkMoveOpen, setBulkMoveOpen] = useState(false);
+  const [moveFolderQuery, setMoveFolderQuery] = useState("");
   const page = useMessagePages(currentMailboxId, currentFolderId, messages, searchQuery.trim());
   const listMessages = page.messages;
   const [selectedMessageId, setSelectedMessageId] = useState<string>(messages[0]?.id || "");
 
   // Multi-select: ids currently ticked, plus the anchor row for shift-click ranges.
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [selectionAnchor, setSelectionAnchor] = useState<number>(-1);
-
   const [detailMessage, setDetailMessage] = useState<EmailMessage | null>(null);
   const [isLoadingDetail, setIsLoadingDetail] = useState<boolean>(false);
 
@@ -170,6 +174,8 @@ export const InboxView: React.FC<InboxViewProps> = ({
   >([]);
 
   const contextMenuRef = React.useRef<HTMLDivElement | null>(null);
+  const longPressTimer = React.useRef<number | null>(null);
+  const suppressNextRowClick = React.useRef(false);
 
   // Message list column width, draggable via the splitter next to it.
   const [listWidth, setListWidth] = useState<number>(readStoredListWidth);
@@ -190,6 +196,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
   }, []);
 
   const filteredMessages = listMessages;
+  const { selectedIds, setSelectedIds, clearSelection, toggleSelectAll: toggleSelectAllVisible, handleCheckboxClick } = useInboxSelection(filteredMessages);
 
   const currentMessage =
     listMessages.find((m) => m.id === selectedMessageId) || filteredMessages[0];
@@ -215,8 +222,8 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
     const key = getLocalDayKey(iso);
     if (!key) return "";
-    if (key === todayKey) return "Today";
-    if (key === yesterdayKey) return "Yesterday";
+    if (key === todayKey) return t("mail.today");
+    if (key === yesterdayKey) return t("mail.yesterday");
 
     return d.toLocaleDateString(undefined, {
       month: "short",
@@ -260,41 +267,6 @@ export const InboxView: React.FC<InboxViewProps> = ({
   const groupedMessages = groupByFlag
     ? flagGroupedMessages
     : dateGroupedMessages;
-
-  const toggleSelected = (id: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
-  };
-
-  const selectRange = (fromIndex: number, toIndex: number) => {
-    const start = Math.min(fromIndex, toIndex);
-    const end = Math.max(fromIndex, toIndex);
-    const ids = filteredMessages.slice(start, end + 1).map((m) => m.id);
-    setSelectedIds((prev) => Array.from(new Set([...prev, ...ids])));
-  };
-
-  const handleCheckboxClick = (
-    index: number,
-    id: string,
-    e: React.MouseEvent,
-  ) => {
-    // Checkbox click: toggle selection by default (so you can multi-select without Ctrl).
-    e.stopPropagation();
-    if (e.shiftKey && selectionAnchor >= 0) {
-      selectRange(selectionAnchor, index);
-      return;
-    }
-
-    // If it's already selected, remove it; otherwise add it.
-    toggleSelected(id);
-    setSelectionAnchor(index);
-  };
-
-  const clearSelection = () => {
-    setSelectedIds([]);
-    setSelectionAnchor(-1);
-  };
 
   // --- Message list column splitter ---
   const resizeStartRef = React.useRef<{ x: number; width: number } | null>(
@@ -349,14 +321,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
       ? selectedIds
       : [messageId];
 
-  const allVisibleSelected =
-    filteredMessages.length > 0 &&
-    filteredMessages.every((m) => selectedIds.includes(m.id));
-
-  const toggleSelectAllVisible = () => {
-    setSelectedIds(allVisibleSelected ? [] : filteredMessages.map((m) => m.id));
-    setSelectionAnchor(-1);
-  };
+  const allVisibleSelected = filteredMessages.length > 0 && filteredMessages.every((m) => selectedIds.includes(m.id));
 
   const handleBulkMarkRead = async (isRead: boolean) => {
     if (!canWriteCurrentMailbox || selectedIds.length === 0) return;
@@ -411,16 +376,6 @@ export const InboxView: React.FC<InboxViewProps> = ({
     };
   };
 
-  useEffect(() => {
-    // Reset selection when the current folder's first page arrives.
-    // Reset selection + clear detail to avoid rendering stale detail while currentMessage is undefined.
-    setSelectedMessageId("");
-    setDetailMessage(null);
-    setIsLoadingDetail(false);
-    setContextMenu(null);
-    setFlagMenu(null);
-  }, [currentFolderId]);
-
   // If context menu is open, keep UX stable: don't accidentally show bulk UI
   // while the menu is being used.
   useEffect(() => {
@@ -430,15 +385,11 @@ export const InboxView: React.FC<InboxViewProps> = ({
   // Switching folders drops the selection entirely; a message refresh only drops ids
   // that no longer exist, so a bulk action is not cancelled by its own refresh.
   useEffect(() => {
-    clearSelection();
-  }, [currentFolderId]);
-
-  useEffect(() => {
     setSelectedIds((prev) => {
       const next = prev.filter((id) => listMessages.some((m) => m.id === id));
       return next.length === prev.length ? prev : next;
     });
-  }, [listMessages]);
+  }, [listMessages, setSelectedIds]);
 
   // Dismiss the context menu on Escape, any outside click, or scroll/resize.
   useEffect(() => {
@@ -505,7 +456,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [selectedMessageId, currentMessage?.id, currentMessage?.mailboxId]);
+  }, [selectedMessageId, currentMessage?.id, currentMessage?.mailboxId, currentMessage]);
 
   const displayedMessage = detailMessage ?? currentMessage;
 
@@ -522,6 +473,18 @@ export const InboxView: React.FC<InboxViewProps> = ({
         ? prev.filter((id) => id !== mailboxId)
         : [...prev, mailboxId],
     );
+  };
+
+  const changeFolder = (mailboxId: string, folderId: string) => {
+    setFolderDrawerOpen(false);
+    setMobileReadingOpen(false);
+    setSelectedMessageId("");
+    setDetailMessage(null);
+    setIsLoadingDetail(false);
+    setContextMenu(null);
+    setFlagMenu(null);
+    clearSelection();
+    onFolderChange(mailboxId, folderId);
   };
 
   const handleSharedMailboxHeaderKeyDown = (
@@ -580,7 +543,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
           }}
           onClick={(e) => {
             e.preventDefault();
-            onFolderChange(mailboxId, folder.id);
+            changeFolder(mailboxId, folder.id);
           }}
           onContextMenu={(e) => {
             e.preventDefault();
@@ -681,9 +644,9 @@ export const InboxView: React.FC<InboxViewProps> = ({
         handlePrint={handlePrint}
       />
       {/* 3-Column Layout: Folders Sidebar -> Message List -> Reading Pane */}
-      <InboxLayout>
+      <InboxLayout className={mobileReadingOpen ? "is-mobile-reading" : ""}>
         {/* Left Sidebar */}
-        <FolderSidebar>
+        <FolderSidebar className={folderDrawerOpen ? "is-mobile-open" : ""}>
           <div className="wm-nav-section">
             <div className="wm-nav-head">
               <svg
@@ -694,7 +657,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
               >
                 <polyline points="6 9 12 15 18 9"></polyline>
               </svg>
-              Folders
+              {t("mail.myMailbox")}
             </div>
 
             {sortSystemFolders(
@@ -706,7 +669,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                 href={`#${mb.id}`}
                 onClick={(e) => {
                   e.preventDefault();
-                  onFolderChange(mb.mailboxId ?? currentMailboxId, mb.id);
+                  changeFolder(mb.mailboxId ?? currentMailboxId, mb.id);
                 }}
                 onDragOver={(e) => {
                   if (!canWriteCurrentMailbox) return;
@@ -919,7 +882,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
           {sharedMailboxGroups.length > 0 && (
             <div className="wm-nav-section">
-              <div className="wm-nav-head">Shared Mailboxes</div>
+              <div className="wm-nav-head">{t("mail.sharedMailboxes")}</div>
               {sortedSharedMailboxGroups.map((group) => {
                 const systemFolders = sortSystemFolders(
                   group.folders.filter((f) => f.role !== "custom"),
@@ -959,6 +922,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                         <polyline points="6 9 12 15 18 9"></polyline>
                       </svg>
                       <span>{label}</span>
+                      <span className="wm-access-badge">{group.account.accessLevel === "write" ? t("mail.readWrite") : t("mail.readOnly")}</span>
                     </div>
                     {!isCollapsed && (
                       <>
@@ -969,7 +933,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                             href={`#${folder.id}`}
                             onClick={(e) => {
                               e.preventDefault();
-                              onFolderChange(group.account.id, folder.id);
+                              changeFolder(group.account.id, folder.id);
                             }}
                           >
                             <div className="wm-nav-icon">
@@ -995,7 +959,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                                 href={`#${folder.id}`}
                                 onClick={(event) => {
                                   event.preventDefault();
-                                  onFolderChange(group.account.id, folder.id);
+                                  changeFolder(group.account.id, folder.id);
                                 }}
                               >
                                 <div className="wm-nav-icon">
@@ -1059,10 +1023,14 @@ export const InboxView: React.FC<InboxViewProps> = ({
             </div>
           </div>
         </FolderSidebar>
+        {folderDrawerOpen && <button type="button" className="wm-folder-drawer-scrim" aria-label={t("mail.closeFolders")} onClick={() => setFolderDrawerOpen(false)} />}
 
         {/* Center Message List */}
         <MessageList style={{ width: listWidth, flex: `0 0 ${listWidth}px` }}>
           <div className="msg-search-bar">
+            <button type="button" className="btn btn-secondary mobile-folder-toggle" aria-label={folderDrawerOpen ? t("mail.closeFolders") : t("mail.openFolders")} onClick={() => setFolderDrawerOpen((open) => !open)}>
+              {folderDrawerOpen ? <X size={18} /> : <Menu size={18} />}
+            </button>
             <button
               type="button"
               className={`btn ${groupByFlag ? "btn-primary" : "btn-secondary"}`}
@@ -1072,90 +1040,79 @@ export const InboxView: React.FC<InboxViewProps> = ({
                 whiteSpace: "nowrap",
               }}
               onClick={() => setGroupByFlag((value) => !value)}
-              title="Group messages by flag color"
+              title={t("mail.groupByFlag")}
             >
-              Flags
+              {t("mail.flags")}
             </button>
             <input
               type="checkbox"
               className="msg-select-box"
-              title="Select all"
+              title={t("mail.selectAll")}
               checked={allVisibleSelected}
               onChange={toggleSelectAllVisible}
               onClick={(e) => e.stopPropagation()}
-              aria-label="Select all messages"
+              aria-label={t("mail.selectAll")}
             />
             {searchQuery.trim() && <span className="wm-search-scope">{t("mail.searchFolder")}</span>}
             <input
               className="input-base"
               type="text"
-              placeholder="Search in mailbox..."
+              placeholder={t("mail.searchMailbox")}
               style={{ padding: "6px 12px", fontSize: "14px", flex: 1 }}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              aria-label="Search in mailbox"
+              aria-label={t("mail.searchMailbox")}
             />
           </div>
 
-          {false && (
+          {selectedIds.length > 0 && (
             <div
               className="msg-bulk-bar"
               role="toolbar"
-              aria-label="Bulk actions"
+              aria-label={t("mail.bulkActions")}
             >
-              <span className="msg-bulk-count">
-                {selectedIds.length} selected
-              </span>
+              <span className="msg-bulk-count">{t("mail.selectedCount", { count: selectedIds.length })}</span>
+              <button type="button" className="btn btn-secondary" disabled={!canWriteCurrentMailbox} onClick={() => void Promise.all(selectedIds.map((id) => onArchiveSelected(id))).then(clearSelection)}>
+                {t("mail.archive")}
+              </button>
               <button
                 type="button"
                 className="btn btn-secondary"
+                disabled={!canWriteCurrentMailbox}
                 onClick={() => handleBulkMarkRead(true)}
               >
-                Mark read
+                {t("mail.markRead")}
               </button>
               <button
                 type="button"
                 className="btn btn-secondary"
+                disabled={!canWriteCurrentMailbox}
                 onClick={() => handleBulkMarkRead(false)}
               >
-                Mark unread
+                {t("mail.markUnread")}
               </button>
-              <select
-                className="input-base"
-                value=""
-                onChange={(e) => handleBulkMove(e.target.value)}
-                aria-label="Move selected to folder"
-              >
-                <option value="" disabled>
-                  Move to…
-                </option>
-                {mailboxes
-                  .filter((f) => f.id !== currentFolderId)
-                  .map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.role !== "custom" ? f.name : `📁 ${f.name}`}
-                    </option>
-                  ))}
-              </select>
+              <button type="button" className="btn btn-secondary" disabled={!canWriteCurrentMailbox} onClick={() => setBulkMoveOpen(true)}>{t("mail.moveToFolder")}</button>
+              <button type="button" className="btn btn-secondary" disabled={!canWriteCurrentMailbox} onClick={() => openFlagMenu(selectedIds)}>{t("mail.flag")}</button>
               <button
                 type="button"
                 className="btn btn-secondary"
+                disabled={!canWriteCurrentMailbox}
                 onClick={() => handleBulkDelete(false)}
               >
-                Move to Trash
+                {t("mail.delete")}
               </button>
               <button
                 type="button"
                 className="btn btn-ghost"
                 onClick={clearSelection}
               >
-                Clear
+                {t("common.clear")}
               </button>
             </div>
           )}
 
           <div style={{ flex: 1, overflowY: "auto" }} role="list">
-            {page.error && <div role="alert" className="wm-state-error">{t("mail.messagesLoadError")}</div>}
+            {page.error && <div role="alert" className="wm-state-error">{t("mail.messagesLoadError")} <button type="button" onClick={() => void page.reload()}>{t("common.retry")}</button></div>}
             {page.loading && filteredMessages.length === 0 ? (
               <div role="status" className="wm-state-loading">{t("mail.loadingMessages")}</div>
             ) : filteredMessages.length === 0 ? (
@@ -1208,7 +1165,12 @@ export const InboxView: React.FC<InboxViewProps> = ({
                           e.dataTransfer.setData("text/plain", msg.id);
                         }}
                         onClick={() => {
+                          if (suppressNextRowClick.current) {
+                            suppressNextRowClick.current = false;
+                            return;
+                          }
                           setSelectedMessageId(msg.id);
+                          setMobileReadingOpen(true);
                           const activeFolderRole = [
                             ...mailboxes,
                             ...sharedMailboxGroups.flatMap(
@@ -1224,6 +1186,15 @@ export const InboxView: React.FC<InboxViewProps> = ({
                           if (canWriteCurrentMailbox && msg.isUnread)
                             onMarkRead(msg.id, true);
                         }}
+                        onTouchStart={() => {
+                          if (!canWriteCurrentMailbox) return;
+                          longPressTimer.current = window.setTimeout(() => {
+                            suppressNextRowClick.current = true;
+                            setSelectedIds((ids) => ids.includes(msg.id) ? ids : [...ids, msg.id]);
+                          }, 450);
+                        }}
+                        onTouchEnd={() => { if (longPressTimer.current !== null) window.clearTimeout(longPressTimer.current); }}
+                        onTouchCancel={() => { if (longPressTimer.current !== null) window.clearTimeout(longPressTimer.current); }}
                         onContextMenu={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
@@ -1320,9 +1291,23 @@ export const InboxView: React.FC<InboxViewProps> = ({
           displayedMessage={displayedMessage}
           isLoadingDetail={isLoadingDetail}
           onReplyMessage={onReplyMessage}
+          onReplyAllMessage={onReplyAllMessage}
           onForwardMessage={onForwardMessage}
+          onMobileBack={() => setMobileReadingOpen(false)}
+          canWrite={canWriteCurrentMailbox}
         />
       </InboxLayout>
+
+      {bulkMoveOpen && <div className="wm-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setBulkMoveOpen(false); }}>
+        <section className="wm-bulk-move-dialog" role="dialog" aria-modal="true" aria-labelledby="wm-bulk-move-title">
+          <h2 id="wm-bulk-move-title">{t("mail.moveToFolder")}</h2>
+          <input autoFocus className="input-base" value={moveFolderQuery} onChange={(event) => setMoveFolderQuery(event.target.value)} placeholder={t("mail.searchFolders")} aria-label={t("mail.searchFolders")} />
+          <div className="wm-bulk-folder-list">
+            {mailboxes.filter((folder) => folder.id !== currentFolderId && folder.name.toLowerCase().includes(moveFolderQuery.toLowerCase())).map((folder) => <button key={folder.id} type="button" disabled={!canWriteCurrentMailbox} onClick={() => { void handleBulkMove(folder.id).then(() => setBulkMoveOpen(false)); }}>{folder.name}</button>)}
+          </div>
+          <button type="button" className="btn btn-secondary" onClick={() => setBulkMoveOpen(false)}>{t("common.cancel")}</button>
+        </section>
+      </div>}
 
       <MenusAndDialogs>
         {flagMenu && (

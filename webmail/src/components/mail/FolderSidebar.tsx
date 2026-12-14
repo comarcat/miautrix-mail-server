@@ -1,7 +1,7 @@
-import type { RegionProps } from "./types";
-export function FolderSidebar({ children }: RegionProps) {
+import type { CSSProperties, ReactNode } from "react";
+export function FolderSidebar({ children, className = "", style }: { children: ReactNode; className?: string; style?: CSSProperties }) {
   return (
-    <aside className="wm-sidebar" aria-label="Folders Sidebar">
+    <aside className={`wm-sidebar ${className}`} aria-label="Folders Sidebar" style={style}>
       {children}
     </aside>
   );

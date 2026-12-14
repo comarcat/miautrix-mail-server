@@ -289,6 +289,13 @@ export class WebmailApiClient {
     }
   }
 
+  async fetchAttachmentBlob(downloadPath: string): Promise<Blob> {
+    const url = downloadPath.startsWith('/') ? downloadPath : `/${downloadPath}`;
+    const response = await this.fetchWithRefresh(url, { method: 'GET', headers: this.getDefaultHeaders() });
+    if (!response.ok) throw new Error(`Download failed (${response.status}): ${response.statusText}`);
+    return response.blob();
+  }
+
   async logout(): Promise<void> {
     try {
       await this.request('/auth/logout', { method: 'POST' });

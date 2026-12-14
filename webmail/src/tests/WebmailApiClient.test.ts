@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebmailApiClient } from '../components/WebmailApiClient';
 
+function authHeader(fetchMock: { mock: { calls: Array<[RequestInfo | URL, RequestInit?]> } }, index: number) {
+  const call = fetchMock.mock.calls[index];
+  if (!call || !call[1]) return undefined;
+  const headers = call[1].headers as Record<string, string>;
+  return headers.Authorization;
+}
+
 describe('WebmailApiClient session authentication', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -17,9 +24,9 @@ describe('WebmailApiClient session authentication', () => {
     const client = new WebmailApiClient('http://test/api/v1');
     await client.getMailboxes();
     expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect((fetchMock.mock.calls[0][1]?.headers as Record<string, string>).Authorization).toBe('Bearer old-access');
+    expect(authHeader(fetchMock, 0)).toBe('Bearer old-access');
     expect(fetchMock.mock.calls[1][0]).toBe('http://test/api/v1/auth/refresh');
-    expect((fetchMock.mock.calls[2][1]?.headers as Record<string, string>).Authorization).toBe('Bearer new-access');
+    expect(authHeader(fetchMock, 2)).toBe('Bearer new-access');
     expect(localStorage.getItem('miautrix_webmail_refresh_token')).toBe('new-refresh');
   });
 
@@ -33,7 +40,7 @@ describe('WebmailApiClient session authentication', () => {
     const client = new WebmailApiClient('http://test/api/v1');
     await client.getSieveScripts('mailbox-1');
     expect(fetchMock.mock.calls[0][0]).toBe('http://test/api/v1/mail/sieve/scripts?mailboxId=mailbox-1');
-    expect((fetchMock.mock.calls[0][1]?.headers as Record<string, string>).Authorization).toBe('Bearer sieve-access');
+    expect(authHeader(fetchMock, 0)).toBe('Bearer sieve-access');
   });
 
   it('sends folder, server search, page size, and cursor to the message API', async () => {
@@ -62,8 +69,8 @@ describe('WebmailApiClient session authentication', () => {
     const client = new WebmailApiClient('http://test/api/v1');
     await client.downloadAttachment('/api/v1/messages/1/attachments/2', 'file.bin');
     expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect((fetchMock.mock.calls[0][1]?.headers as Record<string, string>).Authorization).toBe('Bearer old-access');
-    expect((fetchMock.mock.calls[2][1]?.headers as Record<string, string>).Authorization).toBe('Bearer new-access');
+    expect(authHeader(fetchMock, 0)).toBe('Bearer old-access');
+    expect(authHeader(fetchMock, 2)).toBe('Bearer new-access');
   });
 
   it('returns to login after a failed one-time refresh', async () => {

@@ -1,21 +1,34 @@
+import { useState } from "react";
 import type { EmailMessage } from "../../types";
 import { SanitizedMessageBody } from "../SanitizedMessageBody";
 import { webmailClient } from "../WebmailApiClient";
 import { buildBodyFallbackHtml, hydrateMessageDetail } from "./helpers";
+import { AttachmentViewer } from "./AttachmentViewer";
+import { isPreviewableAttachment } from "./attachmentTypes";
+import { useI18n } from "../../i18n";
 
 export interface ReadingPaneProps {
   displayedMessage: EmailMessage | null;
   isLoadingDetail: boolean;
   onReplyMessage: (message: EmailMessage) => void;
+  onReplyAllMessage: (message: EmailMessage) => void;
   onForwardMessage: (message: EmailMessage) => void;
+  onMobileBack: () => void;
+  canWrite: boolean;
 }
 
 export function ReadingPane({
   displayedMessage,
   isLoadingDetail,
   onReplyMessage,
+  onReplyAllMessage,
   onForwardMessage,
+  onMobileBack,
+  canWrite,
 }: ReadingPaneProps) {
+  const { t } = useI18n();
+  const [viewerAttachmentId, setViewerAttachmentId] = useState<string | null>(null);
+  const viewerAttachment = displayedMessage?.attachments.find((attachment) => attachment.id === viewerAttachmentId) ?? null;
   return (
     <main id="wm-print-email" className="reading-col" aria-label="Reading Pane">
       {" "}
@@ -30,6 +43,7 @@ export function ReadingPane({
                 gap: "12px",
               }}
             >
+              <button type="button" className="wm-mobile-back" onClick={onMobileBack}>‹ {t("mail.backToMessages")}</button>
               <h1 className="reading-title" style={{ marginBottom: "10px" }}>
                 {displayedMessage.subject}
               </h1>
@@ -37,6 +51,7 @@ export function ReadingPane({
                 <button
                   type="button"
                   className="btn btn-secondary"
+                  disabled={!canWrite}
                   style={{ padding: "6px 12px", fontSize: "13px" }}
                   onClick={() => {
                     void (async () => {
@@ -45,11 +60,15 @@ export function ReadingPane({
                     })();
                   }}
                 >
-                  Reply
+                  {t("mail.reply")}
+                </button>
+                <button type="button" className="btn btn-secondary" disabled={!canWrite} style={{ padding: "6px 12px", fontSize: "13px" }} onClick={() => { void hydrateMessageDetail(displayedMessage).then(onReplyAllMessage); }}>
+                  {t("mail.replyAll")}
                 </button>
                 <button
                   type="button"
                   className="btn btn-secondary"
+                  disabled={!canWrite}
                   style={{ padding: "6px 12px", fontSize: "13px" }}
                   onClick={() => {
                     void (async () => {
@@ -58,7 +77,7 @@ export function ReadingPane({
                     })();
                   }}
                 >
-                  Forward
+                  {t("mail.forward")}
                 </button>
               </div>
             </div>
@@ -226,14 +245,12 @@ export function ReadingPane({
 
                         // Use in-app fetch download so the browser never navigates to the API URL.
                         // (Also avoids exposing the API URL in address bar.)
-                        void webmailClient.downloadAttachment(
-                          downloadPath,
-                          att.name,
-                        );
+                        if (isPreviewableAttachment(att)) setViewerAttachmentId(att.id);
+                        else void webmailClient.downloadAttachment(downloadPath, att.name);
                         return;
                       }}
                     >
-                      Download
+                      {isPreviewableAttachment(att) ? t("mail.preview") : t("mail.download")}
                     </button>
                   </div>
                 ))}
@@ -246,7 +263,7 @@ export function ReadingPane({
             <div className="reading-body">Loading message content…</div>
           ) : displayedMessage.bodyHtml ? (
             <div className="reading-body">
-              <SanitizedMessageBody htmlContent={displayedMessage.bodyHtml} />
+            <SanitizedMessageBody key={displayedMessage.id} htmlContent={displayedMessage.bodyHtml} />
             </div>
           ) : (
             <div
@@ -270,6 +287,7 @@ export function ReadingPane({
           Select a message to view its contents
         </div>
       )}
+      {displayedMessage && viewerAttachment && <AttachmentViewer message={displayedMessage} attachment={viewerAttachment} onClose={() => setViewerAttachmentId(null)} onSelect={(next) => setViewerAttachmentId(next.id)} />}
     </main>
   );
 }
