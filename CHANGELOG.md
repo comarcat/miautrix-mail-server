@@ -13,6 +13,12 @@ All notable changes to this project are documented here.
 - Attachment maximum size cannot be enforced in v2.7: the draft upload endpoint and web configuration expose no limit. The composer displays file sizes and upload errors; a shared server limit is → v2.8.
 - Forwarded messages still omit the original attachments because the current compose flow has no server operation to copy them into a new draft; this remains → v2.8.
 - Add paginated and searchable inbox results, shared mailbox access indicators, message actions, attachment previews, and bulk mail operations.
+- Add the base-aware installable PWA shell, manifest and icons; cache only versioned static app assets, with offline, session-expired, install and update prompts.
+- Split Inbox, Composer, Contacts, Calendar and Rules into lazy-loaded view chunks with an accessible loading status; keep the shell and authentication views eager.
+- Add a declarative Orca/Edge capture harness that sets a real desktop or mobile viewport, validates language/theme/content and writes checked PNG output.
+- Keep the app shell available when an authenticated lazy view fails to load, with localized offline guidance and an online-only reload action.
+- Resolve the login and shell brand image against Vite's normalized `BASE_URL`, and localize the iPhone/Mac device setup action in Spanish and English.
+- Improve Calendar week event-chip readability with theme-matched text colors and mobile spacing.
 
 ## [2.6.0] - 2026-12-13
 

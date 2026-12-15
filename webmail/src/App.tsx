@@ -20,6 +20,7 @@ import { AppShell } from "./components/AppShell";
 import { I18nProvider } from "./i18n";
 import { useI18n } from "./i18n";
 import { brand } from "./brand";
+import { ViewLoadBoundary } from "./components/ViewLoadBoundary";
 import { usePwaRuntime } from "./pwa/usePwaRuntime";
 import { PwaInstallPrompt } from "./components/pwa/PwaInstallPrompt";
 import { PwaOfflineNotice } from "./components/pwa/PwaOfflineNotice";
@@ -1152,17 +1153,18 @@ const AppContent: React.FC = () => {
           </button>
         </div>
       )}
-      <React.Suspense
-        fallback={
-          <div
-            role="status"
-            aria-live="polite"
-            className="flex min-h-[40vh] items-center justify-center bg-light-surface font-body text-body-md text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface"
-          >
-            {t("nav.loadingData")}
-          </div>
-        }
-      >
+      <ViewLoadBoundary online={pwa.isOnline}>
+        <React.Suspense
+          fallback={
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex min-h-[40vh] items-center justify-center bg-light-surface font-body text-body-md text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface"
+            >
+              {t("nav.loadingData")}
+            </div>
+          }
+        >
       {/* Main View Display */}
       {activeTab === "inbox" && (
         <InboxView
@@ -1241,7 +1243,7 @@ const AppContent: React.FC = () => {
         <>
           <div style={{ padding: "12px 20px" }}>
             <button type="button" onClick={() => void downloadMobileConfig()}>
-              Set up on iPhone/Mac
+              {t("pwa.installDeviceInstructions")}
             </button>
             {mobileConfigDownloadError && (
               <p role="alert">{mobileConfigDownloadError}</p>
@@ -1255,7 +1257,8 @@ const AppContent: React.FC = () => {
           />
         </>
       )}
-      </React.Suspense>
+        </React.Suspense>
+      </ViewLoadBoundary>
     </AppShell>
   );
 };

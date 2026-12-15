@@ -368,7 +368,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     return (
       <div
         key={evt.id}
-        className={`mb-0.5 cursor-pointer overflow-hidden rounded-sm px-1.5 py-0.5 font-label text-label-sm text-white ${needsAction ? 'bg-light-secondary dark:bg-dark-secondary' : evt.isOwn === false ? 'bg-light-outline dark:bg-dark-outline' : evt.status === 'tentative' ? 'bg-light-tertiary dark:bg-dark-tertiary' : 'bg-light-primary dark:bg-dark-primary'}`}
+        className={`mb-0.5 min-h-6 cursor-pointer overflow-hidden rounded-sm px-1.5 py-1 font-label text-label-sm leading-tight ${needsAction ? 'bg-light-secondary text-light-on-secondary dark:bg-dark-secondary dark:text-dark-on-secondary' : evt.isOwn === false ? 'bg-light-outline text-white dark:bg-dark-outline dark:text-dark-on-surface' : evt.status === 'tentative' ? 'bg-light-tertiary text-light-on-tertiary dark:bg-dark-tertiary dark:text-dark-on-tertiary' : 'bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary'}`}
         onClick={(e) => {
           e.stopPropagation();
           setContextMenu(null);
