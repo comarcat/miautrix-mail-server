@@ -46,6 +46,31 @@ describe('Webmail SPA UI Flow', () => {
     });
   });
 
+  it('explains that the session expired after an auth refresh failure', async () => {
+    vi.spyOn(webmailClient, 'getToken').mockReturnValue(null);
+    render(<App />);
+    await screen.findByPlaceholderText('user@yourdomain.com');
+
+    window.dispatchEvent(new Event('miautrix:auth:expired'));
+
+    expect(await screen.findByText('Your session has expired')).toBeInTheDocument();
+    expect(screen.getByText('For your security, sign in again to continue.')).toBeInTheDocument();
+  });
+
+  it('offers installation from the signed-out screen and remembers dismissal', async () => {
+    vi.spyOn(webmailClient, 'getToken').mockReturnValue(null);
+    render(<App />);
+    await screen.findByPlaceholderText('user@yourdomain.com');
+
+    window.dispatchEvent(new Event('beforeinstallprompt', { cancelable: true }));
+
+    const installPrompt = await screen.findByRole('region', { name: 'Install Miautrix Webmail' });
+    expect(installPrompt).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(localStorage.getItem('miautrix.pwa.install-dismissed')).toBe('1');
+    expect(screen.queryByRole('region', { name: 'Install Miautrix Webmail' })).not.toBeInTheDocument();
+  });
+
   it('renders change password form when must_change_password is true after login', async () => {
     vi.spyOn(webmailClient, 'getMailboxes').mockResolvedValue({ data: [] });
     vi.spyOn(webmailClient, 'login').mockResolvedValue({

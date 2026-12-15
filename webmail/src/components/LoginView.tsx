@@ -3,12 +3,14 @@ import { webmailClient } from "./WebmailApiClient";
 import { QRCodeSVG } from "qrcode.react";
 import { brand } from "../brand";
 import { useI18n } from "../i18n";
+import { PwaSessionExpiredNotice } from "./pwa/PwaSessionExpiredNotice";
 
 interface LoginViewProps {
   onLoginSuccess: (user: any) => Promise<void> | void;
+  sessionExpired?: boolean;
 }
 
-export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
+export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, sessionExpired = false }) => {
   const { t, language, setLanguage, theme, setTheme } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -138,6 +140,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
           <h1>{brand.productName}</h1>
           <p>{t("login.title")}</p>
         </div>
+
+        {sessionExpired && <PwaSessionExpiredNotice />}
 
         {error && (
           <div
