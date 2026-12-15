@@ -1,0 +1,472 @@
+[
+  {
+    "expectText": "Revisión final del lanzamiento",
+    "theme": "light",
+    "query": "?mock=e2&lang=es&theme=light",
+    "height": 1024,
+    "name": "e2-main-desktop-es-light",
+    "readySelector": ".inbox-grid",
+    "language": "es",
+    "width": 1280
+  },
+  {
+    "expectText": "Revisión final del lanzamiento",
+    "theme": "light",
+    "query": "?mock=e2&lang=es&theme=light",
+    "height": 884,
+    "name": "e2-main-mobile-es-light",
+    "readySelector": ".inbox-grid",
+    "language": "es",
+    "width": 390
+  },
+  {
+    "expectText": "Revisión final del lanzamiento",
+    "theme": "dark",
+    "query": "?mock=e2&lang=es&theme=dark",
+    "height": 1024,
+    "name": "e2-main-desktop-es-dark",
+    "readySelector": ".inbox-grid",
+    "language": "es",
+    "width": 1280
+  },
+  {
+    "expectText": "Revisión final del lanzamiento",
+    "theme": "dark",
+    "query": "?mock=e2&lang=es&theme=dark",
+    "height": 884,
+    "name": "e2-main-mobile-es-dark",
+    "readySelector": ".inbox-grid",
+    "language": "es",
+    "width": 390
+  },
+  {
+    "expectText": "Revisión final del lanzamiento",
+    "theme": "light",
+    "query": "?mock=e2&lang=en&theme=light",
+    "height": 1024,
+    "name": "e2-main-desktop-en-light",
+    "readySelector": ".inbox-grid",
+    "language": "en",
+    "width": 1280
+  },
+  {
+    "expectText": "Revisión final del lanzamiento",
+    "theme": "light",
+    "query": "?mock=e2&lang=en&theme=light",
+    "height": 884,
+    "name": "e2-main-mobile-en-light",
+    "readySelector": ".inbox-grid",
+    "language": "en",
+    "width": 390
+  },
+  {
+    "expectText": "Revisión final del lanzamiento",
+    "theme": "dark",
+    "query": "?mock=e2&lang=en&theme=dark",
+    "height": 1024,
+    "name": "e2-main-desktop-en-dark",
+    "readySelector": ".inbox-grid",
+    "language": "en",
+    "width": 1280
+  },
+  {
+    "expectText": "Revisión final del lanzamiento",
+    "theme": "dark",
+    "query": "?mock=e2&lang=en&theme=dark",
+    "height": 884,
+    "name": "e2-main-mobile-en-dark",
+    "readySelector": ".inbox-grid",
+    "language": "en",
+    "width": 390
+  },
+  {
+    "expectText": "Nuevo mensaje",
+    "theme": "light",
+    "query": "?mockComposer=1&e1-lang=es&e1-theme=light",
+    "height": 1024,
+    "name": "e3-main-desktop-es-light",
+    "readySelector": ".compose-card",
+    "language": "es",
+    "width": 1280
+  },
+  {
+    "expectText": "Nuevo mensaje",
+    "theme": "light",
+    "query": "?mockComposer=1&e1-lang=es&e1-theme=light",
+    "height": 884,
+    "name": "e3-main-mobile-es-light",
+    "readySelector": ".compose-card",
+    "language": "es",
+    "width": 390
+  },
+  {
+    "expectText": "Nuevo mensaje",
+    "theme": "dark",
+    "query": "?mockComposer=1&e1-lang=es&e1-theme=dark",
+    "height": 1024,
+    "name": "e3-main-desktop-es-dark",
+    "readySelector": ".compose-card",
+    "language": "es",
+    "width": 1280
+  },
+  {
+    "expectText": "Nuevo mensaje",
+    "theme": "dark",
+    "query": "?mockComposer=1&e1-lang=es&e1-theme=dark",
+    "height": 884,
+    "name": "e3-main-mobile-es-dark",
+    "readySelector": ".compose-card",
+    "language": "es",
+    "width": 390
+  },
+  {
+    "expectText": "New Message",
+    "theme": "light",
+    "query": "?mockComposer=1&e1-lang=en&e1-theme=light",
+    "height": 1024,
+    "name": "e3-main-desktop-en-light",
+    "readySelector": ".compose-card",
+    "language": "en",
+    "width": 1280
+  },
+  {
+    "expectText": "New Message",
+    "theme": "light",
+    "query": "?mockComposer=1&e1-lang=en&e1-theme=light",
+    "height": 884,
+    "name": "e3-main-mobile-en-light",
+    "readySelector": ".compose-card",
+    "language": "en",
+    "width": 390
+  },
+  {
+    "expectText": "New Message",
+    "theme": "dark",
+    "query": "?mockComposer=1&e1-lang=en&e1-theme=dark",
+    "height": 1024,
+    "name": "e3-main-desktop-en-dark",
+    "readySelector": ".compose-card",
+    "language": "en",
+    "width": 1280
+  },
+  {
+    "expectText": "New Message",
+    "theme": "dark",
+    "query": "?mockComposer=1&e1-lang=en&e1-theme=dark",
+    "height": 884,
+    "name": "e3-main-mobile-en-dark",
+    "readySelector": ".compose-card",
+    "language": "en",
+    "width": 390
+  },
+  {
+    "expectText": "Revisión de despliegue v2.7",
+    "theme": "light",
+    "query": "?e4-preview=1&e1-lang=es&e1-theme=light&e4-view=month",
+    "height": 1024,
+    "name": "e4-main-desktop-es-light",
+    "readySelector": "[role=\"tablist\"][aria-label]",
+    "language": "es",
+    "width": 1280
+  },
+  {
+    "expectText": "Revisión de despliegue v2.7",
+    "theme": "light",
+    "query": "?e4-preview=1&e1-lang=es&e1-theme=light&e4-view=month",
+    "height": 884,
+    "name": "e4-main-mobile-es-light",
+    "readySelector": "[role=\"tablist\"][aria-label]",
+    "language": "es",
+    "width": 390
+  },
+  {
+    "expectText": "Revisión de despliegue v2.7",
+    "theme": "dark",
+    "query": "?e4-preview=1&e1-lang=es&e1-theme=dark&e4-view=month",
+    "height": 1024,
+    "name": "e4-main-desktop-es-dark",
+    "readySelector": "[role=\"tablist\"][aria-label]",
+    "language": "es",
+    "width": 1280
+  },
+  {
+    "expectText": "Revisión de despliegue v2.7",
+    "theme": "dark",
+    "query": "?e4-preview=1&e1-lang=es&e1-theme=dark&e4-view=month",
+    "height": 884,
+    "name": "e4-main-mobile-es-dark",
+    "readySelector": "[role=\"tablist\"][aria-label]",
+    "language": "es",
+    "width": 390
+  },
+  {
+    "expectText": "Revisión de despliegue v2.7",
+    "theme": "light",
+    "query": "?e4-preview=1&e1-lang=en&e1-theme=light&e4-view=month",
+    "height": 1024,
+    "name": "e4-main-desktop-en-light",
+    "readySelector": "[role=\"tablist\"][aria-label]",
+    "language": "en",
+    "width": 1280
+  },
+  {
+    "expectText": "Revisión de despliegue v2.7",
+    "theme": "light",
+    "query": "?e4-preview=1&e1-lang=en&e1-theme=light&e4-view=month",
+    "height": 884,
+    "name": "e4-main-mobile-en-light",
+    "readySelector": "[role=\"tablist\"][aria-label]",
+    "language": "en",
+    "width": 390
+  },
+  {
+    "expectText": "Revisión de despliegue v2.7",
+    "theme": "dark",
+    "query": "?e4-preview=1&e1-lang=en&e1-theme=dark&e4-view=month",
+    "height": 1024,
+    "name": "e4-main-desktop-en-dark",
+    "readySelector": "[role=\"tablist\"][aria-label]",
+    "language": "en",
+    "width": 1280
+  },
+  {
+    "expectText": "Revisión de despliegue v2.7",
+    "theme": "dark",
+    "query": "?e4-preview=1&e1-lang=en&e1-theme=dark&e4-view=month",
+    "height": 884,
+    "name": "e4-main-mobile-en-dark",
+    "readySelector": "[role=\"tablist\"][aria-label]",
+    "language": "en",
+    "width": 390
+  },
+  {
+    "expectText": "Carlos Ruiz",
+    "theme": "light",
+    "query": "?e5-preview=1&e5-screen=list&e1-lang=es&e1-theme=light",
+    "height": 1024,
+    "name": "e5-main-desktop-es-light",
+    "readySelector": "section[aria-label]",
+    "language": "es",
+    "width": 1280
+  },
+  {
+    "expectText": "Carlos Ruiz",
+    "theme": "light",
+    "query": "?e5-preview=1&e5-screen=list&e1-lang=es&e1-theme=light",
+    "height": 884,
+    "name": "e5-main-mobile-es-light",
+    "readySelector": "section[aria-label]",
+    "language": "es",
+    "width": 390
+  },
+  {
+    "expectText": "Carlos Ruiz",
+    "theme": "dark",
+    "query": "?e5-preview=1&e5-screen=list&e1-lang=es&e1-theme=dark",
+    "height": 1024,
+    "name": "e5-main-desktop-es-dark",
+    "readySelector": "section[aria-label]",
+    "language": "es",
+    "width": 1280
+  },
+  {
+    "expectText": "Carlos Ruiz",
+    "theme": "dark",
+    "query": "?e5-preview=1&e5-screen=list&e1-lang=es&e1-theme=dark",
+    "height": 884,
+    "name": "e5-main-mobile-es-dark",
+    "readySelector": "section[aria-label]",
+    "language": "es",
+    "width": 390
+  },
+  {
+    "expectText": "Carlos Ruiz",
+    "theme": "light",
+    "query": "?e5-preview=1&e5-screen=list&e1-lang=en&e1-theme=light",
+    "height": 1024,
+    "name": "e5-main-desktop-en-light",
+    "readySelector": "section[aria-label]",
+    "language": "en",
+    "width": 1280
+  },
+  {
+    "expectText": "Carlos Ruiz",
+    "theme": "light",
+    "query": "?e5-preview=1&e5-screen=list&e1-lang=en&e1-theme=light",
+    "height": 884,
+    "name": "e5-main-mobile-en-light",
+    "readySelector": "section[aria-label]",
+    "language": "en",
+    "width": 390
+  },
+  {
+    "expectText": "Carlos Ruiz",
+    "theme": "dark",
+    "query": "?e5-preview=1&e5-screen=list&e1-lang=en&e1-theme=dark",
+    "height": 1024,
+    "name": "e5-main-desktop-en-dark",
+    "readySelector": "section[aria-label]",
+    "language": "en",
+    "width": 1280
+  },
+  {
+    "expectText": "Carlos Ruiz",
+    "theme": "dark",
+    "query": "?e5-preview=1&e5-screen=list&e1-lang=en&e1-theme=dark",
+    "height": 884,
+    "name": "e5-main-mobile-en-dark",
+    "readySelector": "section[aria-label]",
+    "language": "en",
+    "width": 390
+  },
+  {
+    "expectText": "Reglas",
+    "theme": "light",
+    "query": "?mock=1&view=settings&lang=es&theme=light",
+    "height": 1024,
+    "name": "e6-main-desktop-es-light",
+    "readySelector": ".settings-page",
+    "language": "es",
+    "width": 1280
+  },
+  {
+    "expectText": "",
+    "theme": "light",
+    "query": "?mock=1&view=settings&lang=es&theme=light",
+    "height": 884,
+    "name": "e6-main-mobile-es-light",
+    "readySelector": ".settings-page",
+    "language": "es",
+    "width": 390
+  },
+  {
+    "expectText": "Reglas",
+    "theme": "dark",
+    "query": "?mock=1&view=settings&lang=es&theme=dark",
+    "height": 1024,
+    "name": "e6-main-desktop-es-dark",
+    "readySelector": ".settings-page",
+    "language": "es",
+    "width": 1280
+  },
+  {
+    "expectText": "",
+    "theme": "dark",
+    "query": "?mock=1&view=settings&lang=es&theme=dark",
+    "height": 884,
+    "name": "e6-main-mobile-es-dark",
+    "readySelector": ".settings-page",
+    "language": "es",
+    "width": 390
+  },
+  {
+    "expectText": "Rules",
+    "theme": "light",
+    "query": "?mock=1&view=settings&lang=en&theme=light",
+    "height": 1024,
+    "name": "e6-main-desktop-en-light",
+    "readySelector": ".settings-page",
+    "language": "en",
+    "width": 1280
+  },
+  {
+    "expectText": "",
+    "theme": "light",
+    "query": "?mock=1&view=settings&lang=en&theme=light",
+    "height": 884,
+    "name": "e6-main-mobile-en-light",
+    "readySelector": ".settings-page",
+    "language": "en",
+    "width": 390
+  },
+  {
+    "expectText": "Rules",
+    "theme": "dark",
+    "query": "?mock=1&view=settings&lang=en&theme=dark",
+    "height": 1024,
+    "name": "e6-main-desktop-en-dark",
+    "readySelector": ".settings-page",
+    "language": "en",
+    "width": 1280
+  },
+  {
+    "expectText": "",
+    "theme": "dark",
+    "query": "?mock=1&view=settings&lang=en&theme=dark",
+    "height": 884,
+    "name": "e6-main-mobile-en-dark",
+    "readySelector": ".settings-page",
+    "language": "en",
+    "width": 390
+  },
+  {
+    "expectText": "Planificación de producto",
+    "theme": "dark",
+    "query": "?e4-preview=1&e1-lang=en&e1-theme=dark&e4-view=week",
+    "height": 884,
+    "name": "e4-calendar-week-mobile-en-dark",
+    "readySelector": "[role=\"tablist\"][aria-label]",
+    "language": "en",
+    "width": 390
+  },
+  {
+    "expectText": "Carlos Ruiz",
+    "theme": "dark",
+    "query": "?e5-preview=1&e5-screen=detail&e1-lang=en&e1-theme=dark",
+    "height": 884,
+    "name": "e5-contacts-detail-mobile-en-dark",
+    "readySelector": "section[aria-label]",
+    "language": "en",
+    "width": 390
+  },
+  {
+    "expectText": "Create contact",
+    "theme": "dark",
+    "query": "?e5-preview=1&e5-screen=create&e1-lang=en&e1-theme=dark",
+    "height": 1024,
+    "name": "e5-contacts-create-desktop-en-dark",
+    "readySelector": "section[aria-label]",
+    "language": "en",
+    "width": 1280
+  },
+  {
+    "expectText": "Accede a tu buzón",
+    "theme": "light",
+    "query": "?e1-lang=es&e1-theme=light",
+    "height": 1024,
+    "name": "login-frame-03-desktop-es-light",
+    "readySelector": ".login-shell",
+    "language": "es",
+    "width": 1280
+  },
+  {
+    "expectText": "Sign in to your mailbox",
+    "theme": "dark",
+    "query": "?e1-lang=en&e1-theme=dark",
+    "height": 884,
+    "name": "login-frame-04-mobile-en-dark",
+    "readySelector": ".login-shell",
+    "language": "en",
+    "width": 390
+  },
+  {
+    "readySelector": "[role=\"tablist\"][aria-label]",
+    "theme": "dark",
+    "expectText": "Planificación de producto",
+    "height": 884,
+    "width": 390,
+    "query": "?e4-preview=1&e1-lang=es&e1-theme=dark&e4-view=agenda",
+    "name": "e4-calendar-agenda-mobile-es-dark",
+    "language": "es"
+  },
+  {
+    "width": 390,
+    "language": "es",
+    "height": 884,
+    "readySelector": ".pwa-install-card",
+    "query": "?pwaPreview=ios&e1-lang=es&e1-theme=light",
+    "theme": "light",
+    "expectText": "Instalar Miautrix Webmail",
+    "name": "e7-pwa-ios-install-prompt-mobile-es-light"
+  }
+]

@@ -74,8 +74,8 @@ Correcciones de la revisión del 2026-12-14 (detalle en `ANALISIS.md`):
 ### E8 Pruebas
 - Revisar cada pantalla contra su captura de Stitch, en claro y oscuro, en ES y EN, a 390 px y a 1280 px.
 - Tests, build y lint integrados pasan en `v27-integration`; build de producción ya no supera el aviso de chunk de 500 kB tras el code splitting E8.
-- La matriz final declarativa y los PNG están en curso por E4; no declarar E8 completa hasta que se entreguen y revisen los 46 casos. Los estados de lectura móvil, búsqueda, adjunto, acciones bulk, identidad y paneles restantes deben quedar trazados por evidencia; los estados no reproducibles solo con deep link se documentan como interacción manual.
-- El smoke PWA en subruta `/webmail/` validó manifiesto y service worker, pero el logo de login requiere corregir la URL con `BASE_URL`; Sol debe cerrar el alcance antes de editar ese punto.
+- La galería E8 integra 47 filas matriz, 8 recapturas dirigidas post-fix, 8 variantes Login post-logo y evidencia manual de lectura móvil y recuperación lazy offline→online. Ver `ui/v2.7-build/integration/READMEQA.md` para límites exactos, incluyendo estados sin captura dedicada.
+- El smoke de producción `/webmail/` valida manifesto/service worker y ahora logo `image/png` 200. La recuperación offline mantiene shell/nav/PWA y permite volver al cargar la app online.
 
 ## Estado de integración (2026-12-14)
 - Worktree de integración: `C:/Users/miauadmin/orca/workspaces/miautrix-mail-server/v27-integration`, rama `v27-integration`.
@@ -84,14 +84,14 @@ Correcciones de la revisión del 2026-12-14 (detalle en `ANALISIS.md`):
 - No hay cambios de servidor, DB, migraciones ni endpoints de API. No se ha hecho merge a `main` ni deploy.
 
 ## Estado E8 (2026-12-15)
-- Base: `v27-integration` en `9a56647`; E8 fixes actualmente en el worktree, pendientes de commit/revisión final.
+- Base: `v27-integration` en `e422e47` (sobre `9a56647`); Sol aceptó el alcance de UI como completo/casi-release, sujeto a revisión de QA contra backend real (sin formal sign-off de release).
 - Se normalizó `BASE_URL` para logo (`/`, `./`, `/webmail`, `/webmail/`) y el bundle de producción con `WEBMAIL_BASE_PATH=/webmail` contiene `/webmail/images/LogoIcon.png`; el archivo está presente en `dist/images/`. E2 verifica la respuesta PNG servida bajo subruta y recaptura Login.
 - Se localizó en ES/EN el botón de configuración iPhone/Mac. En Calendar week, chips usan colores de texto compatibles con superficies en ambos temas y padding mobile mejorado.
 - Se añadió `ViewLoadBoundary` alrededor del área autenticada lazy dentro del shell: si un import falla, shell y avisos PWA permanecen, la guía indica reconexión y el botón de recarga se habilita online. Test unitario simula `React.lazy` rechazado.
 - Gates tras cambios: 96/96 tests, build `/webmail` exit 0, lint exit 0, `git diff --check` exit 0; main entry 357.39 kB, feature chunks <60 kB, sin aviso >500 kB. Se añadió test parametrizado de normalización con cuatro valores base.
-- E4 recaptura los casos afectados de semana móvil y etiqueta de ajustes ES. E2 verifica logo servido en subruta, 8 capturas de login y fallo lazy offline→recuperación online. No ampliar cache de service worker ni prometer vistas de correo offline.
-- Vite preview local no monta la subruta y respondió el fallback HTML para `/webmail/images/...`; esto no es evidencia válida de respuesta PNG. La verificación de contenido servido queda a cargo del smoke de producción aislado de E2.
-- Sin cambios de servidor/API/DB, sin main ni deploy. Fixtures y screenshots son DEV; artefactos de matriz bajo `ui/v2.7-build/integration/` siguen bajo ownership E4.
+- E4 completó las 8 recapturas afectadas; contraste/localización pasan y semana mobile muestra solo 4–6 caracteres por celda de 7 columnas a 390 px, sin overflow horizontal de la página; Agenda conserva títulos completos. E2 completó el logo HTTP 200 PNG, 8 Login variantes y offline Contacts fallback→online reload→Contacts chunk HTTP 200.
+- Scan producción ausente seis sentinels fixture y las claves DEV `pwaPreview`, `mock=e2`, `mockComposer`, `e4-preview=1`, `e5-preview=1`. Build main entry 357.39 kB; chunks de vistas <60 kB; no warning >500 kB ni imports dinámicos ineficaces.
+- Pendiente: pruebas MFA contra cuenta/backend real, lifecycle de SW update-banner real, identity shared writable fixture, capturas dedicadas de E2 search/attachment/bulk y paneles individuales E6. Frame 30 se transfiere a 2.8. Sin cambios de servidor/API/DB, sin main ni deploy; no se afirma correo offline.
 
 ## Pasa a la 2.8 (cambios de código en el servidor)
 - **Ediciones:** revisar las 4 (Community, Standard, Enterprise, MSP), los límites de cuentas y dominios, y los módulos bloqueados.
