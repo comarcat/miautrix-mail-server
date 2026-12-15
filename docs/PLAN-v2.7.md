@@ -80,7 +80,7 @@ Correcciones de la revisión del 2026-12-14 (detalle en `ANALISIS.md`):
 ## Estado de integración (2026-12-14)
 - Worktree de integración: `C:/Users/miauadmin/orca/workspaces/miautrix-mail-server/v27-integration`, rama `v27-integration`.
 - E2, E3, E4, E5, E6 y E7 están integrados; E8 lleva el harness de captura y lazy loading de Inbox, Composer, Contacts, Calendar y Rules. Shell, Login y Change Password siguen eager.
-- Últimos gates integrados: 91/91 webmail tests; build y lint exit 0. Entrada principal 355.70 kB; todos los chunks de vistas bajo 60 kB y sin aviso de chunk >500 kB. No aparecen sentinels de fixtures DEV en los assets de producción comprobados.
+- Últimos gates de código integrados en `e422e47`: 96/96 webmail tests; build `/webmail` y lint exit 0. Entrada principal 357.39 kB; todos los chunks de vistas bajo 60 kB y sin aviso de chunk >500 kB. No aparecen sentinels de fixtures DEV ni rutas preview en los assets de producción comprobados. La revisión documental y los artefactos E8 se registraron en `73bbe5b`.
 - No hay cambios de servidor, DB, migraciones ni endpoints de API. No se ha hecho merge a `main` ni deploy.
 
 ## Estado E8 (2026-12-15)
