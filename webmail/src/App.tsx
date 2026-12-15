@@ -31,6 +31,10 @@ import { ComposerScreenshotMock } from "./dev/ComposerScreenshotMock";
 import { installE2ScreenshotMock } from "./dev/e2ScreenshotMock";
 import { CalendarScreenshotMock } from "./dev/CalendarScreenshotMock";
 import { ContactsScreenshotMock } from "./dev/ContactsScreenshotMock";
+import { usePwaRuntime } from "./pwa/usePwaRuntime";
+import { PwaInstallPrompt } from "./components/pwa/PwaInstallPrompt";
+import { PwaOfflineNotice } from "./components/pwa/PwaOfflineNotice";
+import "./components/pwa/pwa.css";
 
 const folderIconMap: Record<string, string> = {
   inbox: "inbox.png",
@@ -77,6 +81,8 @@ const mapFolders = (folders: any[], account: MailboxAccount): Mailbox[] =>
 
 const AppContent: React.FC = () => {
   const { t } = useI18n();
+  const pwa = usePwaRuntime();
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [isInitializing, setIsInitializing] = useState<boolean>(true);
   const [currentUserEmail, setCurrentUserEmail] = useState<string>("");
@@ -341,6 +347,7 @@ const AppContent: React.FC = () => {
     initAuth();
 
     const handleAuthExpired = () => {
+      setSessionExpired(true);
       setIsAuthenticated(false);
       setMustChangePassword(false);
     };
@@ -987,24 +994,37 @@ const AppContent: React.FC = () => {
 
   if (!isAuthenticated) {
     return (
-      <LoginView
-        onLoginSuccess={async (user) => {
-          const userEmail = user.email || "";
-          setCurrentUserEmail(userEmail);
-          setCurrentUserId(user.id ?? "");
-          webmailClient.setTenantId(user.tenant_id ?? user.tenantId ?? null);
-          webmailClient.setUserId(user.id ?? null);
+      <>
+        <PwaOfflineNotice online={pwa.isOnline} />
+        {pwa.showInstallPrompt && (
+          <PwaInstallPrompt
+            installPrompt={pwa.installPrompt}
+            ios={pwa.ios}
+            onInstall={() => void pwa.promptInstall()}
+            onDismiss={pwa.dismissInstall}
+          />
+        )}
+        <LoginView
+          sessionExpired={sessionExpired}
+          onLoginSuccess={async (user) => {
+            setSessionExpired(false);
+            const userEmail = user.email || "";
+            setCurrentUserEmail(userEmail);
+            setCurrentUserId(user.id ?? "");
+            webmailClient.setTenantId(user.tenant_id ?? user.tenantId ?? null);
+            webmailClient.setUserId(user.id ?? null);
 
-          const flag = !!(user.must_change_password ?? user.mustChangePassword);
-          setMustChangePassword(flag);
-          setCurrentUserRoles(
-            (user.roles ?? []).map((role: string) => role.toLowerCase()),
-          );
+            const flag = !!(user.must_change_password ?? user.mustChangePassword);
+            setMustChangePassword(flag);
+            setCurrentUserRoles(
+              (user.roles ?? []).map((role: string) => role.toLowerCase()),
+            );
 
-          setIsAuthenticated(true);
-          await loadAppData(userEmail);
-        }}
-      />
+            setIsAuthenticated(true);
+            await loadAppData(userEmail);
+          }}
+        />
+      </>
     );
   }
 
@@ -1051,11 +1071,20 @@ const AppContent: React.FC = () => {
       email={currentUserEmail}
       onSignOut={handleSignOut}
     >
-      {newVersionAvailable && (
+      <PwaOfflineNotice online={pwa.isOnline} />
+      {pwa.showInstallPrompt && (
+        <PwaInstallPrompt
+          installPrompt={pwa.installPrompt}
+          ios={pwa.ios}
+          onInstall={() => void pwa.promptInstall()}
+          onDismiss={pwa.dismissInstall}
+        />
+      )}
+      {(newVersionAvailable || pwa.updateWaiting) && (
         <div className="sanitization-banner" role="status">
           <span>{t("nav.updateAvailable")}</span>
-          <button type="button" onClick={() => window.location.reload()}>
-            Reload
+          <button type="button" onClick={pwa.updateWaiting ? pwa.activateWaitingWorker : () => window.location.reload()}>
+            {t("nav.reload")}
           </button>
         </div>
       )}

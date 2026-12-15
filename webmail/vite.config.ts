@@ -13,6 +13,7 @@ const buildId = process.env.VITE_BUILD_ID ?? (() => {
 })();
 
 export default defineConfig({
+  base: process.env.WEBMAIL_BASE_PATH ?? "/",
   plugins: [react(), tailwindcss()],
   define: { 'import.meta.env.VITE_BUILD_ID': JSON.stringify(buildId) },
   test: {
