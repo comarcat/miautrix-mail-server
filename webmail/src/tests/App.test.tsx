@@ -49,7 +49,7 @@ describe('Webmail SPA UI Flow', () => {
   it('explains that the session expired after an auth refresh failure', async () => {
     vi.spyOn(webmailClient, 'getToken').mockReturnValue(null);
     render(<App />);
-    await screen.findByPlaceholderText('user@yourdomain.com');
+    await screen.findByLabelText(/email address/i);
 
     window.dispatchEvent(new Event('miautrix:auth:expired'));
 
@@ -60,7 +60,7 @@ describe('Webmail SPA UI Flow', () => {
   it('offers installation from the signed-out screen and remembers dismissal', async () => {
     vi.spyOn(webmailClient, 'getToken').mockReturnValue(null);
     render(<App />);
-    await screen.findByPlaceholderText('user@yourdomain.com');
+    await screen.findByLabelText(/email address/i);
 
     window.dispatchEvent(new Event('beforeinstallprompt', { cancelable: true }));
 
@@ -197,7 +197,7 @@ describe('Webmail SPA UI Flow', () => {
         expect(screen.getByRole('navigation', { name: /main navigation/i })).toBeInTheDocument();
       });
 
-      expect(screen.getAllByText('Quarterly TLS & Security Audit Completed')[0]).toBeInTheDocument();
+      expect((await screen.findAllByText('Quarterly TLS & Security Audit Completed'))[0]).toBeInTheDocument();
 
       // Reading pane renders the sender identity and the SPF/DKIM verification badge
       const readingPane = screen.getByRole('main', { name: /reading pane/i });
@@ -214,7 +214,7 @@ describe('Webmail SPA UI Flow', () => {
       });
       render(<App />);
       await waitFor(() => expect(versionSpy).toHaveBeenCalled());
-      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.queryByText('A new version is available')).not.toBeInTheDocument();
     });
 
     it('shows the reload banner when the API build id differs and checks again on focus', async () => {
@@ -348,11 +348,11 @@ describe('Webmail SPA UI Flow', () => {
       const newMsgBtn = screen.getAllByText(/new message/i)[0];
       fireEvent.click(newMsgBtn);
 
-      expect(screen.getByPlaceholderText('Subject')).toBeInTheDocument();
-      expect(screen.getByPlaceholderText('Enter recipients...')).toBeInTheDocument();
+      expect(await screen.findByPlaceholderText('Subject')).toBeInTheDocument();
+      expect(await screen.findByPlaceholderText('Enter recipients...')).toBeInTheDocument();
       fireEvent.click(screen.getAllByRole('button', { name: 'Contacts' }).at(-1)!);
-      expect(screen.getByRole('dialog', { name: /select to recipients/i })).toBeInTheDocument();
-      expect(screen.getByText('Security Team')).toBeInTheDocument();
+      expect(await screen.findByRole('dialog', { name: /select to recipients/i })).toBeInTheDocument();
+      expect(await screen.findByText('Security Team')).toBeInTheDocument();
       fireEvent.click(screen.getByLabelText(/security-team@miautrix.org/i));
       fireEvent.click(screen.getByRole('button', { name: /add selected/i }));
       expect(screen.getByText('security-team@miautrix.org')).toBeInTheDocument();
@@ -368,8 +368,8 @@ describe('Webmail SPA UI Flow', () => {
       const contactsTab = screen.getByRole('button', { name: /contacts/i });
       fireEvent.click(contactsTab);
 
-      expect(screen.getByRole('heading', { level: 1, name: /^contacts$/i })).toBeInTheDocument();
-      expect(screen.getAllByText('Miautrix Postmaster')[0]).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { level: 1, name: /^contacts$/i })).toBeInTheDocument();
+      expect((await screen.findAllByText('Miautrix Postmaster'))[0]).toBeInTheDocument();
     });
 
     it('loads Sieve filters through the API client and downloads the mobile profile through authenticated fetch', async () => {
@@ -399,7 +399,7 @@ describe('Webmail SPA UI Flow', () => {
       });
 
       fireEvent.click(screen.getByRole('button', { name: /calendar/i }));
-      fireEvent.click(screen.getByRole('tab', { name: /month/i }));
+      fireEvent.click(await screen.findByRole('tab', { name: /month/i }));
       expect(screen.getByRole('tab', { name: /month/i })).toHaveAttribute('aria-selected', 'true');
 
       fireEvent.click(screen.getByRole('tab', { name: /week/i }));

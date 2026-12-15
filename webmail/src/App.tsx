@@ -9,15 +9,8 @@ import type {
   SieveFilterRule,
   SendIdentity,
 } from "./types";
-import { InboxView } from "./components/InboxView";
 import { getReplyAllRecipients } from "./components/mail/replyRecipients";
-import {
-  ComposerView,
-  type ComposeInitialState,
-} from "./components/ComposerView";
-import { ContactsView } from "./components/ContactsView";
-import { CalendarView } from "./components/CalendarView";
-import { SieveRulesView } from "./components/SieveRulesView";
+import type { ComposeInitialState } from "./components/ComposerView";
 import { LoginView } from "./components/LoginView";
 import { ChangePasswordView } from "./components/ChangePasswordView";
 import { webmailClient } from "./components/WebmailApiClient";
@@ -27,14 +20,57 @@ import { AppShell } from "./components/AppShell";
 import { I18nProvider } from "./i18n";
 import { useI18n } from "./i18n";
 import { brand } from "./brand";
-import { ComposerScreenshotMock } from "./dev/ComposerScreenshotMock";
-import { installE2ScreenshotMock } from "./dev/e2ScreenshotMock";
-import { CalendarScreenshotMock } from "./dev/CalendarScreenshotMock";
-import { ContactsScreenshotMock } from "./dev/ContactsScreenshotMock";
 import { usePwaRuntime } from "./pwa/usePwaRuntime";
 import { PwaInstallPrompt } from "./components/pwa/PwaInstallPrompt";
 import { PwaOfflineNotice } from "./components/pwa/PwaOfflineNotice";
 import "./components/pwa/pwa.css";
+
+const InboxView = React.lazy(() =>
+  import("./components/InboxView").then((module) => ({
+    default: module.InboxView,
+  })),
+);
+const ComposerView = React.lazy(() =>
+  import("./components/ComposerView").then((module) => ({
+    default: module.ComposerView,
+  })),
+);
+const ContactsView = React.lazy(() =>
+  import("./components/ContactsView").then((module) => ({
+    default: module.ContactsView,
+  })),
+);
+const CalendarView = React.lazy(() =>
+  import("./components/CalendarView").then((module) => ({
+    default: module.CalendarView,
+  })),
+);
+const SieveRulesView = React.lazy(() =>
+  import("./components/SieveRulesView").then((module) => ({
+    default: module.SieveRulesView,
+  })),
+);
+const ComposerScreenshotMock = import.meta.env.DEV
+  ? React.lazy(() =>
+      import("./dev/ComposerScreenshotMock").then((module) => ({
+        default: module.ComposerScreenshotMock,
+      })),
+    )
+  : null;
+const CalendarScreenshotMock = import.meta.env.DEV
+  ? React.lazy(() =>
+      import("./dev/CalendarScreenshotMock").then((module) => ({
+        default: module.CalendarScreenshotMock,
+      })),
+    )
+  : null;
+const ContactsScreenshotMock = import.meta.env.DEV
+  ? React.lazy(() =>
+      import("./dev/ContactsScreenshotMock").then((module) => ({
+        default: module.ContactsScreenshotMock,
+      })),
+    )
+  : null;
 
 const folderIconMap: Record<string, string> = {
   inbox: "inbox.png",
@@ -294,7 +330,14 @@ const AppContent: React.FC = () => {
 
   useEffect(() => {
     const initAuth = async () => {
-      if (installE2ScreenshotMock()) {
+      const isE2Screenshot =
+        import.meta.env.DEV &&
+        new URLSearchParams(window.location.search).get("mock") === "e2";
+      if (isE2Screenshot) {
+        const { installE2ScreenshotMock } = await import(
+          "./dev/e2ScreenshotMock"
+        );
+        if (!installE2ScreenshotMock()) return;
         const screenshotEmail = "alex@miautrix.example";
         setCurrentUserEmail(screenshotEmail);
         setCurrentUserId("e2-screenshot-user");
@@ -1109,6 +1152,17 @@ const AppContent: React.FC = () => {
           </button>
         </div>
       )}
+      <React.Suspense
+        fallback={
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex min-h-[40vh] items-center justify-center bg-light-surface font-body text-body-md text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface"
+          >
+            {t("nav.loadingData")}
+          </div>
+        }
+      >
       {/* Main View Display */}
       {activeTab === "inbox" && (
         <InboxView
@@ -1201,15 +1255,40 @@ const AppContent: React.FC = () => {
           />
         </>
       )}
+      </React.Suspense>
     </AppShell>
   );
 };
 
 export const App: React.FC = () => (
   <I18nProvider>
-    {import.meta.env.DEV && new URLSearchParams(window.location.search).has("e5-preview") ? <ContactsScreenshotMock /> :
-      import.meta.env.DEV && new URLSearchParams(window.location.search).has("mockComposer") ? <ComposerScreenshotMock /> :
-      import.meta.env.DEV && new URLSearchParams(window.location.search).has("e4-preview") ? <CalendarScreenshotMock /> : <AppContent />}
+    <React.Suspense
+      fallback={
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex min-h-screen items-center justify-center bg-light-surface font-body text-body-md text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface"
+        >
+          Loading webmail…
+        </div>
+      }
+    >
+      {import.meta.env.DEV &&
+      new URLSearchParams(window.location.search).has("e5-preview") &&
+      ContactsScreenshotMock ? (
+        <ContactsScreenshotMock />
+      ) : import.meta.env.DEV &&
+        new URLSearchParams(window.location.search).has("mockComposer") &&
+        ComposerScreenshotMock ? (
+        <ComposerScreenshotMock />
+      ) : import.meta.env.DEV &&
+        new URLSearchParams(window.location.search).has("e4-preview") &&
+        CalendarScreenshotMock ? (
+        <CalendarScreenshotMock />
+      ) : (
+        <AppContent />
+      )}
+    </React.Suspense>
   </I18nProvider>
 );
 export default App;
