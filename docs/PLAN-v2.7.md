@@ -95,3 +95,7 @@ Correcciones de la revisión del 2026-12-14 (detalle en `ANALISIS.md`):
 - El código lo escriben los workers Codex Luna medium en Orca. Yo reviso cada bloque.
 - Orden: E1 → (E2, E3, E6 en paralelo) → (E4, E5) → E7 → E8.
 - Seguimiento en ITFlow proyecto 2, en los tickets de la 2.7: solo notas, sin resolver.
+
+## Estado de cierre documental — 2026-12-16
+
+La UI integrada (`e422e47`) tiene 96 pruebas, build y lint reportados en verde. El preview temporal de QA está publicado en `/qa-v27/`; el dueño confirmó que ve el buzón en Chrome. Es un primer smoke visual manual, no una QA completa. Quedan pendientes feedback y validación de búsqueda, adjuntos, calendario, contactos, MFA, envío y ciclo de instalación/actualización PWA. El borrador ITFlow `itf-p2-v27-t20-n4` sigue **PENDIENTE NO ENVIADO**. La integración aún requiere revisión y un PR; no se ha abierto PR de v2.7 ni se ha autorizado un push a `main`.

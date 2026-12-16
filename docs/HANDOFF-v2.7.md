@@ -51,3 +51,13 @@ Fecha: 2026-12-14. Estado: **en pausa por cupo semanal; todos los workers termin
 - Ticket 19 (MST-15, 2.7 definición): nota 104.
 - Ticket 20 (MST-16, 2.7 desarrollo): notas 105 (#1) y 108 (#2). La siguiente es la #3, op id `itf-p2-v27-t20-n3`, con horas, agente y modelo.
 - ITFlow agrega solo una línea "MCP-REF" a cada nota; no la escribimos nosotros.
+
+## Cierre de documentación — 2026-12-16
+
+- UI 2.7 integrada en `e422e47`; los reportes locales registran 96 pruebas, build y lint en verde. No se repitieron en este cierre documental.
+- Preview temporal publicado y verificado en `https://mail.miautrix.tech/qa-v27/` bajo la excepción aprobada. Smoke manual en Chrome del dueño: “Veo el buzón correctamente” (2026-12-16 01:04:37 UTC). Esto solo confirma visualización del buzón; búsqueda, adjuntos, calendario, contactos, MFA, envío e instalación/actualización PWA siguen pendientes de feedback/prueba.
+- `docs/itflow-pending/qa-real-20261215.txt` y su README son borradores offline; `itf-p2-v27-t20-n4` sigue **PENDIENTE NO ENVIADO**. No registrar un resultado de QA completa.
+- El repositorio principal continúa en `main`; no se creó ni se encontró un PR abierto para v2.7 (solo se comprobó previamente la lista abierta vacía). Este commit es documental local: no hacer push a `main`, no mergear ni declarar release.
+- La raíz productiva no cambió según el informe de publicación: 185 hashes del preview coinciden y el `index.html` raíz conserva su hash. Los logs de Nginx/referrer no se verificaron.
+
+Siguiente paso: recoger el feedback manual pendiente, cubrir los flujos indicados y después preparar una rama/PR de revisión; no presentar este handoff como aprobación de release.
