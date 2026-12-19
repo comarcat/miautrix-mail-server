@@ -245,12 +245,9 @@ h3 {
   width: 100%;
 }
 
-/* --- WEBMAIL SPECIFIC LAYOUT --- */
 
-.wm-mobile-inbox-heading { display: none; }
-.wm-mobile-compose { display: none; }
-.wm-message-avatar { display: none; }
-.wm-desktop-folder-toggle { display: inline-flex; }
+
+
 
 .webmail-layout {
   display: flex;
@@ -261,61 +258,13 @@ h3 {
   overflow: hidden;
 }
 
-/* Tabs / Top Menu */
-.wm-header {
-  border-bottom: 1px solid var(--neutral-border);
-  background: var(--pure-white);
-}
 
-.wm-tabs {
-  display: flex;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--neutral-border);
-  background: var(--surface-canvas);
-}
 
-.wm-tab {
-  padding: 12px 16px;
-  font-size: 14px;
-  color: var(--deep-navy);
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
-  font-weight: 400;
-  transition: var(--transition-fast);
-}
 
-.wm-tab:hover {
-  background: color-mix(in srgb, var(--secondary) 6%, transparent);
-  color: var(--iris-violet);
-}
 
-.wm-tab.active {
-  color: var(--iris-violet);
-  border-bottom-color: var(--iris-violet);
-}
 
-/* Ribbon Toolbar */
-.wm-ribbon {
-  display: flex;
-  align-items: center;
-  padding: 8px 16px;
-  gap: 16px;
-  background: var(--pure-white);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
-  flex-wrap: wrap;
-}
 
-.wm-ribbon-group {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding-right: 16px;
-  border-right: 1px solid var(--neutral-border);
-}
 
-.wm-ribbon-group:last-child {
-  border-right: none;
-}
 
 .wm-tool-btn {
   display: inline-flex;
@@ -331,7 +280,6 @@ h3 {
   transition: var(--transition-fast);
 }
 
-.wm-tool-btn-labeled { width: auto; min-width: 44px; height: 44px; padding: 0 8px; white-space: nowrap; }
 
 .wm-tool-btn:hover {
   background: color-mix(in srgb, var(--secondary) 6%, transparent);
@@ -347,261 +295,81 @@ h3 {
   background: var(--interactive-selected);
 }
 
-/* Webmail Body Area */
-.wm-body {
-  display: flex;
-  flex: 1;
-  overflow: hidden;
-}
 
-/* Sidebar */
-.wm-sidebar {
-  width: 240px;
-  border-right: 1px solid var(--neutral-border);
-  background: var(--surface-canvas);
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: 16px 0;
-}
 
-.wm-nav-section {
-  margin-bottom: 16px;
-}
 
-.wm-dialog-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: var(--surface-overlay);
-}
 
-.wm-folder-dialog {
-  width: min(420px, 100%);
-  display: grid;
-  gap: 16px;
-  padding: 24px;
-  color: var(--deep-navy);
-  background: var(--surface-canvas);
-  border: 1px solid var(--neutral-border);
-  border-radius: 8px;
-  box-shadow:
-    rgba(50, 50, 93, 0.25) 0px 30px 45px -30px,
-    rgba(0, 0, 0, 0.1) 0px 18px 36px -18px;
-}
 
-.wm-folder-dialog h2 {
-  margin: 0;
-  font:
-    300 24px/1.15 Manrope,
-    sans-serif;
-}
-.wm-folder-dialog label {
-  display: grid;
-  gap: 6px;
-  color: var(--neutral-label);
-}
-.wm-folder-dialog input,
-.wm-folder-dialog select {
-  width: 100%;
-  padding: 10px;
-  border: 1px solid var(--neutral-border);
-  border-radius: 5px;
-  font: inherit;
-}
-.wm-folder-dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-.wm-folder-error {
-  margin: 8px 16px;
-  color: var(--neutral-body);
-  font-size: 13px;
-}
 
-.wm-nav-head {
-  display: flex;
-  align-items: center;
-  padding: 6px 16px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--deep-navy);
-  cursor: pointer;
-}
 
-.wm-nav-head svg {
-  width: 14px;
-  height: 14px;
-  margin-right: 8px;
-  color: var(--neutral-body);
-}
 
-.wm-nav-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 16px 8px 38px;
-  font-size: 14px;
-  color: var(--deep-navy);
-  cursor: pointer;
-  text-decoration: none;
-  font-weight: 400;
-}
 
-.wm-nav-item:hover {
-  background: rgba(23, 23, 23, 0.03);
-}
 
-.wm-nav-item.active {
-  background: var(--surface-container-high);
-  border-radius: var(--radius-sm);
-  margin: 0 8px;
-  padding: 8px 8px 8px 30px;
-  font-weight: 500;
-}
 
-.wm-nav-item .wm-nav-icon {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
 
-.wm-nav-item img {
-  width: 16px;
-  height: 16px;
-  opacity: 0.8;
-}
 
-.wm-nav-item .badge {
-  color: var(--iris-violet);
-  font-weight: 600;
-}
 
-/* 3-Column Inbox Grid */
-.inbox-grid {
-  display: flex;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: hidden;
-}
 
-.msg-list-col {
-  /* Width is driven by the splitter (inline style); this is the pre-hydration fallback. */
-  width: 380px;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--pure-white);
-}
 
-.mobile-folder-toggle,
-.wm-folder-drawer-scrim {
-  display: none;
-}
 
-.wm-access-badge {
-  display: inline-flex;
-  margin-left: auto;
-  padding: 2px 6px;
-  border: 1px solid var(--outline-variant, #c4c6ce);
-  border-radius: 999px;
-  font-size: 10px;
-  white-space: nowrap;
-}
 
-.wm-attachment-overlay { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; gap: 12px; padding: 16px; background: var(--surface, #f8f9ff); color: var(--on-surface, #0b1c30); }
-.wm-attachment-overlay > header, .wm-attachment-overlay > nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.wm-attachment-overlay > header button, .wm-attachment-overlay > nav button { min-width: 44px; min-height: 44px; }
-.wm-attachment-overlay iframe { flex: 1; width: 100%; border: 0; background: white; }
-.wm-attachment-overlay > img { display: block; max-width: 100%; max-height: calc(100vh - 150px); object-fit: contain; align-self: center; transform-origin: center; }
-.wm-mobile-back { display: none; }
-.wm-bulk-move-dialog { width: min(440px, calc(100vw - 32px)); padding: 20px; border-radius: var(--radius-lg, 16px); background: var(--surface-container-lowest, #fff); display: flex; flex-direction: column; gap: 12px; }
-.wm-bulk-folder-list { max-height: min(50vh, 400px); overflow: auto; display: flex; flex-direction: column; gap: 4px; }
-.wm-bulk-folder-list button { min-height: 44px; text-align: left; }
+
+
+
+
+
+
+
+
+
+
+
+
 
 @media (max-width: 767px) {
-  .wm-ribbon { display: none; }
-  .wm-ribbon::-webkit-scrollbar { display: none; }
-  .wm-ribbon-group { flex: 0 0 auto; padding-right: 8px; }
-  .wm-tool-btn-labeled { width: 44px; min-width: 44px; height: 44px; padding: 0; font-size: 0; }
-  .wm-tool-btn-labeled svg { flex: 0 0 auto; }
-  .msg-list-col { width: 100% !important; max-width: 100vw; flex: 1 1 auto !important; }
-  .wm-mobile-inbox-heading { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 4px 16px; background: var(--color-light-surface-container-lowest); border-bottom: 1px solid var(--color-light-outline-variant); }
-  .dark .wm-mobile-inbox-heading { background: var(--color-dark-surface-container-lowest); border-color: var(--color-dark-outline-variant); }
-  .wm-mobile-inbox-title { display: flex; min-width: 0; align-items: center; gap: 8px; }
-  .wm-mobile-inbox-title h1 { overflow: hidden; margin: 0; color: var(--color-light-primary); font-family: var(--font-display); font-size: 18px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-  .dark .wm-mobile-inbox-title h1 { color: var(--color-dark-primary); }
-  .wm-mobile-unread-count { display: inline-flex; min-width: 20px; height: 20px; align-items: center; justify-content: center; border-radius: 999px; background: var(--color-light-primary-container); padding: 0 6px; color: var(--color-light-on-primary); font: 600 11px/1 var(--font-body); }
-  .dark .wm-mobile-unread-count { background: var(--color-dark-primary-container); color: var(--color-dark-primary); }
-  .wm-desktop-folder-toggle { display: none; }
-  .msg-search-bar { max-width: 100%; gap: 6px; padding: 8px 12px; background: var(--color-light-surface); }
-  .dark .msg-search-bar { background: var(--color-dark-surface); }
-  .msg-search-bar .input-base { min-width: 0; flex: 1 1 auto; }
-  .msg-row .msg-item { width: 100%; }
-  .msg-from { width: 100%; min-width: 0; gap: 4px; flex-wrap: wrap; justify-content: flex-start; }
-  .msg-from > .wm-message-avatar { display: inline-flex; width: 40px; height: 40px; flex: 0 0 40px; align-items: center; justify-content: center; border-radius: 999px; background: var(--color-light-primary-container); color: var(--color-light-on-primary); font: 600 12px/1 var(--font-body); }
-  .dark .msg-from > .wm-message-avatar { background: var(--color-dark-primary-container); color: var(--color-dark-primary); }
-  .msg-from > span:nth-child(2) { flex: 1 1 auto; }
-  .msg-from > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .msg-time { max-width: 100%; flex: 0 1 auto; margin-left: 18px; overflow: visible; text-overflow: clip; white-space: nowrap; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   .mobile-folder-toggle { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
-  .wm-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 40; width: min(300px, 84vw); transform: translateX(-105%); transition: transform 220ms cubic-bezier(.2, 0, 0, 1); box-shadow: 0 12px 36px #0003; }
-  .wm-sidebar.is-mobile-open { transform: translateX(0); }
-  .wm-folder-drawer-scrim { display: block; position: fixed; inset: 0; z-index: 39; border: 0; background: #06172980; }
-  .inbox-grid { position: relative; }
-  .msg-row .msg-select-box { display: none; }
-  .msg-row.selected .msg-select-box { display: inline-block; }
-  .wm-bulk-move-dialog { align-self: end; width: 100%; border-radius: 16px 16px 0 0; }
-  .wm-mobile-back { display: inline-flex; min-height: 44px; align-items: center; }
-  .wm-mobile-compose { position: fixed; right: 16px; bottom: 82px; z-index: 20; display: inline-flex; min-height: 48px; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 999px; background: var(--color-light-secondary); padding: 0 20px; color: var(--color-light-on-secondary); font: 600 14px/1 var(--font-body); box-shadow: 0 8px 24px #0b1c3033; }
-  .wm-mobile-compose:disabled { cursor: not-allowed; opacity: .5; }
-  .dark .wm-mobile-compose { background: var(--color-dark-secondary); color: var(--color-dark-on-secondary); }
-  .inbox-grid.is-mobile-reading + .wm-mobile-compose { display: none; }
-  .inbox-grid.is-mobile-reading .wm-sidebar,
-  .inbox-grid.is-mobile-reading .msg-list-col,
-  .inbox-grid.is-mobile-reading .wm-col-resizer { display: none; }
-  .inbox-grid.is-mobile-reading .reading-col { display: block; flex: 1 1 auto; width: 100%; overflow-y: auto; }
-  .inbox-grid:not(.is-mobile-reading) .reading-col { display: none; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 }
 
-/* Column splitter: a 5px grab strip with a 1px visible line centred in it. */
-.wm-col-resizer {
-  flex: 0 0 5px;
-  position: relative;
-  cursor: col-resize;
-  background: transparent;
-  touch-action: none;
-  z-index: 5;
-}
 
-.wm-col-resizer::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 2px;
-  width: 1px;
-  background: var(--neutral-border);
-  transition: var(--transition-fast);
-}
 
-.wm-col-resizer:hover::before,
-.wm-col-resizer:focus-visible::before {
-  left: 1px;
-  width: 3px;
-  background: var(--iris-violet);
-}
-
-.wm-col-resizer:focus-visible {
-  outline: none;
-}
 
 /* While dragging: keep the cursor consistent and stop the reading pane
    (including any sanitized-body iframe) from swallowing pointer events. */
@@ -610,213 +378,36 @@ h3 {
   user-select: none;
 }
 
-.webmail-layout.is-resizing-col .reading-col,
-.webmail-layout.is-resizing-col .reading-col iframe {
-  pointer-events: none;
-}
 
-/* The flex parent must allow children to shrink, or the width is ignored. */
-.inbox-grid > * {
-  min-width: 0;
-}
 
-.msg-search-bar {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--neutral-border);
-  background: var(--surface-canvas);
-  display: flex;
-  gap: 8px;
-}
 
-.msg-bulk-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--neutral-border);
-  background: var(--surface-canvas);
-}
 
-.wm-date-group {
-  width: 100%;
-  padding: 10px 16px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--neutral-body);
-  border-bottom: 1px solid var(--neutral-border);
-  background: var(--surface-canvas);
-}
 
-.msg-bulk-count {
-  font-size: 12px;
-  color: var(--neutral-body);
-  margin-right: 2px;
-}
 
-.msg-row {
-  display: flex;
-  align-items: flex-start;
-}
 
-/* The item must grow to fill the row, not shrink-wrap its text — otherwise
-   every row is as wide as its own content and the selection/hover highlight
-   stops short of the column edge. */
-.msg-row .msg-item {
-  flex: 1 1 auto;
-  min-width: 0;
-}
 
-.msg-select-box {
-  margin: 14px 10px 0 16px;
-}
 
-.msg-row.selected .msg-item {
-  background: color-mix(in srgb, var(--secondary) 6%, transparent);
-  border-left: 3px solid color-mix(in srgb, var(--secondary) 60%, transparent);
-}
 
-/* Keep selection highlight from fighting hover */
-.msg-row.selected .msg-item:hover {
-  background: color-mix(in srgb, var(--secondary) 6%, transparent);
-}
 
-.msg-item {
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--neutral-border);
-  cursor: pointer;
-  transition: var(--transition-fast);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
 
-/* Uniform row height regardless of subject length, and allow children to
-   shrink so their truncation rules take effect. */
-.msg-item > * {
-  min-width: 0;
-}
 
-.msg-item {
-  min-height: 78px;
-}
 
-.msg-item:hover {
-  background: color-mix(in srgb, var(--secondary) 3%, transparent);
-}
 
-.msg-item.active {
-  background: var(--interactive-selected);
-  border-left: 3px solid var(--iris-violet);
-}
 
-.msg-item.unread .msg-from {
-  font-weight: 600;
-  color: var(--deep-navy);
-}
 
-.msg-item.unread .msg-subj {
-  font-weight: 500;
-  color: var(--deep-navy);
-}
 
-.msg-from {
-  font-size: 14px;
-  display: flex;
-  justify-content: space-between;
-  color: var(--neutral-label);
-}
 
-.msg-time {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--neutral-body);
-}
 
-.msg-subj {
-  font-size: 14px;
-  color: var(--neutral-label);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 
-/* .msg-subj is a flex row (icon + text), so `text-overflow` on the container
-   does nothing — the inner text node has to truncate. */
-.msg-subj > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
-.msg-from > span:first-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
-.msg-time {
-  flex: 0 0 auto;
-  margin-left: 8px;
-}
 
-.msg-snippet {
-  font-size: 13px;
-  color: var(--neutral-body);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 
-.reading-col {
-  flex: 1;
-  min-height: 0;
-  background: var(--pure-white);
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-  padding: 32px;
-}
 
-.reading-header {
-  border-bottom: 1px solid var(--neutral-border);
-  padding-bottom: 24px;
-  margin-bottom: 24px;
-}
 
-.reading-title {
-  font-size: 1.75rem;
-  font-weight: 300;
-  color: var(--deep-navy);
-  letter-spacing: -0.5px;
-  margin-bottom: 16px;
-}
 
-.sender-card {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
 
-.sender-details {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
 
-.sender-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-container-high);
-  color: var(--deep-navy);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 600;
-  font-size: 15px;
-}
 
 .security-badge {
   display: inline-flex;
@@ -850,14 +441,145 @@ h3 {
   line-height: 1.6;
 }
 
-/* Composer / Reading Pane */
-.wm-content {
-  flex: 1;
-  background: var(--pure-white);
+
+.btn-send-split {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-button);
+}
+
+.btn-send-main {
+  background: var(--iris-violet);
+  color: var(--pure-white);
+  border: none;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.btn-send-main:hover {
+  background: var(--iris-violet-hover);
+}
+
+.btn-send-main img {
+  width: 16px;
+  filter: brightness(0) invert(1);
+}
+
+.btn-send-drop {
+  background: var(--iris-violet);
+  color: var(--pure-white);
+  border: none;
+  border-left: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 10px 12px;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  cursor: pointer;
+  transition: var(--transition-fast);
+  display: flex;
+  align-items: center;
+}
+.btn-send-drop:hover {
+  background: var(--iris-violet-hover);
+}
+
+.from-selector {
+  color: var(--deep-navy);
+  font-weight: 400;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.compose-header {
   display: flex;
   flex-direction: column;
-  padding: 24px;
-  overflow-y: auto;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.compose-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid var(--neutral-border);
+  padding-bottom: 16px;
+}
+
+.pill-label {
+  background: var(--deep-navy);
+  color: var(--pure-white);
+  padding: 6px 16px;
+  border-radius: var(--radius-md);
+  font-weight: 400;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.compose-input {
+  border: 1px solid var(--neutral-border-hard);
+  border-radius: var(--radius-md);
+  padding: 8px 12px;
+  flex: 1;
+  font-family: var(--font-body);
+  font-weight: 300;
+  font-size: 15px;
+  color: var(--deep-navy);
+  background: var(--pure-white);
+  caret-color: var(--deep-navy);
+  outline: none;
+}
+.compose-input::placeholder {
+  color: var(--neutral-body);
+  opacity: 1;
+}
+.compose-input:focus {
+  border-color: var(--iris-violet);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--secondary) 15%, transparent);
+}
+
+.subject-input {
+  border: none;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-size: 16px;
+  color: var(--deep-navy);
+  background: var(--pure-white);
+  caret-color: var(--deep-navy);
+  width: 100%;
+  outline: none;
+}
+.subject-input::placeholder {
+  color: var(--deep-navy);
+  opacity: 0.8;
+}
+
+.compose-body {
+  font-family: var(--font-body);
+  font-weight: 300;
+  font-size: 16px;
+  color: var(--neutral-body);
+  line-height: 1.6;
+  flex: 1;
+  outline: none;
+}
+.compose-body em,
+.compose-body i,
+.reading-body em,
+.reading-body i {
+  font-style: italic !important;
+}
+
+.compose-body p {
+  margin: 0 0 16px 0;
 }
 
 /* Folder Tree and Context Menu Styles */
@@ -866,92 +588,18 @@ h3 {
   border-left: 2px solid var(--iris-violet);
 }
 
-.wm-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 1100;
-  background: rgba(11, 31, 58, 0.42);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-}
 
-.wm-modal-panel {
-  width: min(720px, 100%);
-  max-height: min(760px, 92vh);
-  background: var(--surface-card);
-  border: 1px solid var(--neutral-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lvl3);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
 
-.wm-confirm-dialog {
-  width: min(480px, 100%);
-}
-.wm-confirm-dialog-body {
-  display: grid;
-  gap: 16px;
-  padding: 18px;
-  color: var(--neutral-body);
-}
-.wm-confirm-dialog-body label {
-  display: grid;
-  gap: 6px;
-  color: var(--neutral-label);
-}
-.wm-confirm-dialog-body input {
-  width: 100%;
-  padding: 10px;
-  border: 1px solid var(--neutral-border);
-  border-radius: 5px;
-  font: inherit;
-}
-.wm-confirm-dialog .wm-modal-footer {
-  justify-content: flex-end;
-}
-.wm-confirm-dialog .danger {
-  color: var(--surface-card);
-  background: var(--accent-ruby);
-  border-color: var(--accent-ruby);
-}
-.wm-folder-readonly-hint {
-  padding: 0 16px 6px 42px;
-  color: var(--neutral-body);
-  font-size: 11px;
-}
 
-.wm-modal-header,
-.wm-modal-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 18px;
-  border-bottom: 1px solid var(--neutral-border);
-}
 
-.wm-modal-header h2 {
-  margin: 0;
-  color: var(--deep-navy);
-  font-size: 1.25rem;
-}
 
-.wm-modal-header p {
-  margin: 4px 0 0;
-  color: var(--neutral-body);
-  font-size: 13px;
-}
 
-.wm-modal-footer {
-  border-top: 1px solid var(--neutral-border);
-  border-bottom: none;
-  color: var(--neutral-label);
-  font-size: 13px;
-}
+
+
+
+
+
+
 
 .contact-picker-search {
   margin: 16px 18px 12px;
@@ -1019,79 +667,16 @@ h3 {
   color: var(--neutral-label);
 }
 
-.wm-context-menu {
-  position: fixed;
-  z-index: 1000;
-  background: var(--surface-card);
-  border: 1px solid var(--neutral-border);
-  box-shadow: var(--shadow-lvl3);
-  border-radius: var(--radius-sm);
-  padding: 8px 0;
-  width: 200px;
-}
 
-.wm-context-item {
-  padding: 8px 16px;
-  cursor: pointer;
-  font-size: 14px;
-  color: var(--deep-navy);
-}
 
-.wm-context-item:hover {
-  background: var(--surface-canvas);
-}
 
-.wm-context-separator {
-  height: 1px;
-  background: var(--neutral-border);
-  margin: 4px 0;
-}
 
-.wm-context-item.danger {
-  color: var(--accent-ruby);
-}
 
-.wm-context-submenu-wrap {
-  position: relative;
-}
 
-.wm-context-submenu-wrap > .wm-context-item::after {
-  content: "›";
-  float: right;
-  color: var(--neutral-label);
-}
 
-.wm-context-submenu {
-  display: none;
-  position: absolute;
-  left: 100%;
-  top: -8px;
-  min-width: 200px;
-  max-height: min(320px, calc(100vh - 24px));
-  overflow-y: auto;
-  background: var(--surface-card);
-  border: 1px solid var(--neutral-border);
-  box-shadow: var(--shadow-lvl3);
-  border-radius: var(--radius-sm);
-  padding: 8px 0;
-  z-index: 1001;
-}
 
-.wm-context-submenu-wrap:hover > .wm-context-submenu {
-  display: block;
-}
 
-.wm-context-menu.submenu-up .wm-context-submenu {
-  top: auto;
-  bottom: -8px;
-}
 
-.wm-context-empty {
-  padding: 8px 16px;
-  font-size: 13px;
-  color: var(--neutral-label);
-  font-style: italic;
-}
 
 @media print {
   /* Hide everything except the email content */
@@ -1099,26 +684,7 @@ h3 {
     background: #fff !important;
   }
 
-  .wm-header,
-  .wm-ribbon,
-  .wm-sidebar,
-  .msg-list-col,
-  .wm-col-resizer,
-  .wm-context-menu {
-    display: none !important;
-  }
 
-  /* Reading pane: become the sole printable surface */
-  .reading-col {
-    display: block !important;
-    flex: 0 0 auto !important;
-    width: 100% !important;
-    height: auto !important;
-    overflow: visible !important;
-    background: #fff !important;
-    margin: 0 !important;
-    padding: 0 !important;
-  }
 
   #wm-print-email {
     display: block !important;
@@ -1128,15 +694,7 @@ h3 {
     padding: 0 !important;
   }
 
-  /* Reduce decorative spacing that wastes paper */
-  .reading-header {
-    margin-bottom: 12px !important;
-  }
 
-  .reading-title {
-    font-size: 20px !important;
-    line-height: 1.2 !important;
-  }
 
   .sanitized-message-container,
   .reading-body {
@@ -1146,13 +704,12 @@ h3 {
 
 /* E6 settings page overrides legacy fixed-width webmail panels. */
 .webmail-layout.settings-layout { height: auto; min-height: 100vh; overflow: visible; }
-.webmail-layout.settings-layout .wm-body { display: block; min-width: 0; overflow: visible; }
-.webmail-layout.settings-layout .wm-content { display: block; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; overflow: visible; }
+
+
 .webmail-layout.settings-layout h1, .webmail-layout.settings-layout h2, .webmail-layout.settings-layout h3, .webmail-layout.settings-layout label { color: var(--foreground); }
 @media (max-width: 768px) {
-  .webmail-layout.settings-layout, .webmail-layout.settings-layout .wm-body, .webmail-layout.settings-layout .wm-content { width: 100vw; max-width: 100vw; overflow-x: hidden; }
-  .webmail-layout.settings-layout .wm-content main { width: 100%; max-width: none !important; min-width: 0; margin: 0 !important; padding: 0 12px; }
-  .webmail-layout.settings-layout .wm-content main > * { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow-wrap: anywhere; }
+
+
   .webmail-layout.settings-layout h1 { font-size: 26px; }
   .webmail-layout.settings-layout h2 { font-size: 21px; }
 }

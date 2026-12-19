@@ -29,13 +29,13 @@ describe('Webmail SPA UI Flow', () => {
 
     render(<App />);
 
-    expect(screen.getByText('Miautrix Webmail')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('name@domain.com')).toBeInTheDocument();
+    expect(screen.getByAltText('Miautrix Webmail')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('name@miautrix.com')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/email address/i), {
       target: { value: 'alex.vance@miautrix.org' },
     });
-    fireEvent.change(screen.getByLabelText(/password/i), {
+    fireEvent.change(screen.getByLabelText(/^password$/i), {
       target: { value: 'password123' },
     });
 
@@ -54,7 +54,7 @@ describe('Webmail SPA UI Flow', () => {
     window.dispatchEvent(new Event('miautrix:auth:expired'));
 
     expect(await screen.findByText('Your session has expired')).toBeInTheDocument();
-    expect(screen.getByText('For your security, sign in again to continue.')).toBeInTheDocument();
+    expect(screen.getByText('For your security, sign in again. Your draft was saved.')).toBeInTheDocument();
   });
 
   it('offers installation from the signed-out screen and remembers dismissal', async () => {
@@ -62,13 +62,20 @@ describe('Webmail SPA UI Flow', () => {
     render(<App />);
     await screen.findByLabelText(/email address/i);
 
-    window.dispatchEvent(new Event('beforeinstallprompt', { cancelable: true }));
+    const prompt = vi.fn();
+    const installEvent = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+      prompt,
+      userChoice: Promise.resolve({ outcome: 'accepted' as const, platform: 'web' }),
+    });
+    window.dispatchEvent(installEvent);
 
     const installPrompt = await screen.findByRole('region', { name: 'Install Miautrix Webmail' });
     expect(installPrompt).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
     expect(localStorage.getItem('miautrix.pwa.install-dismissed')).toBe('1');
     expect(screen.queryByRole('region', { name: 'Install Miautrix Webmail' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Install PWA/ }));
+    expect(prompt).toHaveBeenCalledOnce();
   });
 
   it('renders change password form when must_change_password is true after login', async () => {
@@ -102,7 +109,7 @@ describe('Webmail SPA UI Flow', () => {
     fireEvent.change(screen.getByLabelText(/email address/i), {
       target: { value: 'alex.vance@miautrix.org' },
     });
-    fireEvent.change(screen.getByLabelText(/password/i), {
+    fireEvent.change(screen.getByLabelText(/^password$/i), {
       target: { value: 'password123' },
     });
 
@@ -265,7 +272,7 @@ describe('Webmail SPA UI Flow', () => {
         getData: (type: string) => type === 'text/plain' ? 'shared-message' : '',
         effectAllowed: 'move',
       };
-      fireEvent.dragStart(document.querySelector('.msg-item')!, { dataTransfer: transfer });
+      fireEvent.dragStart(document.querySelector('[role="listitem"]')!, { dataTransfer: transfer });
       fireEvent.drop(personalFolder, { dataTransfer: transfer });
       await waitFor(() => expect(moveMessageToMailbox).toHaveBeenCalledWith(
         'sales', 'shared-message', 'primary', 'personal-created',
@@ -305,20 +312,20 @@ describe('Webmail SPA UI Flow', () => {
       await screen.findByText('Read only');
       const inboxLinks = await screen.findAllByRole('link', { name: 'Inbox' });
       fireEvent.click(inboxLinks[inboxLinks.length - 1]);
-      await waitFor(() => expect(document.querySelector('.wm-ribbon .btn-primary')).toBeDisabled());
-      expect(screen.getByRole('button', { name: 'Reply' })).toBeDisabled();
+      await waitFor(() => expect(screen.getAllByRole('button', { name: 'Archive' }).every((button) => (button as HTMLButtonElement).disabled)).toBe(true));
+      expect(screen.getAllByRole('button', { name: 'Reply' }).every((button) => (button as HTMLButtonElement).disabled)).toBe(true);
     });
 
     it('opens a message in the mobile reader and returns to the list', async () => {
       vi.spyOn(webmailClient, 'markRead').mockResolvedValue({ data: true });
       render(<App />);
       await screen.findAllByText('Quarterly TLS & Security Audit Completed');
-      const messageRow = document.querySelector('.msg-item');
+      const messageRow = document.querySelector('[role="listitem"]');
       expect(messageRow).not.toBeNull();
       fireEvent.click(messageRow!);
-      await waitFor(() => expect(document.querySelector('.inbox-grid')).toHaveClass('is-mobile-reading'));
+      await waitFor(() => expect(document.getElementById('mail-reading-pane')).not.toHaveClass('hidden'));
       fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
-      await waitFor(() => expect(document.querySelector('.inbox-grid')).not.toHaveClass('is-mobile-reading'));
+      await waitFor(() => expect(document.getElementById('mail-reading-pane')).toHaveClass('hidden'));
     });
 
     it('moves a selected message to a real folder from the bulk move dialog', async () => {
@@ -331,8 +338,8 @@ describe('Webmail SPA UI Flow', () => {
       await screen.findAllByText('Quarterly TLS & Security Audit Completed');
       const checkbox = await screen.findByRole('checkbox', { name: 'Select all messages' });
       fireEvent.click(checkbox);
-      await screen.findByText('1 selected');
-      fireEvent.click(within(screen.getByRole('toolbar', { name: 'Bulk actions' })).getByRole('button', { name: 'Move to folder' }));
+      await screen.findAllByText('1 selected');
+      fireEvent.click(within(screen.getAllByRole('toolbar', { name: 'Bulk actions' })[0]).getByRole('button', { name: 'Move to folder' }));
       const dialog = await screen.findByRole('dialog', { name: 'Move to folder' });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Archive' }));
       await waitFor(() => expect(moveMessage).toHaveBeenCalledWith('mb1', 'm1', 'archive'));
@@ -368,7 +375,7 @@ describe('Webmail SPA UI Flow', () => {
       const contactsTab = screen.getByRole('button', { name: /contacts/i });
       fireEvent.click(contactsTab);
 
-      expect(await screen.findByRole('heading', { level: 1, name: /^contacts$/i })).toBeInTheDocument();
+      expect((await screen.findAllByRole('heading', { level: 1, name: /^contacts$/i }))[0]).toBeInTheDocument();
       expect((await screen.findAllByText('Miautrix Postmaster'))[0]).toBeInTheDocument();
     });
 
@@ -387,7 +394,8 @@ describe('Webmail SPA UI Flow', () => {
       await waitFor(() => expect(vi.mocked(webmailClient.getSieveRules)).toHaveBeenCalledWith('mb1'));
       await waitFor(() => expect(vi.mocked(webmailClient.getSieveScripts)).toHaveBeenCalledWith('mb1'));
       const download = vi.spyOn(webmailClient, 'downloadAttachment').mockResolvedValue();
-      fireEvent.click(screen.getByRole('button', { name: /set up on iphone\/mac/i }));
+      const devicesCard = screen.getByRole('region', { name: /connected devices/i });
+      fireEvent.click(within(devicesCard).getByRole('button', { name: /iphone\/mac profile/i }));
       await waitFor(() => expect(download).toHaveBeenCalledWith('/api/v1/webmail/mobileconfig', 'miautrix-mail.mobileconfig'));
     });
 

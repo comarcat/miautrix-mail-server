@@ -5,7 +5,6 @@ import { BottomNav } from "./shell/BottomNav";
 import { MobileDrawer } from "./shell/MobileDrawer";
 import { Sidebar } from "./shell/Sidebar";
 import { TopBar, type ShellTab } from "./shell/TopBar";
-import { useI18n } from "../i18n";
 
 type FolderSidebarProps = Omit<
   InboxFoldersSidebarProps,
@@ -39,6 +38,9 @@ export function Shell({
   onMessageFilterChange,
   unreadVirtualCount,
   flaggedVirtualCount,
+  mobileMailOverlayOpen = false,
+  mobileInboxFilter = "all",
+  onMobileInboxFilterChange = () => {},
 }: {
   children: ReactNode;
   activeTab: ShellTab;
@@ -55,11 +57,14 @@ export function Shell({
   onMessageFilterChange: (filter: "unread" | "flagged" | null) => void;
   unreadVirtualCount: number;
   flaggedVirtualCount: number;
+  mobileMailOverlayOpen?: boolean;
+  mobileInboxFilter?: "all" | "unread" | "attachments" | "flagged";
+  onMobileInboxFilterChange?: (filter: "all" | "unread" | "attachments" | "flagged") => void;
   pwa: PwaState;
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 768);
-  const { t } = useI18n();
+  const hideMobileMailChrome = activeTab === "inbox" && mobileMailOverlayOpen;
 
   useEffect(() => {
     const update = () => setIsMobile(window.innerWidth <= 768);
@@ -105,7 +110,7 @@ export function Shell({
     <div className="flex h-dvh min-h-0 flex-col bg-light-surface text-light-on-surface font-body antialiased dark:bg-dark-surface dark:text-dark-on-surface">
       <TopBar
         activeTab={activeTab}
-        showMobileHeader={activeTab === "inbox"}
+        showMobileHeader={activeTab === "inbox" && !mobileMailOverlayOpen}
         email={email}
         folderTitle={folderTitle}
         unreadCount={unreadCount}
@@ -115,6 +120,8 @@ export function Shell({
         searchQuery={searchQuery}
         onSearchQueryChange={onSearchQueryChange}
         pwa={pwa}
+        mobileInboxFilter={mobileInboxFilter}
+        onMobileInboxFilterChange={onMobileInboxFilterChange}
       />
       <div className="flex min-h-0 flex-1">
         {!isMobile && activeTab === "inbox" && (
@@ -127,14 +134,7 @@ export function Shell({
             flaggedCount={flaggedVirtualCount}
           />
         )}
-        <main className="min-h-0 min-w-0 flex-1 overflow-hidden pb-16 md:pb-0 [&_.wm-mobile-compose]:hidden [&_.wm-mobile-inbox-heading]:hidden [&_.mobile-folder-toggle]:hidden md:[&_.wm-sidebar]:hidden md:[&_.wm-ribbon-group:first-child]:hidden">
-          {isMobile && activeTab === "rules" && (
-            <div className="flex justify-end border-b border-light-outline-variant px-gutter-md py-gutter-xs dark:border-dark-outline-variant">
-              <button type="button" onClick={onSignOut} className="font-label text-label-sm text-light-on-surface-variant hover:text-light-error dark:text-dark-on-surface-variant dark:hover:text-dark-error">
-                {t("nav.signOut")}
-              </button>
-            </div>
-          )}
+        <main className={`min-h-0 min-w-0 flex-1 overflow-hidden ${hideMobileMailChrome ? "pb-0" : "pb-16 md:pb-0"} [&_.wm-mobile-compose]:hidden [&_.wm-mobile-inbox-heading]:hidden [&_.mobile-folder-toggle]:hidden md:[&_.wm-sidebar]:hidden md:[&_.wm-ribbon-group:first-child]:hidden`}>
           {children}
         </main>
       </div>
@@ -148,7 +148,7 @@ export function Shell({
         unreadCount={unreadVirtualCount}
         flaggedCount={flaggedVirtualCount}
       />
-      {isMobile && (
+      {isMobile && !hideMobileMailChrome && (
         <BottomNav
           activeTab={activeTab}
           onNavigate={navigate}

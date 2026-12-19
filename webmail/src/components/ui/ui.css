@@ -142,7 +142,6 @@
   padding: 16px;
 }
 .ui-toast,
-.ui-banner,
 .ui-empty,
 .ui-error {
   padding: 16px;
@@ -171,7 +170,6 @@
   border-radius: 50%;
   animation: ui-spin 0.8s linear infinite;
 }
-.ui-banner.error,
 .ui-error {
   color: var(--error);
 }

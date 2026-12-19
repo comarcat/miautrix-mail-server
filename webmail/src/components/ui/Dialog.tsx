@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "../../i18n";
 
@@ -8,10 +8,13 @@ export interface DialogProps {
   onClose: () => void;
   children: ReactNode;
   className?: string;
-  backdropClassName?: string;
   ariaLabel?: string;
   initialFocus?: "dialog" | "first-control";
   testId?: string;
+  titleId?: string;
+  hideHeader?: boolean;
+  backdropClassName?: string;
+  style?: CSSProperties;
 }
 
 const focusableSelector = [
@@ -29,12 +32,16 @@ export function Dialog({
   onClose,
   children,
   className = "",
-  backdropClassName = "",
   ariaLabel,
   initialFocus = "dialog",
   testId,
+  titleId: providedTitleId,
+  hideHeader = false,
+  backdropClassName = "",
+  style,
 }: DialogProps) {
-  const titleId = useId();
+  const generatedTitleId = useId();
+  const titleId = providedTitleId ?? generatedTitleId;
   const [dialogElement, setDialogElement] = useState<HTMLElement | null>(null);
   const { t } = useI18n();
 
@@ -111,8 +118,9 @@ export function Dialog({
         aria-label={ariaLabel}
         className={`ui-dialog ${className}`}
         data-testid={testId}
+        style={style}
       >
-        <header className="ui-dialog-header">
+        {!hideHeader && <header className="ui-dialog-header">
           <h2 id={titleId}>{title}</h2>
           <button
             type="button"
@@ -122,7 +130,7 @@ export function Dialog({
           >
             ×
           </button>
-        </header>
+        </header>}
         {children}
       </section>
     </div>,

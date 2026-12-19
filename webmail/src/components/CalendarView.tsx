@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CalendarEvent, CalendarInvitee, Contact, DirectoryParticipant, MailboxAccount, Subscription } from '../types';
+import type { CalendarEvent, Contact, DirectoryParticipant, MailboxAccount, Subscription } from '../types';
 import { webmailClient } from './WebmailApiClient';
 import { SchedulingActivitiesDialog } from './SchedulingActivitiesDialog';
 import { CalendarEventDialog } from './CalendarEventDialog';
@@ -19,9 +19,7 @@ interface CalendarViewProps {
   contacts?: Contact[];
   mailboxAccounts?: MailboxAccount[];
   initialView?: ViewMode;
-  mockScreen?: string;
-  mockCreateTitle?: string;
-  mockCreateInvitees?: CalendarInvitee[];
+  initialDate?: Date;
   previewData?: { directory: DirectoryParticipant[]; subscriptions: Subscription[] };
 }
 
@@ -70,20 +68,19 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   contacts = [],
   mailboxAccounts = [],
   initialView = 'week',
-  mockScreen,
-  mockCreateTitle,
-  mockCreateInvitees,
+  initialDate,
   previewData,
 }) => {
   const { t, language } = useI18n();
   const locale = language === 'es' ? 'es-ES' : 'en-US';
-  const [anchorDate, setAnchorDate] = useState(() => new Date());
+  const [anchorDate, setAnchorDate] = useState(() => initialDate ? new Date(initialDate) : new Date());
   const [viewMode, setViewMode] = useState<ViewMode>(initialView);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogStart, setDialogStart] = useState('');
   const [dialogEnd, setDialogEnd] = useState('');
   const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
+  const [selectedEventRect, setSelectedEventRect] = useState<DOMRect | null>(null);
   const [rsvpEvent, setRsvpEvent] = useState<CalendarEvent | null>(null);
   const [error, setError] = useState('');
   const [drag, setDrag] = useState<{ day: Date; anchor: number; focus: number } | null>(null);
@@ -150,21 +147,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     setDialogOpen(true);
   };
 
-  useEffect(() => {
-    if (mockScreen === '17') {
-      const start = new Date();
-      start.setHours(10, 0, 0, 0);
-      const end = new Date(start);
-      end.setMinutes(45);
-      openDialog(start, end);
-    } else if (mockScreen === '29') {
-      setAnchorDate(new Date(2027, 2, 18));
-      const event = events.find((item) => item.id === 'reference-calendar-detail') ?? events.find((item) => item.id === 'deploy-review') ?? events[0];
-      if (event) setSelectedEvent(event);
-    }
-    // Initial screenshot state only.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const selectEvent = (event: CalendarEvent, element?: HTMLElement) => {
+    setSelectedEvent(event);
+    setSelectedEventRect(element?.getBoundingClientRect() ?? null);
+  };
 
   // Editing reuses the scheduling dialog in edit mode: same fields, same resource
   // booking path, but it PUTs the existing event instead of creating a new one.
@@ -394,13 +380,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     const needsAction = myAttendee?.responseStatus === 'needs_action';
 
     return (
-      <div
+      <button
+        type="button"
+        data-calendar-event-id={evt.id}
         key={evt.id}
-        className={`mb-0.5 min-h-6 cursor-pointer overflow-hidden rounded-sm border-l-[3px] px-1.5 py-1 font-label text-label-sm leading-tight ${needsAction ? 'border-dashed border-2 border-light-secondary bg-light-secondary-container text-light-on-secondary-container dark:border-dark-secondary dark:bg-dark-secondary-container dark:text-dark-on-secondary-container' : evt.isOwn === false ? 'border-light-flag-blue bg-light-flag-blue-container text-light-on-flag-blue-container dark:border-dark-flag-blue dark:bg-dark-flag-blue-container dark:text-dark-on-flag-blue-container' : evt.status === 'tentative' ? 'border-light-tertiary bg-light-tertiary-container text-light-on-tertiary-container dark:border-dark-tertiary dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container' : 'border-light-secondary bg-light-secondary-container text-light-on-secondary-container dark:border-dark-secondary dark:bg-dark-secondary-container dark:text-dark-on-secondary-container'}`}
+        className={`mb-0.5 min-h-6 cursor-pointer overflow-hidden rounded-sm border-l-[3px] px-1.5 py-1 text-left font-label text-label-sm leading-tight ${needsAction ? 'border-dashed border-2 border-light-secondary bg-light-secondary-container text-light-on-secondary-container dark:border-dark-secondary dark:bg-dark-secondary-container dark:text-dark-on-secondary-container' : 'border-light-outline-variant bg-light-surface-container-high text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface'}`}
         onClick={(e) => {
           e.stopPropagation();
           setContextMenu(null);
-          setSelectedEvent(evt);
+          selectEvent(evt, e.currentTarget);
         }}
         onContextMenu={(e) => {
           // Right-click opens edit/resend/delete instead of the browser menu.
@@ -418,7 +406,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       >
         {new Date(evt.startTime).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}  {label}
         {needsAction && <span className="ml-1 font-bold">!</span>}
-      </div>
+      </button>
     );
   };
 
@@ -511,7 +499,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             return start.getHours() === 0 && start.getMinutes() === 0 && new Date(event.endTime).getTime() - start.getTime() >= 20 * 60 * 60 * 1000;
           });
           return <div key={`all-day-${day.toISOString()}`} className={`min-h-10 border-l border-light-outline-variant p-1 dark:border-dark-outline-variant ${sameDay(day, new Date()) ? 'bg-light-secondary-container/30 dark:bg-dark-secondary-container/20' : ''}`}>
-            {allDay.map((event) => <button key={event.id} type="button" onClick={() => setSelectedEvent(event)} className="block w-full truncate rounded bg-light-flag-blue-container px-1.5 py-1 text-left font-label text-label-sm text-light-on-flag-blue-container dark:bg-dark-flag-blue-container dark:text-dark-on-flag-blue-container">{eventLabel(event)}</button>)}
+            {allDay.map((event) => <button key={event.id} type="button" onClick={(e) => selectEvent(event, e.currentTarget)} className="block w-full truncate rounded border-l-2 border-light-outline-variant bg-light-surface-container-high px-1.5 py-1 text-left font-label text-label-sm text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface">{eventLabel(event)}</button>)}
           </div>;
         })}
       </div>
@@ -593,18 +581,17 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       const startsAtMidnight = new Date(event.startTime).getHours() === 0 && new Date(event.startTime).getMinutes() === 0;
       const allDay = startsAtMidnight && new Date(event.endTime).getTime() - new Date(event.startTime).getTime() >= 20 * 60 * 60 * 1000;
       return <article key={event.id} className={`${allDay ? 'rounded-lg bg-light-flag-blue-container px-gutter-md py-gutter-md dark:bg-dark-flag-blue-container' : `rounded-lg border bg-light-surface-container-lowest ${pending ? 'p-gutter-md' : 'p-gutter-lg'} dark:bg-dark-surface-container-lowest ${pending ? 'border-dashed border-2 border-light-secondary dark:border-dark-secondary' : 'border-light-outline-variant dark:border-dark-outline-variant'}`}`}>
-        <button type="button" onClick={() => setSelectedEvent(event)} className="flex w-full gap-3 text-left">
+        <button type="button" onClick={(e) => selectEvent(event, e.currentTarget)} className="flex w-full gap-3 text-left">
           {!allDay && <span className="w-1 shrink-0 rounded bg-light-secondary" />}
           <span className="min-w-0 flex-1">
             <span className={`block font-mono text-mono-sm ${allDay ? 'text-light-on-flag-blue-container dark:text-dark-on-flag-blue-container' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'}`}>{allDay ? (language === 'es' ? 'Todo el día · 14–15 dic' : 'All day · Dec 14–15') : `${new Date(event.startTime).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}–${new Date(event.endTime).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}${pending ? ` · ${t('calendar.invitationPending')}` : ''}`}</span>
             <span className={`block break-words font-label text-label-md ${allDay ? 'text-light-on-flag-blue-container dark:text-dark-on-flag-blue-container' : 'text-light-on-surface dark:text-dark-on-surface'}`}>{eventLabel(event)}</span>
-            {!allDay && event.location && !pending && <span className="block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{event.location}</span>}
             {pending && organizerName && <span className="block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{language === 'es' ? 'Organizador' : 'Organizer'}: {organizerName} · {event.location}</span>}
             {!pending && !allDay && event.location && <span className="block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{organizerName ? `${organizerName} · ` : ''}{event.location}</span>}
           </span>
           {pending && <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-light-secondary text-label-sm text-light-on-secondary">!</span>}
         </button>
-        {pending && <div className="mt-3 flex gap-gutter-xs pl-4"><button type="button" className="flex-1 rounded bg-light-secondary px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-secondary" onClick={() => setRsvpEvent(event)}>{t('calendar.response.accepted')}</button><button type="button" className="flex-1 rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-sm py-gutter-xs font-label text-label-sm" onClick={() => setRsvpEvent(event)}>{t('calendar.response.tentative')}</button><button type="button" className="flex-1 rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-sm py-gutter-xs font-label text-label-sm" onClick={() => setRsvpEvent(event)}>{t('calendar.otherTimeShort')}</button></div>}
+        {pending && <div className="mt-3 flex gap-gutter-xs pl-4"><button type="button" className="h-8 flex-1 rounded bg-light-secondary px-gutter-sm font-label text-label-sm text-light-on-secondary" onClick={() => setRsvpEvent(event)}>{language === 'es' ? 'Aceptar' : 'Accept'}</button><button type="button" className="h-8 flex-1 rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-sm font-label text-label-sm" onClick={() => setRsvpEvent(event)}>{language === 'es' ? 'Tentativo' : 'Maybe'}</button><button type="button" className="h-8 flex-1 rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-sm font-label text-label-sm" onClick={() => setRsvpEvent(event)}>{t('calendar.otherTimeShort')}</button></div>}
       </article>;
     })}</div>;
   };
@@ -616,7 +603,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     return <div className="flex flex-col gap-gutter-md">{items.length === 0 ? <div className="rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-xl text-center text-body-sm text-light-on-surface-variant dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface-variant">{t('calendar.empty')}</div> : items.map(({ day, event }) => {
       const attendee = event.attendees?.find((item) => item.email.toLowerCase() === currentUserEmail.toLowerCase());
       const pending = attendee?.responseStatus === 'needs_action';
-      return <article key={event.id} className={`rounded-md border bg-light-surface-container-lowest p-gutter-md dark:bg-dark-surface-container-lowest ${pending ? 'border-dashed border-2 border-light-secondary dark:border-dark-secondary' : 'border-light-outline-variant dark:border-dark-outline-variant'}`}><button type="button" className="w-full text-left" onClick={() => setSelectedEvent(event)}><span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{day.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric' })} · {new Date(event.startTime).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}–{new Date(event.endTime).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}{pending ? ` · ${t('calendar.invitationPending')}` : ''}</span><h2 className="mt-1 font-body !text-title-sm text-light-on-surface dark:text-dark-on-surface">{eventLabel(event)}</h2>{event.location && <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{event.location}</span>}</button>{pending && <div className="mt-3 flex gap-gutter-xs"><button type="button" className="rounded bg-light-secondary px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-secondary dark:bg-dark-secondary dark:text-dark-on-secondary" onClick={() => { setSelectedEvent(null); setRsvpEvent(event); }}> {t('calendar.respond')}</button></div>}</article>;
+      return <article key={event.id} className={`rounded-md border bg-light-surface-container-lowest p-gutter-md dark:bg-dark-surface-container-lowest ${pending ? 'border-dashed border-2 border-light-secondary dark:border-dark-secondary' : 'border-light-outline-variant dark:border-dark-outline-variant'}`}><button type="button" className="w-full text-left" onClick={(e) => selectEvent(event, e.currentTarget)}><span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{day.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric' })} · {new Date(event.startTime).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}–{new Date(event.endTime).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}{pending ? ` · ${t('calendar.invitationPending')}` : ''}</span><h2 className="mt-1 font-body !text-title-sm text-light-on-surface dark:text-dark-on-surface">{eventLabel(event)}</h2>{event.location && <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{event.location}</span>}</button>{pending && <div className="mt-3 flex gap-gutter-xs"><button type="button" aria-label={t('calendar.respond')} className="flex-1 rounded bg-light-secondary px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-secondary dark:bg-dark-secondary dark:text-dark-on-secondary" onClick={() => { setSelectedEvent(null); setSelectedEventRect(null); setRsvpEvent(event); }}>{language === 'es' ? 'Aceptar' : 'Accept'}</button><button type="button" className="flex-1 rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-sm py-gutter-xs font-label text-label-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-low" onClick={() => { setSelectedEvent(null); setSelectedEventRect(null); setRsvpEvent(event); }}>{language === 'es' ? 'Tentativo' : 'Maybe'}</button><button type="button" className="flex-1 rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-sm py-gutter-xs font-label text-label-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-low" onClick={() => { setSelectedEvent(null); setSelectedEventRect(null); setRsvpEvent(event); }}>{t('calendar.otherTimeShort')}</button></div>}</article>;
     })}</div>;
   };
 
@@ -645,7 +632,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             <h2 className="font-label !text-label-md text-light-on-surface dark:text-dark-on-surface">{t('calendar.myCalendar')}</h2>
             <label className="flex items-center justify-between gap-gutter-sm rounded px-gutter-sm py-gutter-xs font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"><span className="flex min-w-0 items-center gap-gutter-sm truncate"><Checkbox checked disabled readOnly />{currentUserEmail || t('calendar.myCalendar')}</span><span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full bg-light-secondary dark:bg-dark-secondary" /></label>
           </section>
-          {isOwnerOrAdmin ? <section className="flex flex-col gap-gutter-sm"><h2 className="font-label !text-label-md text-light-on-surface dark:text-dark-on-surface">{t('calendar.tenantCalendars')}</h2>{directory.filter((d) => d.kind === 'user' && d.email !== currentUserEmail && !d.email.toLowerCase().includes('service') && !d.displayName.toLowerCase().includes('service')).map((person, index) => <label key={person.email} className="flex items-center justify-between gap-gutter-sm font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"><span className="flex min-w-0 items-center gap-gutter-sm truncate"><Checkbox checked={!hiddenCalendars.has(person.email)} onChange={() => toggleCalendar(person.email)} />{person.displayName}</span><span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${index % 2 ? 'bg-light-flag-green dark:bg-dark-flag-green' : 'bg-light-flag-amber dark:bg-dark-flag-amber'}`} /></label>)}</section> : <section className="flex flex-col gap-gutter-sm"><h2 className="font-label !text-label-md text-light-on-surface dark:text-dark-on-surface">{t('calendar.colleagueCalendars')}</h2>{subscriptions.length === 0 && <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('calendar.noSubscriptions')}</p>}{subscriptions.map((sub, index) => <div key={sub.userId} className="flex items-center justify-between gap-gutter-sm"><label className="flex min-w-0 flex-1 items-center justify-between gap-gutter-sm truncate rounded px-gutter-sm py-gutter-xs font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"><span className="flex min-w-0 items-center gap-gutter-sm truncate"><Checkbox checked={!hiddenCalendars.has(sub.email)} onChange={() => toggleCalendar(sub.email)} />{sub.displayName}</span><span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${index % 2 ? 'bg-light-flag-green dark:bg-dark-flag-green' : 'bg-light-flag-amber dark:bg-dark-flag-amber'}`} /></label><button type="button" className="font-label text-label-sm text-light-on-surface-variant hover:text-light-error dark:text-dark-on-surface-variant dark:hover:text-dark-error" title={t('calendar.removeSubscription')} onClick={() => void removeColleague(sub.userId)}>×</button></div>)}{availableColleagues.length > 0 && <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('calendar.addSubscription')}<Select className="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-body-sm text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface" value="" onChange={(event) => { if (event.target.value) void addColleague(event.target.value); }}><option value="">{t('calendar.chooseColleague')}</option>{availableColleagues.map((person) => <option key={person.userId} value={person.userId}>{person.displayName}</option>)}</Select></label>}</section>}
+          {isOwnerOrAdmin ? <section className="flex flex-col gap-gutter-sm"><h2 className="font-label !text-label-md text-light-on-surface dark:text-dark-on-surface">{t('calendar.tenantCalendars')}</h2>{directory.filter((d) => d.kind === 'user' && d.email !== currentUserEmail && !d.email.toLowerCase().includes('service') && !d.displayName.toLowerCase().includes('service')).map((person) => <label key={person.email} className="flex items-center justify-between gap-gutter-sm font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"><span className="flex min-w-0 items-center gap-gutter-sm truncate"><Checkbox checked={!hiddenCalendars.has(person.email)} onChange={() => toggleCalendar(person.email)} />{person.displayName}</span><span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${'bg-light-outline-variant dark:bg-dark-outline-variant'}`} /></label>)}</section> : <section className="flex flex-col gap-gutter-sm"><h2 className="font-label !text-label-md text-light-on-surface dark:text-dark-on-surface">{t('calendar.colleagueCalendars')}</h2>{subscriptions.length === 0 && <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('calendar.noSubscriptions')}</p>}{subscriptions.map((sub) => <div key={sub.userId} className="flex items-center justify-between gap-gutter-sm"><label className="flex min-w-0 flex-1 items-center justify-between gap-gutter-sm truncate rounded px-gutter-sm py-gutter-xs font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"><span className="flex min-w-0 items-center gap-gutter-sm truncate"><Checkbox checked={!hiddenCalendars.has(sub.email)} onChange={() => toggleCalendar(sub.email)} />{sub.displayName}</span><span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${'bg-light-outline-variant dark:bg-dark-outline-variant'}`} /></label><button type="button" className="font-label text-label-sm text-light-on-surface-variant hover:text-light-error dark:text-dark-on-surface-variant dark:hover:text-dark-error" title={t('calendar.removeSubscription')} onClick={() => void removeColleague(sub.userId)}>×</button></div>)}{availableColleagues.length > 0 && <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('calendar.addSubscription')}<Select className="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-body-sm text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface" value="" onChange={(event) => { if (event.target.value) void addColleague(event.target.value); }}><option value="">{t('calendar.chooseColleague')}</option>{availableColleagues.map((person) => <option key={person.userId} value={person.userId}>{person.displayName}</option>)}</Select></label>}</section>}
           {mailboxAccounts.some((account) => account.kind === 'shared') && <p className="mt-auto border-t border-light-outline-variant pt-gutter-md font-body text-body-sm text-light-on-surface-variant dark:border-dark-outline-variant dark:text-dark-on-surface-variant">{t('calendar.sharedMailboxNote')}</p>}
         </aside>
 
@@ -668,10 +655,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           canEdit={!!canEditSelected}
           detailsVisible={!!detailsVisible}
           currentUserEmail={currentUserEmail}
-          onClose={() => setSelectedEvent(null)}
+          anchorRect={selectedEventRect}
+          onClose={() => { setSelectedEvent(null); setSelectedEventRect(null); }}
           onEdit={openEditDialog}
           onDelete={(evt) => {
             setSelectedEvent(null);
+            setSelectedEventRect(null);
             void handleDelete(evt);
           }}
           onResend={(evt) => void handleResendInvitations(evt)}
@@ -679,6 +668,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           onDeclineProposal={(evt, attendeeId) => void handleDeclineProposal(evt, attendeeId)}
           onOpenRsvp={(evt) => {
             setSelectedEvent(null);
+            setSelectedEventRect(null);
             setRsvpEvent(evt);
           }}
         />
@@ -701,7 +691,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           isOrganizer={contextMenu.event.isOwn !== false}
           onOpen={(evt) => {
             setContextMenu(null);
-            setSelectedEvent(evt);
+            selectEvent(evt);
           }}
           onEdit={openEditDialog}
           onResend={(evt) => void handleResendInvitations(evt)}
@@ -717,8 +707,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           event={editingEvent ?? undefined}
           initialStartTime={dialogStart}
           initialEndTime={dialogEnd}
-          initialTitle={mockScreen === '17' ? mockCreateTitle : undefined}
-          initialInvitees={mockScreen === '17' ? mockCreateInvitees : undefined}
           contacts={contacts}
           onClose={() => {
             setDialogOpen(false);

@@ -302,32 +302,32 @@ export const SchedulingActivitiesDialog: React.FC<SchedulingActivitiesDialogProp
   };
 
   return (
-    <div className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto bg-light-on-background/40 p-gutter-md dark:bg-black/70" onClick={contactPickerOpen ? undefined : onClose}>
-        <div role="dialog" aria-modal="true" aria-labelledby="calendar-editor-title" className="flex max-h-[92dvh] w-full max-w-[768px] flex-col overflow-hidden rounded-lg border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface shadow-xl dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto bg-light-on-background/10 p-gutter-md dark:bg-black/20" onClick={contactPickerOpen ? undefined : onClose}>
+        <div role="dialog" aria-modal="true" aria-labelledby="calendar-editor-title" data-testid="calendar-create-dialog" className="flex max-h-[92dvh] w-full max-w-[515px] flex-col overflow-hidden rounded-lg border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface shadow-xl dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface" onClick={(e) => e.stopPropagation()}>
           <header className="flex items-center justify-between gap-gutter-md border-b border-light-outline-variant bg-light-surface-container-low px-gutter-xl py-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low">
             <div><h2 id="calendar-editor-title" className="font-headline !text-title-lg text-light-primary dark:text-dark-primary">{editing ? t('calendar.editor.editTitle') : t('calendar.editor.createTitle')}</h2></div>
             <button type="button" aria-label={t('common.close')} className="h-9 w-9 rounded text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container" onClick={onClose}>×</button>
           </header>
 
-          <form onSubmit={handleSubmit} className="grid items-start gap-gutter-md overflow-y-auto p-gutter-lg md:grid-cols-[1.2fr_1fr] md:gap-x-gutter-lg md:gap-y-gutter-sm md:p-gutter-lg">
-          {error && <div role="alert" className="rounded border border-light-error-container bg-light-error-container px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-error-container dark:border-dark-error-container dark:bg-dark-error-container dark:text-dark-on-error-container md:col-span-2">{error}</div>}
+          <form onSubmit={handleSubmit} className="grid grid-cols-1 items-start gap-gutter-md overflow-y-auto p-gutter-lg min-[500px]:grid-cols-[1.2fr_1fr] min-[500px]:gap-x-gutter-lg min-[500px]:gap-y-gutter-sm">
+          {error && <div role="alert" className="rounded border border-light-error-container bg-light-error-container px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-error-container dark:border-dark-error-container dark:bg-dark-error-container dark:text-dark-on-error-container min-[500px]:col-span-2">{error}</div>}
 
           <input
-            className="input-base self-start md:row-start-1 md:col-start-1 md:h-10"
+            className="input-base self-start min-[500px]:row-start-1 min-[500px]:col-start-1 md:h-10"
             placeholder={t('calendar.editor.title')}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             required
           />
           <textarea
-            className="input-base md:row-start-5 md:col-start-1 md:h-14"
+            className="input-base min-[500px]:row-start-5 min-[500px]:col-start-1 md:h-14"
             placeholder={t('calendar.editor.agenda')}
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
 
-          <div className="grid grid-cols-1 gap-gutter-sm sm:grid-cols-2 md:row-start-2 md:col-start-1">
+          <div className="grid grid-cols-1 gap-gutter-sm sm:grid-cols-2 min-[500px]:row-start-2 min-[500px]:col-start-1">
             <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               {t('calendar.editor.start')}
               <input
@@ -354,7 +354,7 @@ export const SchedulingActivitiesDialog: React.FC<SchedulingActivitiesDialogProp
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-gutter-sm sm:grid-cols-2 md:row-start-3 md:col-start-1 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-gutter-sm sm:grid-cols-2 min-[500px]:row-start-3 min-[500px]:col-start-1 md:grid-cols-3">
             <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               {t('calendar.editor.location')}
               <select className="input-base" value={location} onChange={(e) => handleLocationChange(e.target.value)}>
@@ -384,7 +384,7 @@ export const SchedulingActivitiesDialog: React.FC<SchedulingActivitiesDialogProp
             </label>
           </div>
 
-          <div className="md:row-start-1 md:col-start-2">
+          <div className="min-[500px]:row-start-1 min-[500px]:col-start-2">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
               <div className="font-label text-label-md">{t('calendar.editor.invitePeople')}</div>
               <button type="button" className="btn btn-secondary" onClick={() => setContactPickerOpen(true)}>
@@ -397,7 +397,7 @@ export const SchedulingActivitiesDialog: React.FC<SchedulingActivitiesDialogProp
           </div>
 
           {/* External invitees */}
-          <div className="md:row-start-2 md:col-start-2" style={{ display: 'flex', gap: '8px' }}>
+          <div className="min-[500px]:row-start-2 min-[500px]:col-start-2" style={{ display: 'flex', gap: '8px' }}>
             <input
               className="input-base"
               style={{ flex: 1 }}
@@ -417,7 +417,7 @@ export const SchedulingActivitiesDialog: React.FC<SchedulingActivitiesDialogProp
           </div>
 
           {invitees.length > 0 && (
-            <div className="md:row-start-3 md:col-start-2" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+            <div className="min-[500px]:row-start-3 min-[500px]:col-start-2" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
               {invitees.map((inv) => (
                 <span key={inv.email} className="contact-picker-badge">
                   {inv.displayName || inv.email}
@@ -434,7 +434,7 @@ export const SchedulingActivitiesDialog: React.FC<SchedulingActivitiesDialogProp
           )}
 
           {/* Repeat controls */}
-          <div className="md:row-start-4 md:col-start-1" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+          <div className="min-[500px]:row-start-4 min-[500px]:col-start-1" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
             <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               {t('calendar.editor.repeat')}
               <select
@@ -479,7 +479,7 @@ export const SchedulingActivitiesDialog: React.FC<SchedulingActivitiesDialogProp
 
           {/* Availability comparison: Outlook-style row grid */}
           {visibleComparison && (
-            <div className="md:row-start-4 md:col-start-2" style={{ border: '1px solid var(--neutral-border)', borderRadius: 'var(--radius-md)', padding: '10px', background: 'var(--surface-canvas)' }}>
+            <div className="min-[500px]:row-start-4 min-[500px]:col-start-2" style={{ border: '1px solid var(--neutral-border)', borderRadius: 'var(--radius-md)', padding: '10px', background: 'var(--surface-canvas)' }}>
               <div style={{ fontSize: '13px', fontWeight: 600, marginBottom: '8px', color: visibleComparison.allAvailable ? 'var(--iris-violet)' : 'var(--accent-ruby)' }}>
                 {visibleComparison.allAvailable ? t('calendar.editor.allAvailable') : t('calendar.editor.conflicts', { count: visibleComparison.conflicts.length })}
               </div>
@@ -509,7 +509,7 @@ export const SchedulingActivitiesDialog: React.FC<SchedulingActivitiesDialogProp
             </div>
           )}
 
-          <div className="flex flex-col gap-gutter-xs md:row-start-5 md:col-start-2">
+          <div className="flex flex-col gap-gutter-xs min-[500px]:row-start-5 min-[500px]:col-start-2">
             <label className="flex items-center gap-gutter-sm font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
               <input type="checkbox" checked={sendInvitations} onChange={(e) => setSendInvitations(e.target.checked)} style={{ accentColor: 'var(--iris-violet)' }} />
               {editing ? t('calendar.editor.sendUpdate') : t('calendar.editor.sendInvitations')}
@@ -520,7 +520,7 @@ export const SchedulingActivitiesDialog: React.FC<SchedulingActivitiesDialogProp
             </label>
           </div>
 
-          <div className="md:row-start-6 md:col-span-2" style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
+          <div className="min-[500px]:row-start-6 min-[500px]:col-span-2" style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
             <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>
               {t('common.cancel')}
             </button>

@@ -86,6 +86,22 @@ export function useInboxController(props: InboxViewProps) {
   const filteredMessages = listMessages;
   const { selectedIds, setSelectedIds, clearSelection, toggleSelectAll: toggleSelectAllVisible, handleCheckboxClick } = useInboxSelection(filteredMessages);
 
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    let unsubscribe: (() => void) | undefined;
+    let cancelled = false;
+    void import("../../dev/mailScreenInitializer").then(({ subscribeMailScreenSeed }) => {
+      if (cancelled) return;
+      unsubscribe = subscribeMailScreenSeed((seed) => {
+        if (seed.readerOpen !== undefined) setMobileReadingOpen(seed.readerOpen);
+        if (seed.bulkMoveOpen !== undefined) setBulkMoveOpen(seed.bulkMoveOpen);
+        if (seed.selectedIds) setSelectedIds(seed.selectedIds);
+        if (seed.searchQuery !== undefined) setSearchQuery(seed.searchQuery);
+      });
+    });
+    return () => { cancelled = true; unsubscribe?.(); };
+  }, [setSearchQuery, setSelectedIds]);
+
   const currentMessage =
     listMessages.find((m) => m.id === selectedMessageId) || filteredMessages[0];
   const allFolders = [...mailboxes, ...sharedMailboxGroups.flatMap((group) => group.folders)];

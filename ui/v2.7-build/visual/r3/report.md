@@ -1,43 +1,43 @@
 # Visual comparison: r3
 
-Frozen fixture clock: Monday 14 December 2026, 14:20 CET. Blur radius 2px; pixelmatch threshold 0.1; pass requires SSIM ≥ 0.85 and diff ≤ 12%.
+Frozen fixture clock: Monday 14 December 2026, 14:20 CET. Blur radius 2px; pixelmatch threshold 0.1; pass requires SSIM ≥ 0.85 and diff ≤ 12%. Cropped comparisons for screens 17 and 29 crop the full dialog/popover boxes and normalize them to a common size specified in visual-config.json.
 
 Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910; an 80px horizontal column shift scored SSIM 0.6591 with 11.14% differing pixels; reference 01 compared with different screen 05 scored SSIM -0.0756. The 1px shift is above the SSIM gate, while the different screen is below it. The 80px shift fails the combined gate. Recommendation: retain 0.85/12% as a sensible initial gate; validate again on post-rebuild captures.
 
 ## Baseline results
 
-| Screen | SSIM | Diff | Reachability | Result |
-|---|---:|---:|---|---|
-| 01 | — | — | reachable | MISSING |
-| 02 | — | — | reachable | MISSING |
-| 03 | — | — | pending | PENDING |
-| 04 | — | — | pending | PENDING |
-| 05 | — | — | reachable | MISSING |
-| 06 | — | — | reachable | MISSING |
-| 07 | — | — | reachable | MISSING |
-| 08 | — | — | reachable | MISSING |
-| 09 | 0.7666 | 7.45% | reachable | FAIL |
-| 10 | 0.7351 | 8.60% | reachable | FAIL |
-| 11 | — | — | reachable | MISSING |
-| 12 | — | — | reachable | MISSING |
-| 13 | — | — | reachable | MISSING |
-| 14 | — | — | reachable | MISSING |
-| 15 | — | — | reachable | MISSING |
-| 16 | — | — | pending | PENDING |
-| 17 | 0.5617 | 78.19% | reachable | FAIL |
-| 18 | — | — | pending | PENDING |
-| 19 | — | — | pending | PENDING |
-| 20 | — | — | pending | PENDING |
-| 21 | — | — | pending | PENDING |
-| 22 | — | — | pending | PENDING |
-| 23 | — | — | pending | PENDING |
-| 24 | — | — | pending | PENDING |
-| 25 | — | — | pending | PENDING |
-| 26 | — | — | pending | PENDING |
-| 27 | — | — | pending | PENDING |
-| 28 | — | — | pending | PENDING |
-| 29 | 0.5381 | 79.83% | reachable | FAIL |
-| 31 | — | — | pending | PENDING |
+| Screen | SSIM | Diff | Crop SSIM | Crop diff | Reachability | Result |
+|---|---:|---:|---:|---:|---|---|
+| 01 | — | — | — | — | reachable | MISSING |
+| 02 | — | — | — | — | reachable | MISSING |
+| 03 | — | — | — | — | pending | PENDING |
+| 04 | — | — | — | — | pending | PENDING |
+| 05 | — | — | — | — | reachable | MISSING |
+| 06 | — | — | — | — | reachable | MISSING |
+| 07 | — | — | — | — | reachable | MISSING |
+| 08 | — | — | — | — | reachable | MISSING |
+| 09 | 0.7778 | 6.44% | — | — | reachable | FAIL |
+| 10 | 0.7213 | 8.71% | — | — | reachable | FAIL |
+| 11 | — | — | — | — | reachable | MISSING |
+| 12 | — | — | — | — | reachable | MISSING |
+| 13 | — | — | — | — | reachable | MISSING |
+| 14 | — | — | — | — | reachable | MISSING |
+| 15 | — | — | — | — | reachable | MISSING |
+| 16 | — | — | — | — | pending | PENDING |
+| 17 | 0.5314 | 37.95% | 0.3834 | 15.45% | reachable | FAIL |
+| 18 | — | — | — | — | pending | PENDING |
+| 19 | — | — | — | — | pending | PENDING |
+| 20 | — | — | — | — | pending | PENDING |
+| 21 | — | — | — | — | pending | PENDING |
+| 22 | — | — | — | — | pending | PENDING |
+| 23 | — | — | — | — | pending | PENDING |
+| 24 | — | — | — | — | pending | PENDING |
+| 25 | — | — | — | — | pending | PENDING |
+| 26 | — | — | — | — | pending | PENDING |
+| 27 | — | — | — | — | pending | PENDING |
+| 28 | — | — | — | — | pending | PENDING |
+| 29 | 0.6582 | 12.02% | 0.4787 | 18.22% | reachable | FAIL |
+| 31 | — | — | — | — | pending | PENDING |
 
 ## Fixture coverage
 

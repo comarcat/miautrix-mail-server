@@ -7,7 +7,7 @@ export interface MessageListProps extends RegionProps {
 export function MessageList({ children, style }: MessageListProps) {
   const { t } = useI18n();
   return (
-    <section className="msg-list-col" aria-label={t("mail.messageList")} style={style}>
+    <section className="flex min-h-0 min-w-0 flex-col overflow-hidden border-r border-light-outline-variant bg-light-surface dark:border-dark-outline-variant dark:bg-dark-surface max-md:!w-full max-md:!flex-1" aria-label={t("mail.messageList")} style={style}>
       {children}
     </section>
   );

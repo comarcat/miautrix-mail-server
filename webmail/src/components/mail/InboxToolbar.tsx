@@ -1,181 +1,27 @@
 import type { EmailMessage } from "../../types";
 import { useI18n } from "../../i18n";
-import { MailCheck, MoveRight } from "lucide-react";
+import { mailIcons } from "../ui/icons";
+import { Checkbox } from "../ui/Checkbox";
 
 export interface InboxToolbarProps {
-  onComposeClick: () => void;
-  onRefreshMessages: () => Promise<void>;
-  onOpenRulesClick: () => void;
-  canWriteCurrentMailbox: boolean;
-  selectedIds: string[];
-  displayedMessage: EmailMessage | null;
-  onArchiveSelected: (messageId: string) => void;
-  onJunkSelected: (messageId: string) => void;
-  onMoveDisplayed: () => void;
-  onMarkDisplayedRead: (messageId: string, isRead: boolean) => void;
-  onRequestDelete: () => void;
-  openFlagMenu: (messageIds: string[], x?: number, y?: number) => void;
-  handlePrint: () => void;
+  onComposeClick: () => void; onRefreshMessages: () => Promise<void>; onOpenRulesClick: () => void;
+  canWriteCurrentMailbox: boolean; selectedIds: string[]; displayedMessage: EmailMessage | null;
+  allVisibleSelected: boolean; onToggleSelectAll: () => void; onToggleGroupByFlag: () => void;
+  onArchiveSelected: (messageId: string) => void; onJunkSelected: (messageId: string) => void;
+  onMoveDisplayed: () => void; onMarkDisplayedRead: (messageId: string, isRead: boolean) => void;
+  onRequestDelete: () => void; openFlagMenu: (messageIds: string[], x?: number, y?: number) => void; handlePrint: () => void;
 }
-
-export function InboxToolbar({
-  onComposeClick,
-  onRefreshMessages,
-  onOpenRulesClick,
-  canWriteCurrentMailbox,
-  selectedIds,
-  displayedMessage,
-  onArchiveSelected,
-  onJunkSelected,
-  onMoveDisplayed,
-  onMarkDisplayedRead,
-  onRequestDelete,
-  openFlagMenu,
-  handlePrint,
-}: InboxToolbarProps) {
+export function InboxToolbar({ onRefreshMessages, canWriteCurrentMailbox, displayedMessage, allVisibleSelected, onToggleSelectAll, onToggleGroupByFlag, onArchiveSelected, onJunkSelected, onRequestDelete }: InboxToolbarProps) {
   const { t } = useI18n();
-  return (
-    <div className="wm-ribbon">
-      <div className="wm-ribbon-group">
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={!canWriteCurrentMailbox}
-          style={{ padding: "6px 14px", fontSize: "14px" }}
-          onClick={onComposeClick}
-        >
-          <img
-            src="/images/icons/webmail/compose-pencil.png"
-            alt=""
-            style={{ width: "14px", filter: "brightness(0) invert(1)" }}
-          />
-          {t("nav.newMessage")}
-        </button>
-      </div>
-      <div className="wm-ribbon-group">
-        <button
-          type="button"
-          className="wm-tool-btn"
-          title={t("mail.refresh")}
-          aria-label={t("mail.refresh")}
-          onClick={onRefreshMessages}
-        >
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M21 12a9 9 0 0 1-9 9" />
-            <path d="M3 12a9 9 0 0 1 9-9" />
-            <polyline points="21 3 21 12 12 12" />
-            <polyline points="3 21 3 12 12 12" />
-          </svg>
-        </button>
-        <button
-          type="button"
-          className="wm-tool-btn"
-          disabled={!canWriteCurrentMailbox}
-          title={t("mail.delete")}
-          aria-label={t("mail.delete")}
-          onClick={() => {
-            onRequestDelete();
-          }}
-        >
-          <img src="/images/icons/webmail/trash.png" alt="" />
-        </button>
-        <button
-          type="button"
-          className="wm-tool-btn"
-          disabled={!canWriteCurrentMailbox}
-          title={t("mail.archive")}
-          aria-label={t("mail.archive")}
-          onClick={() =>
-            displayedMessage && onArchiveSelected(displayedMessage.id)
-          }
-        >
-          <img src="/images/icons/webmail/archive.png" alt="" />
-        </button>
-        <button
-          type="button"
-          className="wm-tool-btn wm-tool-btn-labeled"
-          disabled={!canWriteCurrentMailbox || !displayedMessage}
-          title={t("mail.moveToFolder")}
-          aria-label={t("mail.moveToFolder")}
-          onClick={onMoveDisplayed}
-        >
-          <MoveRight aria-hidden="true" size={18} />
-          {t("mail.moveToFolder")}
-        </button>
-        <button
-          type="button"
-          className="wm-tool-btn wm-tool-btn-labeled"
-          disabled={!canWriteCurrentMailbox || !displayedMessage}
-          title={displayedMessage?.isUnread ? t("mail.markRead") : t("mail.markUnread")}
-          aria-label={displayedMessage?.isUnread ? t("mail.markRead") : t("mail.markUnread")}
-          onClick={() => displayedMessage && onMarkDisplayedRead(displayedMessage.id, displayedMessage.isUnread)}
-        >
-          <MailCheck aria-hidden="true" size={18} />
-          {displayedMessage?.isUnread ? t("mail.markRead") : t("mail.markUnread")}
-        </button>
-        <button
-          type="button"
-          className="wm-tool-btn"
-          disabled={!canWriteCurrentMailbox}
-          title={t("mail.junk")}
-          aria-label={t("mail.junk")}
-          onClick={() =>
-            displayedMessage && onJunkSelected(displayedMessage.id)
-          }
-        >
-          <img src="/images/icons/webmail/security.png" alt="" />
-        </button>
-        <button
-          type="button"
-          className="wm-tool-btn"
-          disabled={!canWriteCurrentMailbox}
-          title={t("mail.flag")}
-          aria-label={t("mail.flag")}
-          onClick={(event) => {
-            event.stopPropagation();
-            const rect = event.currentTarget.getBoundingClientRect();
-            const ids =
-              selectedIds.length > 0
-                ? selectedIds
-                : displayedMessage
-                  ? [displayedMessage.id]
-                  : [];
-            openFlagMenu(ids, rect.left, rect.bottom + 6);
-          }}
-        >
-          <img src="/images/icons/webmail/flag.png" alt="" />
-        </button>
-      </div>
-      <div className="wm-ribbon-group">
-        <button
-          type="button"
-          className="wm-tool-btn"
-          title={t("mail.print")}
-          aria-label={t("mail.print")}
-          onClick={handlePrint}
-        >
-          <img src="/images/icons/webmail/print.png" alt="" />
-        </button>
-        <button
-          type="button"
-          className="wm-tool-btn"
-          title={t("mail.filterRules")}
-          aria-label={t("mail.filterRules")}
-          onClick={onOpenRulesClick}
-        >
-          <img src="/images/icons/webmail/settings.png" alt="" />
-        </button>
-      </div>
-    </div>
-  );
+  const button = "inline-flex h-9 w-9 items-center justify-center rounded text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container disabled:opacity-40";
+  const actions = [
+    [t("mail.refresh"), mailIcons.refresh, () => void onRefreshMessages(), false],
+    [t("mail.archive"), mailIcons.archive, () => displayedMessage && onArchiveSelected(displayedMessage.id), !canWriteCurrentMailbox || !displayedMessage],
+    [t("mail.junk"), mailIcons.junk, () => displayedMessage && onJunkSelected(displayedMessage.id), !canWriteCurrentMailbox || !displayedMessage],
+    [t("mail.delete"), mailIcons.delete, onRequestDelete, !canWriteCurrentMailbox],
+  ] as const;
+  return <div className="hidden min-h-12 items-center justify-between gap-gutter-sm border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest md:flex">
+    <div className="flex items-center gap-gutter-xs"><Checkbox title={t("mail.selectAll")} checked={allVisibleSelected} onChange={onToggleSelectAll} aria-label={t("mail.selectAll")} className="rounded border-light-outline-variant text-light-primary focus:ring-light-primary"/>{actions.map(([label, Icon, onClick, disabled]) => <button key={label} type="button" title={label} aria-label={label} disabled={disabled} onClick={onClick} className={button}><Icon size={18}/></button>)}</div>
+    <div className="flex items-center gap-gutter-xs"><button type="button" onClick={onToggleGroupByFlag} className="inline-flex items-center gap-gutter-xs rounded px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container"><mailIcons.forum size={16}/>{t("mail.threads")}</button><button type="button" aria-label={t("mail.sortMessages")} className={button}><mailIcons.sort size={18}/></button></div>
+  </div>;
 }

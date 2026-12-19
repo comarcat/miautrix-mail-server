@@ -81,12 +81,14 @@ export interface EmailMessage {
   };
   attachments: EmailAttachment[];
   hasAttachments?: boolean;
+  threadCount?: number;
   rawHeaders?: string;
 }
 
 export interface RawEmailMessage {
   id: string;
   mailbox_id: string;
+  thread_count?: number;
   folder_id: string;
   sender: string;
   sender_name?: string | null;
@@ -107,7 +109,10 @@ export interface Contact {
   email: string;
   organization: string;
   department?: string;
+  role?: string;
   phone?: string;
+  birthday?: string;
+  address?: string;
   book: 'personal' | 'directory';
   kind?: 'user' | 'shared' | 'group' | string | null;
   isService?: boolean;

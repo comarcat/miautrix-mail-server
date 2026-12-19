@@ -75,12 +75,15 @@ export function Sidebar({
           onCompose();
           onClose?.();
         }}
-        className="inline-flex w-full shrink-0 items-center justify-center gap-gutter-sm rounded bg-light-secondary px-gutter-lg py-gutter-md font-label text-label-lg text-light-on-secondary shadow-sm transition-opacity duration-state-change hover:opacity-90 dark:bg-dark-secondary dark:text-dark-on-secondary"
+        className="inline-flex w-full shrink-0 items-center justify-center gap-gutter-sm rounded bg-light-secondary px-gutter-lg py-gutter-sm font-label text-label-lg text-light-on-secondary shadow-sm transition-opacity duration-state-change hover:opacity-90 dark:bg-dark-secondary dark:text-dark-on-secondary"
       >
         <icons.edit_square size={18} />
         {t("nav.newMessage")}
       </button>
-      <nav aria-label={t("mail.virtualFolders")} className="grid gap-gutter-xs">
+      <InboxFoldersSidebar
+        {...folderTreeProps}
+        afterInbox={(
+          <nav aria-label={t("mail.virtualFolders")} className="grid gap-gutter-xs">
         <button
           type="button"
           aria-current={messageFilter === "unread" ? "page" : undefined}
@@ -88,7 +91,7 @@ export function Sidebar({
             onMessageFilterChange(messageFilter === "unread" ? null : "unread");
             onClose?.();
           }}
-          className={`flex items-center justify-between rounded px-gutter-md py-gutter-sm text-left font-body text-body-md transition-colors ${messageFilter === "unread" ? "bg-light-surface-container-highest text-light-primary dark:bg-dark-surface-container-highest dark:text-dark-primary" : "text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container"}`}
+          className={`flex items-center justify-between rounded px-gutter-md py-gutter-xs text-left font-body text-body-md transition-colors ${messageFilter === "unread" ? "bg-light-surface-container-highest text-light-primary dark:bg-dark-surface-container-highest dark:text-dark-primary" : "text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container"}`}
         >
           <span className="flex items-center gap-gutter-sm">
             <icons.unread size={18} />
@@ -107,7 +110,7 @@ export function Sidebar({
             );
             onClose?.();
           }}
-          className={`flex items-center justify-between rounded px-gutter-md py-gutter-sm text-left font-body text-body-md transition-colors ${messageFilter === "flagged" ? "bg-light-surface-container-highest text-light-primary dark:bg-dark-surface-container-highest dark:text-dark-primary" : "text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container"}`}
+          className={`flex items-center justify-between rounded px-gutter-md py-gutter-xs text-left font-body text-body-md transition-colors ${messageFilter === "flagged" ? "bg-light-surface-container-highest text-light-primary dark:bg-dark-surface-container-highest dark:text-dark-primary" : "text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container"}`}
         >
           <span className="flex items-center gap-gutter-sm">
             <icons.flag size={18} />
@@ -117,8 +120,9 @@ export function Sidebar({
             {flaggedCount}
           </span>
         </button>
-      </nav>
-      <InboxFoldersSidebar {...folderTreeProps} />
+          </nav>
+        )}
+      />
       {info && (
         <div
           className="fixed inset-0 z-[100] grid place-items-center bg-black/40 p-4"

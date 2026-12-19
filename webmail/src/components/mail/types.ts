@@ -6,6 +6,9 @@ export interface RegionProps {
 }
 
 export interface InboxViewProps {
+  mobileInboxFilter?: "all" | "unread" | "attachments" | "flagged";
+  onMobileInboxFilterChange?: (filter: "all" | "unread" | "attachments" | "flagged") => void;
+  onMobileChromeVisibilityChange?: (hidden: boolean) => void;
   mailboxes: Mailbox[];
   sharedMailboxGroups: SharedMailboxGroup[];
   messages: EmailMessage[];

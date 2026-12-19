@@ -15,12 +15,12 @@ export function InboxActionMenus({ model }: { model: InboxControllerModel }) {
       <MenusAndDialogs>
         {flagMenu && (
           <div
-            className="wm-context-menu"
+            className="fixed z-50 max-h-[80vh] min-w-52 overflow-auto rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-1 shadow-xl dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest"
             role="menu"
             style={getContextMenuStyle(flagMenu.x, flagMenu.y)}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="wm-context-empty">
+            <div className="px-3 py-2 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               {flagMenu.messageIds.length > 1
                 ? t("mail.flagMenuTitle", { count: flagMenu.messageIds.length })
                 : t("mail.flagMenuTitleSingle")}
@@ -28,7 +28,7 @@ export function InboxActionMenus({ model }: { model: InboxControllerModel }) {
             {FLAG_COLORS.map((color) => (
               <div
                 key={color}
-                className="wm-context-item"
+                className="flex min-h-10 cursor-pointer items-center rounded-md px-3 py-2 text-body-sm text-light-on-surface hover:bg-light-surface-container dark:text-dark-on-surface dark:hover:bg-dark-surface-container"
                 role="menuitem"
                 onClick={() => void applyFlag(color)}
               >
@@ -45,9 +45,9 @@ export function InboxActionMenus({ model }: { model: InboxControllerModel }) {
                 {flagLabel(color)}
               </div>
             ))}
-            <div className="wm-context-separator" />
+            <div className="my-1 border-t border-light-outline-variant dark:border-dark-outline-variant" />
             <div
-              className="wm-context-item"
+              className="flex min-h-10 cursor-pointer items-center rounded-md px-3 py-2 text-body-sm text-light-on-surface hover:bg-light-surface-container dark:text-dark-on-surface dark:hover:bg-dark-surface-container"
               role="menuitem"
               onClick={() => void applyFlag(null)}
             >
@@ -59,13 +59,13 @@ export function InboxActionMenus({ model }: { model: InboxControllerModel }) {
         {contextMenu && (
           <div
             ref={contextMenuRef}
-            className={`wm-context-menu ${getContextMenuTop(contextMenu.y) > window.innerHeight - 420 ? "submenu-up" : ""}`}
+            className={`fixed z-50 max-h-[80vh] min-w-52 overflow-auto rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-1 shadow-xl dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest ${getContextMenuTop(contextMenu.y) > window.innerHeight - 420 ? "bottom-0" : ""}`}
             role="menu"
             style={getContextMenuStyle(contextMenu.x, contextMenu.y)}
             onClick={(e) => e.stopPropagation()}
           >
             <div
-              className="wm-context-item"
+              className="flex min-h-10 cursor-pointer items-center rounded-md px-3 py-2 text-body-sm text-light-on-surface hover:bg-light-surface-container dark:text-dark-on-surface dark:hover:bg-dark-surface-container"
               role="menuitem"
               onClick={() => {
                 onMarkRead(contextMenu.messageId, true);
@@ -77,10 +77,10 @@ export function InboxActionMenus({ model }: { model: InboxControllerModel }) {
 
             {canWriteCurrentMailbox && (
               <>
-                <div className="wm-context-separator" />
+                <div className="my-1 border-t border-light-outline-variant dark:border-dark-outline-variant" />
 
                 <div
-                  className="wm-context-item"
+                  className="flex min-h-10 cursor-pointer items-center rounded-md px-3 py-2 text-body-sm text-light-on-surface hover:bg-light-surface-container dark:text-dark-on-surface dark:hover:bg-dark-surface-container"
                   role="menuitem"
                   onClick={() => {
                     const ids = actionTargetIds(contextMenu.messageId);
@@ -100,13 +100,13 @@ export function InboxActionMenus({ model }: { model: InboxControllerModel }) {
 
             {canWriteCurrentMailbox && (
               <>
-                <div className="wm-context-separator" />
+                <div className="my-1 border-t border-light-outline-variant dark:border-dark-outline-variant" />
 
-                <div className="wm-context-submenu-wrap">
-                  <div className="wm-context-item" role="menuitem">
+                <div className="group relative">
+                  <div className="flex min-h-10 cursor-pointer items-center rounded-md px-3 py-2 text-body-sm text-light-on-surface hover:bg-light-surface-container dark:text-dark-on-surface dark:hover:bg-dark-surface-container" role="menuitem">
                     {t("mail.moveToFolder")}
                   </div>
-                  <div className="wm-context-submenu" role="menu">
+                  <div className="absolute left-full top-0 z-50 hidden min-w-48 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-1 shadow-xl group-hover:block dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" role="menu">
                     {(() => {
                       const systemFolders = mailboxes.filter(
                         (f) => f.id !== currentFolderId && f.role !== "custom",
@@ -117,7 +117,7 @@ export function InboxActionMenus({ model }: { model: InboxControllerModel }) {
 
                       if (systemFolders.length + personalFolders.length === 0) {
                         return (
-                          <div className="wm-context-empty">
+                          <div className="px-3 py-2 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                             {t("mail.noOtherFolders")}
                           </div>
                         );
@@ -127,11 +127,11 @@ export function InboxActionMenus({ model }: { model: InboxControllerModel }) {
                         <>
                           {systemFolders.length > 0 && (
                             <>
-                              <div className="wm-context-empty">{t("mail.system")}</div>
+                              <div className="px-3 py-2 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("mail.system")}</div>
                               {systemFolders.map((f) => (
                                 <div
                                   key={f.id}
-                                  className="wm-context-item"
+                                  className="flex min-h-10 cursor-pointer items-center rounded-md px-3 py-2 text-body-sm text-light-on-surface hover:bg-light-surface-container dark:text-dark-on-surface dark:hover:bg-dark-surface-container"
                                   role="menuitem"
                                   onMouseDown={(e) => {
                                     e.preventDefault();
@@ -160,13 +160,13 @@ export function InboxActionMenus({ model }: { model: InboxControllerModel }) {
                           {personalFolders.length > 0 && (
                             <>
                               {systemFolders.length > 0 && (
-                                <div className="wm-context-separator" />
+                                <div className="my-1 border-t border-light-outline-variant dark:border-dark-outline-variant" />
                               )}
-                              <div className="wm-context-empty">{t("mail.personal")}</div>
+                              <div className="px-3 py-2 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("mail.personal")}</div>
                               {personalFolders.map((f) => (
                                 <div
                                   key={f.id}
-                                  className="wm-context-item"
+                                  className="flex min-h-10 cursor-pointer items-center rounded-md px-3 py-2 text-body-sm text-light-on-surface hover:bg-light-surface-container dark:text-dark-on-surface dark:hover:bg-dark-surface-container"
                                   role="menuitem"
                                   onMouseDown={(e) => {
                                     e.preventDefault();
@@ -197,10 +197,10 @@ export function InboxActionMenus({ model }: { model: InboxControllerModel }) {
                   </div>
                 </div>
 
-                <div className="wm-context-separator" />
+                <div className="my-1 border-t border-light-outline-variant dark:border-dark-outline-variant" />
 
                 <div
-                  className="wm-context-item"
+                  className="flex min-h-10 cursor-pointer items-center rounded-md px-3 py-2 text-body-sm text-light-on-surface hover:bg-light-surface-container dark:text-dark-on-surface dark:hover:bg-dark-surface-container"
                   role="menuitem"
                   onClick={() => {
                     const ids = actionTargetIds(contextMenu.messageId);
@@ -212,7 +212,7 @@ export function InboxActionMenus({ model }: { model: InboxControllerModel }) {
                 </div>
 
                 <div
-                  className="wm-context-item danger"
+                  className="flex min-h-10 cursor-pointer items-center rounded-md px-3 py-2 text-body-sm text-light-on-surface hover:bg-light-surface-container dark:text-dark-on-surface dark:hover:bg-dark-surface-container text-light-error dark:text-dark-error"
                   role="menuitem"
                   onClick={() => {
                     setContextMenu(null);
@@ -232,21 +232,21 @@ export function InboxActionMenus({ model }: { model: InboxControllerModel }) {
                   {t("mail.deletePermanently")}
                 </div>
 
-                <div className="wm-context-separator" />
+                <div className="my-1 border-t border-light-outline-variant dark:border-dark-outline-variant" />
 
-                <div className="wm-context-submenu-wrap">
-                  <div className="wm-context-item" role="menuitem">
+                <div className="group relative">
+                  <div className="flex min-h-10 cursor-pointer items-center rounded-md px-3 py-2 text-body-sm text-light-on-surface hover:bg-light-surface-container dark:text-dark-on-surface dark:hover:bg-dark-surface-container" role="menuitem">
                     {t("mail.flag")}
                     {selectedIds.length > 1 &&
                     selectedIds.includes(contextMenu.messageId)
                       ? ` (${selectedIds.length})`
                       : ""}
                   </div>
-                  <div className="wm-context-submenu" role="menu">
+                  <div className="absolute left-full top-0 z-50 hidden min-w-48 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-1 shadow-xl group-hover:block dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" role="menu">
                     {FLAG_COLORS.map((color) => (
                       <div
                         key={color}
-                        className="wm-context-item"
+                        className="flex min-h-10 cursor-pointer items-center rounded-md px-3 py-2 text-body-sm text-light-on-surface hover:bg-light-surface-container dark:text-dark-on-surface dark:hover:bg-dark-surface-container"
                         role="menuitem"
                         onMouseDown={(e) => {
                           e.preventDefault();
@@ -275,9 +275,9 @@ export function InboxActionMenus({ model }: { model: InboxControllerModel }) {
                         {flagLabel(color)}
                       </div>
                     ))}
-                    <div className="wm-context-separator" />
+                    <div className="my-1 border-t border-light-outline-variant dark:border-dark-outline-variant" />
                     <div
-                      className="wm-context-item"
+                      className="flex min-h-10 cursor-pointer items-center rounded-md px-3 py-2 text-body-sm text-light-on-surface hover:bg-light-surface-container dark:text-dark-on-surface dark:hover:bg-dark-surface-container"
                       role="menuitem"
                       onMouseDown={(e) => {
                         e.preventDefault();
@@ -300,10 +300,10 @@ export function InboxActionMenus({ model }: { model: InboxControllerModel }) {
               </>
             )}
 
-            <div className="wm-context-separator" />
+            <div className="my-1 border-t border-light-outline-variant dark:border-dark-outline-variant" />
 
             <div
-              className="wm-context-item"
+              className="flex min-h-10 cursor-pointer items-center rounded-md px-3 py-2 text-body-sm text-light-on-surface hover:bg-light-surface-container dark:text-dark-on-surface dark:hover:bg-dark-surface-container"
               role="menuitem"
               onClick={() => {
                 setContextMenu(null);

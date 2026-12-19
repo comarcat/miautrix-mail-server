@@ -36,6 +36,8 @@ type TopBarProps = {
   onSearchQueryChange: (query: string) => void;
   pwa: PwaStatus;
   showMobileHeader: boolean;
+  mobileInboxFilter: "all" | "unread" | "attachments" | "flagged";
+  onMobileInboxFilterChange: (filter: "all" | "unread" | "attachments" | "flagged") => void;
 };
 
 function AccountMenu({
@@ -100,9 +102,16 @@ export function TopBar(props: TopBarProps) {
     onSearchQueryChange,
     pwa,
     showMobileHeader,
+      mobileInboxFilter,
+      onMobileInboxFilterChange,
   } = props;
-  const { t, theme, setTheme } = useI18n();
-  const [menuOpen, setMenuOpen] = useState<"none" | "account" | "pwa">("none");
+  const { t, theme, setTheme, language } = useI18n();
+  const mobileFilterChips: Array<[TopBarProps["mobileInboxFilter"], string]> = language === "es"
+    ? [["all", "Todos"], ["unread", "No leídos"], ["attachments", "Adjuntos"], ["flagged", "Banderas"]]
+    : [["all", "All"], ["unread", "Unread"], ["attachments", "Attachments"], ["flagged", "Flagged"]];
+  const mockInstallScreen = import.meta.env.DEV && new URLSearchParams(window.location.search).get("screen") === "27";
+  const [menuOpen, setMenuOpen] = useState<"none" | "account" | "pwa">(() => mockInstallScreen && window.innerWidth >= 768 ? "pwa" : "none");
+  const [mobilePwaOpen, setMobilePwaOpen] = useState(() => mockInstallScreen && window.innerWidth < 768);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const active = (tab: ShellTab) =>
     activeTab === tab || (tab === "inbox" && activeTab === "compose");
@@ -246,7 +255,7 @@ export function TopBar(props: TopBarProps) {
         </div>
       </header>
 
-      {showMobileHeader && <header className="sticky top-0 z-20 flex shrink-0 flex-col gap-gutter-sm border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest md:hidden">
+      {showMobileHeader && <header className="sticky top-0 z-20 flex h-[92px] shrink-0 flex-col justify-between border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest md:hidden">
         <div className="flex items-center justify-between gap-gutter-sm">
           <div className="flex min-w-0 items-center gap-gutter-sm">
             <button
@@ -280,7 +289,18 @@ export function TopBar(props: TopBarProps) {
             >
               <icons.search size={20} />
             </button>
-            <div className="relative">
+            {pwa.show && <>
+              <button
+                type="button"
+                aria-label={t("pwa.installTitle")}
+                onClick={() => setMobilePwaOpen(true)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded hover:bg-light-surface-container-low"
+              >
+                <icons.install_desktop size={19} />
+              </button>
+              {mobilePwaOpen && <PwaInstallPrompt presentation="sheet" installPrompt={pwa.prompt} ios={pwa.ios} onInstall={pwa.install} onDismiss={() => { setMobilePwaOpen(false); pwa.dismiss(); }} />}
+            </>}
+            <div className="relative md:hidden">
               <button
                 type="button"
                 aria-label={t("nav.account")}
@@ -298,6 +318,7 @@ export function TopBar(props: TopBarProps) {
             </div>
           </div>
         </div>
+        <nav className="flex h-6 items-center gap-gutter-sm overflow-x-auto" role="tablist" aria-label={language === "es" ? "Filtros rápidos" : "Quick filters"}>{mobileFilterChips.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={mobileInboxFilter === key} onClick={() => onMobileInboxFilterChange(key)} className={`h-6 shrink-0 rounded-full px-gutter-md py-gutter-xs font-label text-label-md ${mobileInboxFilter === key ? "bg-light-primary-container text-light-on-primary dark:bg-dark-primary-container dark:text-dark-primary" : "bg-light-surface-container-high text-light-on-surface-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface-variant"}`}>{label}</button>)}</nav>
         {mobileSearchOpen && <div className="pb-gutter-xs">{search}</div>}
       </header>}
     </>

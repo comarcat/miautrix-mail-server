@@ -28,6 +28,17 @@ describe('ContactsView', () => {
     expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument();
   });
 
+  it('groups contacts by initial and provides a mobile detail back action', () => {
+    renderContacts();
+    expect(screen.getByRole('heading', { name: 'A', level: 2 })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /directory/i }));
+    expect(screen.getByRole('heading', { name: 'C', level: 2 })).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: /casey quinn/i })[0]);
+    expect(screen.getByRole('button', { name: /back to contacts/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /back to contacts/i }));
+    expect(screen.getByRole('heading', { name: 'C', level: 2 })).toBeInTheDocument();
+  });
+
   it('creates a personal contact through the existing API', async () => {
     vi.spyOn(webmailClient, 'createContact').mockResolvedValue({ data: { ...alex, id: 'created-1' } });
     vi.spyOn(webmailClient, 'getContacts').mockResolvedValue({ data: [alex, casey] });
@@ -51,7 +62,7 @@ describe('ContactsView', () => {
     renderContacts([alex, editableCasey]);
     fireEvent.click(screen.getByRole('tab', { name: /directory/i }));
     fireEvent.click(screen.getAllByRole('button', { name: /casey quinn/i })[0]);
-    fireEvent.click(screen.getByRole('button', { name: /edit contact/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /edit contact/i })[0]);
     const dialog = await screen.findByRole('dialog', { name: /edit contact/i });
     fireEvent.change(within(dialog).getByLabelText(/organization/i), { target: { value: 'Miautrix Labs' } });
     fireEvent.click(within(dialog).getByRole('button', { name: /save changes|guardar cambios/i }));
@@ -62,7 +73,7 @@ describe('ContactsView', () => {
     const remove = vi.spyOn(webmailClient, 'deleteContact').mockResolvedValue();
     vi.spyOn(webmailClient, 'getContacts').mockResolvedValue({ data: [casey] });
     renderContacts();
-    fireEvent.click(screen.getByRole('button', { name: /delete|eliminar/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /delete|eliminar/i })[0]);
     const confirm = await screen.findByRole('dialog', { name: /delete contact|eliminar contacto/i });
     expect(remove).not.toHaveBeenCalled();
     fireEvent.click(within(confirm).getByRole('button', { name: /delete|eliminar/i }));

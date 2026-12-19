@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { ArrowLeft, Download, Eye, FileImage, FileText, Forward, Reply, ReplyAll } from "lucide-react";
+import { useEffect, useState } from "react";
 import type { EmailMessage } from "../../types";
 import { SanitizedMessageBody } from "../SanitizedMessageBody";
 import { webmailClient } from "../WebmailApiClient";
@@ -7,126 +6,90 @@ import { buildBodyFallbackHtml, hydrateMessageDetail } from "./helpers";
 import { AttachmentViewer } from "./AttachmentViewer";
 import { isPreviewableAttachment } from "./attachmentTypes";
 import { useI18n } from "../../i18n";
+import { mailIcons as icons } from "../ui/icons";
 
 export interface ReadingPaneProps {
-  displayedMessage: EmailMessage | null;
-  isLoadingDetail: boolean;
-  onReplyMessage: (message: EmailMessage) => void;
-  onReplyAllMessage: (message: EmailMessage) => void;
-  onForwardMessage: (message: EmailMessage) => void;
-  onMobileBack: () => void;
-  canWrite: boolean;
+  displayedMessage: EmailMessage | null; isLoadingDetail: boolean;
+  onReplyMessage: (message: EmailMessage) => void; onReplyAllMessage: (message: EmailMessage) => void;
+  onForwardMessage: (message: EmailMessage) => void; onMobileBack: () => void;
+  mobileReadingOpen?: boolean; canWrite: boolean; onArchive: () => void; onDelete: () => void;
+  onMoveToSpam: (messageId: string) => void;
 }
+function initials(name: string, email: string) { return (name || email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase(); }
+function formatMessageTime(value: string, language: "en" | "es") { const date = new Date(value); return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat(language, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(date); }
+function formatMessageClock(value: string, language: "en" | "es") { const date = new Date(value); return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat(language, { hour: "2-digit", minute: "2-digit" }).format(date); }
+function formatAttachmentSize(bytes: number) { return bytes >= 1_000_000 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`; }
 
-function initials(name: string, email: string) {
-  return (name || email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
-}
-
-function formatMessageTime(value: string, language: "en" | "es") {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(language, { hour: "2-digit", minute: "2-digit" }).format(date);
-}
-
-export function ReadingPane({
-  displayedMessage,
-  isLoadingDetail,
-  onReplyMessage,
-  onReplyAllMessage,
-  onForwardMessage,
-  onMobileBack,
-  canWrite,
-}: ReadingPaneProps) {
+export function ReadingPane({ displayedMessage, isLoadingDetail, onReplyMessage, onReplyAllMessage, onForwardMessage, onMobileBack, mobileReadingOpen = false, canWrite, onArchive, onDelete, onMoveToSpam }: ReadingPaneProps) {
   const { t, language } = useI18n();
   const [viewerAttachmentId, setViewerAttachmentId] = useState<string | null>(null);
-  const viewerAttachment = displayedMessage?.attachments.find((attachment) => attachment.id === viewerAttachmentId) ?? null;
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [expandedReading, setExpandedReading] = useState(false);
+  const [autoPreviewDismissed, setAutoPreviewDismissed] = useState(false);
+  const previewId = autoPreviewDismissed ? null : viewerAttachmentId;
+  const viewerAttachment = displayedMessage?.attachments.find((attachment) => attachment.id === previewId) ?? null;
 
-  if (!displayedMessage) {
-    return <main id="wm-print-email" className="reading-col !min-w-0 !flex-1 !overflow-y-auto !bg-light-surface dark:!bg-dark-surface !p-gutter-lg" aria-label={t("mail.readingPane")}>
-      <div className="flex h-full items-center justify-center text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("mail.selectMessage")}</div>
-    </main>;
-  }
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    let unsubscribe: (() => void) | undefined;
+    let cancelled = false;
+    void import("../../dev/mailScreenInitializer").then(({ subscribeMailScreenSeed }) => {
+      if (cancelled) return;
+      unsubscribe = subscribeMailScreenSeed((seed) => {
+        if (seed.attachmentId !== undefined) setViewerAttachmentId(seed.attachmentId);
+      });
+    });
+    return () => { cancelled = true; unsubscribe?.(); };
+  }, []);
+
+  if (!displayedMessage) return <main id="mail-reading-pane" className="hidden min-h-0 min-w-0 flex-1 bg-light-surface-container-lowest md:flex" aria-label={t("mail.readingPane")}><div className="m-auto text-body-md text-light-on-surface-variant">{t("mail.selectMessage")}</div></main>;
 
   const reply = async (action: (message: EmailMessage) => void) => action(await hydrateMessageDetail(displayedMessage));
   const checks = displayedMessage.securityChecks;
-  const hasCheck = (key: "spfPass" | "dkimPass" | "dmarcPass") => typeof checks?.[key] === "boolean";
-  const recipients = [
-    displayedMessage.to.length ? `${t("mail.to")} ${displayedMessage.to.map((item) => item.email).join(", ")}` : "",
-    displayedMessage.cc?.length ? `${t("mail.cc")} ${displayedMessage.cc.map((item) => item.email).join(", ")}` : "",
-    displayedMessage.bcc?.length ? `${t("mail.bcc")} ${displayedMessage.bcc.map((item) => item.email).join(", ")}` : "",
-  ].filter(Boolean);
-
-  return (
-    <main id="wm-print-email" className="reading-col !min-w-0 !flex-1 !overflow-y-auto !bg-light-surface dark:!bg-dark-surface !p-gutter-md md:!p-gutter-lg" aria-label={t("mail.readingPane")}>
-      <header className="mb-gutter-lg border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-lg">
-        <div className="mb-gutter-md flex items-center justify-between gap-gutter-md">
-          <button type="button" className="wm-mobile-back inline-flex items-center gap-gutter-xs rounded px-gutter-sm py-gutter-xs text-body-md text-light-on-surface dark:text-dark-on-surface" onClick={onMobileBack}>
-            <ArrowLeft aria-hidden="true" size={18} />{t("mail.backToMessages")}
-          </button>
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-gutter-xs">
-            <button type="button" className="inline-flex min-h-9 items-center gap-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant px-gutter-sm text-label-md text-light-on-surface dark:text-dark-on-surface disabled:cursor-not-allowed disabled:opacity-50" disabled={!canWrite} onClick={() => void reply(onReplyMessage)}>
-              <Reply size={16} aria-hidden="true" />{t("mail.reply")}
-            </button>
-            <button type="button" className="inline-flex min-h-9 items-center gap-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant px-gutter-sm text-label-md text-light-on-surface dark:text-dark-on-surface disabled:cursor-not-allowed disabled:opacity-50" disabled={!canWrite} onClick={() => void reply(onReplyAllMessage)}>
-              <ReplyAll size={16} aria-hidden="true" />{t("mail.replyAll")}
-            </button>
-            <button type="button" className="inline-flex min-h-9 items-center gap-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant px-gutter-sm text-label-md text-light-on-surface dark:text-dark-on-surface disabled:cursor-not-allowed disabled:opacity-50" disabled={!canWrite} onClick={() => void reply(onForwardMessage)}>
-              <Forward size={16} aria-hidden="true" />{t("mail.forward")}
-            </button>
-          </div>
+  const authPassed = checks?.spfPass === true && checks?.dkimPass === true && checks?.dmarcPass === true;
+  const authKnown = typeof checks?.spfPass === "boolean" || typeof checks?.dkimPass === "boolean" || typeof checks?.dmarcPass === "boolean";
+  const recipientNames = [...displayedMessage.to, ...(displayedMessage.cc ?? []), ...(displayedMessage.bcc ?? [])].map((person) => person.name || person.email.split("@")[0]).filter(Boolean);
+  const icsAttachment = displayedMessage.attachments.find((attachment) => attachment.contentType.toLowerCase().includes("calendar") || attachment.name.toLowerCase().endsWith(".ics"));
+  const inviteHeader = /content-type:\s*text\/calendar|method=request|x-calendar-invite/i.test(displayedMessage.rawHeaders ?? "");
+  const calendarInvite = Boolean(icsAttachment || inviteHeader);
+  const calendarTitle = displayedMessage.rawHeaders?.match(/X-Calendar-Title:\s*(.+)/i)?.[1] ?? icsAttachment?.name ?? displayedMessage.subject;
+  const calendarTime = displayedMessage.rawHeaders?.match(/X-Calendar-Date:\s*(.+)/i)?.[1] ?? formatMessageTime(displayedMessage.receivedAt, language);
+  const calendarTimeMobile = calendarTime.replace(/\s+2026\b/, "").split(" · Sala")[0];
+  const spamScore = checks?.spamScore ?? Number(displayedMessage.rawHeaders?.match(/X-Spam-Score:\s*([\d.]+)/i)?.[1] ?? 0);
+  const showSpamStrip = spamScore >= 5;
+  const headerButtons = <>
+    <button type="button" aria-label={t("mail.calendarInvite")} className="inline-flex h-9 w-9 items-center justify-center rounded text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container"><icons.calendar size={18}/></button>
+    <button type="button" aria-label={t("mail.archive")} disabled={!canWrite} onClick={onArchive} className="inline-flex h-9 w-9 items-center justify-center rounded text-light-on-surface-variant hover:bg-light-surface-container disabled:opacity-40 dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container"><icons.archive size={18}/></button>
+    <button type="button" aria-label={t("mail.delete")} disabled={!canWrite} onClick={onDelete} className="inline-flex h-9 w-9 items-center justify-center rounded text-light-on-surface-variant hover:bg-light-surface-container disabled:opacity-40 dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container"><icons.delete size={18}/></button>
+    <button type="button" aria-label={t("common.moreOptions")} className="inline-flex h-9 w-9 items-center justify-center rounded text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container"><icons.more size={18}/></button>
+  </>;
+  const spamStrip = showSpamStrip && <div role="alert" className="flex min-h-10 items-center justify-between gap-gutter-md rounded border border-light-flag-amber/30 bg-light-flag-amber-container px-gutter-md py-gutter-xs dark:border-dark-flag-amber/30 dark:bg-dark-flag-amber-container md:min-h-[54px]"><span className="hidden min-w-0 flex-1 font-body text-body-sm text-light-on-flag-amber-container dark:text-dark-on-flag-amber-container md:block"><strong>{t("mail.spamWarningTitle")}:</strong> {t("mail.spamScore", { score: spamScore.toFixed(1) })}</span><span className="min-w-0 flex-1 font-body text-body-sm text-light-on-flag-amber-container dark:text-dark-on-flag-amber-container md:hidden"><strong>Spam Suspect:</strong> {t("mail.spamScoreMobile", { score: spamScore.toFixed(1) })}</span><div className="flex shrink-0 items-center gap-gutter-sm"><button type="button" disabled={!canWrite} onClick={() => onMoveToSpam(displayedMessage.id)} className="whitespace-nowrap rounded bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-label text-label-sm text-light-error disabled:opacity-40 dark:bg-dark-surface-container dark:text-dark-error"><span className="md:hidden">{t("mail.moveToSpamShort")}</span><span className="hidden md:inline">{t("mail.moveToSpam")}</span></button><button type="button" disabled className="hidden whitespace-nowrap font-label text-label-sm text-light-on-flag-amber-container hover:underline disabled:opacity-50 dark:text-dark-on-flag-amber-container md:inline">{t("mail.notSpam")}</button></div></div>;
+  const inviteCard = calendarInvite && <section className="flex min-h-[104px] flex-col justify-center gap-gutter-sm rounded-md border border-light-outline-variant bg-light-surface-container-low p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low"><div className="flex min-w-0 items-start gap-gutter-md"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-light-primary-container text-light-on-primary"><icons.calendar size={20}/></div><div className="flex min-w-0 flex-col gap-gutter-xs"><span className="truncate font-body text-title-sm text-light-on-surface dark:text-dark-on-surface">{calendarTitle}</span><span className="hidden font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant md:inline">{calendarTime}</span><span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant md:hidden">{calendarTimeMobile}</span></div></div><div className="flex justify-start gap-gutter-xs md:pl-12">{[t("mail.accept"), t("mail.tentative"), t("mail.decline")].map((label, index) => <button key={label} type="button" disabled className={`flex-1 whitespace-nowrap rounded px-gutter-md py-gutter-xs font-label text-label-sm disabled:opacity-50 md:flex-none ${index === 0 ? "bg-light-secondary text-light-on-secondary" : "border border-light-outline-variant bg-light-surface-container-lowest dark:border-dark-outline-variant dark:bg-dark-surface-container"}`}>{label}</button>)}</div></section>;
+  return <main id="mail-reading-pane" aria-label={t("mail.readingPane")} className={`${expandedReading ? "fixed inset-0 z-40" : "relative"} ${mobileReadingOpen ? "flex" : "hidden"} min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-light-surface-container-lowest dark:bg-dark-surface-container md:flex`}>
+    <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center justify-between border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest md:hidden">
+      <div className="flex min-w-0 items-center gap-gutter-sm"><button type="button" aria-label={t("mail.backToMessages")} onClick={onMobileBack} className="inline-flex h-9 w-9 items-center justify-center rounded text-light-on-surface dark:text-dark-on-surface"><icons.back size={20}/></button><span className="truncate font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("mail.threadCount", { count: displayedMessage.threadCount ?? 1 })}</span></div>
+      <div className="flex shrink-0 items-center gap-gutter-xs">{headerButtons}</div>
+    </header>
+    <div className="hidden h-14 shrink-0 items-center justify-between gap-gutter-md border-b border-light-outline-variant px-gutter-xl dark:border-dark-outline-variant md:flex">
+      <div className="flex items-center gap-gutter-sm">
+        <button type="button" disabled={!canWrite} onClick={() => void reply(onReplyMessage)} className="inline-flex shrink-0 items-center gap-gutter-xs whitespace-nowrap rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-label text-label-sm hover:bg-light-surface-container-low disabled:opacity-40 dark:border-dark-outline-variant dark:bg-dark-surface-container dark:hover:bg-dark-surface-container-high"><icons.reply size={15}/>{t("mail.reply")}</button>
+        <button type="button" disabled={!canWrite} onClick={() => void reply(onReplyAllMessage)} className="inline-flex shrink-0 items-center gap-gutter-xs whitespace-nowrap rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-label text-label-sm hover:bg-light-surface-container-low disabled:opacity-40 dark:border-dark-outline-variant dark:bg-dark-surface-container dark:hover:bg-dark-surface-container-high"><icons.replyAll size={15}/>{t("mail.replyAll")}</button>
+        <button type="button" disabled={!canWrite} onClick={() => void reply(onForwardMessage)} className="inline-flex shrink-0 items-center gap-gutter-xs whitespace-nowrap rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-label text-label-sm hover:bg-light-surface-container-low disabled:opacity-40 dark:border-dark-outline-variant dark:bg-dark-surface-container dark:hover:bg-dark-surface-container-high"><icons.forward size={15}/>{t("mail.forward")}</button>
+      </div>
+      <div className="flex shrink-0 items-center gap-gutter-xs"><button type="button" aria-label={t("mail.print")} className="inline-flex h-8 w-8 items-center justify-center rounded text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container"><icons.print size={16}/></button><button type="button" aria-label={t("common.expand")} aria-pressed={expandedReading} onClick={() => setExpandedReading((expanded) => !expanded)} className="inline-flex h-8 w-8 items-center justify-center rounded text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container"><icons.expand size={16}/></button><div className="relative"><button type="button" aria-label={t("common.moreOptions")} aria-expanded={moreMenuOpen} onClick={() => setMoreMenuOpen((open) => !open)} className="inline-flex h-8 w-8 items-center justify-center rounded text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container"><icons.more size={16}/></button>{moreMenuOpen && <div className="absolute right-0 top-full z-30 mt-1 flex min-w-44 flex-col rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-xs shadow-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest"><button type="button" onClick={() => setMoreMenuOpen(false)} className="flex items-center gap-gutter-sm rounded px-gutter-sm py-gutter-xs text-left text-body-sm hover:bg-light-surface-container dark:hover:bg-dark-surface-container"><icons.calendar size={16}/>{t("mail.calendarInvite")}</button><button type="button" disabled={!canWrite} onClick={() => { onArchive(); setMoreMenuOpen(false); }} className="flex items-center gap-gutter-sm rounded px-gutter-sm py-gutter-xs text-left text-body-sm disabled:opacity-40 hover:bg-light-surface-container dark:hover:bg-dark-surface-container"><icons.archive size={16}/>{t("mail.archive")}</button><button type="button" disabled={!canWrite} onClick={() => { onDelete(); setMoreMenuOpen(false); }} className="flex items-center gap-gutter-sm rounded px-gutter-sm py-gutter-xs text-left text-body-sm disabled:opacity-40 hover:bg-light-surface-container dark:hover:bg-dark-surface-container"><icons.delete size={16}/>{t("mail.delete")}</button></div>}</div></div>
+    </div>
+    <div className="min-h-0 flex-1 overflow-y-auto px-4 py-gutter-md md:px-6 md:pb-gutter-xl md:pt-7">
+      <div className="flex max-w-3xl flex-col gap-3 md:gap-4">
+        <div className="flex flex-col gap-gutter-sm"><div className="flex items-start justify-between gap-gutter-md"><h1 className="m-0 font-headline text-title-lg text-light-primary dark:text-dark-primary md:text-headline-md md:text-balance">{displayedMessage.subject || t("mail.noSubject")}</h1><span className="hidden shrink-0 items-center gap-gutter-xs rounded-full bg-light-surface-container px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:bg-dark-surface-container dark:text-dark-on-surface-variant md:inline-flex"><icons.forum size={15}/>{t("mail.threadCount", { count: displayedMessage.threadCount ?? 1 })}</span></div>
+          {authKnown && <span role="status" className="inline-flex w-fit items-center gap-gutter-xs rounded-full bg-light-secondary-container px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container"><icons.shieldCheck size={15}/>{`SPF: ${checks?.spfPass ? t("mail.pass") : t("mail.fail")} · DKIM: ${checks?.dkimPass ? t("mail.pass") : t("mail.fail")} · DMARC: ${checks?.dmarcPass ? t("mail.pass") : t("mail.fail")}`}</span>}
+          {authKnown && <span className="sr-only">{authPassed ? t("mail.authenticationPassed") : t("mail.authenticationResults")}</span>}
         </div>
-
-        <h1 className="!m-0 !mb-gutter-md !font-headline !text-headline-lg !font-semibold !tracking-normal !text-light-primary dark:!text-dark-primary">{displayedMessage.subject || t("mail.noSubject")}</h1>
-        <div className="flex min-w-0 items-start gap-gutter-sm">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-light-primary-container font-label text-label-md text-light-on-primary dark:bg-dark-primary-container dark:text-dark-primary">
-            {initials(displayedMessage.from.name, displayedMessage.from.email)}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-baseline gap-x-gutter-xs gap-y-0 text-title-sm text-light-on-surface dark:text-dark-on-surface">
-              <strong>{displayedMessage.from.name || displayedMessage.from.email}</strong>
-              {displayedMessage.from.name && <span className="break-all text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">&lt;{displayedMessage.from.email}&gt;</span>}
-            </div>
-            {recipients.map((recipient) => <p key={recipient} className="break-words text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{recipient}</p>)}
-          </div>
-          <time className="shrink-0 font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" dateTime={displayedMessage.receivedAt}>{formatMessageTime(displayedMessage.receivedAt, language)}</time>
-        </div>
-
-        {(hasCheck("spfPass") || hasCheck("dkimPass") || hasCheck("dmarcPass")) && (
-          <div className="mt-gutter-md flex flex-wrap gap-gutter-xs" aria-label={t("mail.authenticationResults")}>
-            {hasCheck("spfPass") && <span className={`rounded-full px-gutter-sm py-gutter-xs text-label-sm ${checks?.spfPass === true ? "bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container" : "bg-light-error-container text-light-on-error-container dark:bg-dark-error-container dark:text-dark-on-error-container"}`}>SPF: {checks?.spfPass === true ? t("mail.pass") : t("mail.fail")}</span>}
-            {hasCheck("dkimPass") && <span className={`rounded-full px-gutter-sm py-gutter-xs text-label-sm ${checks?.dkimPass === true ? "bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container" : "bg-light-error-container text-light-on-error-container dark:bg-dark-error-container dark:text-dark-on-error-container"}`}>DKIM: {checks?.dkimPass === true ? t("mail.pass") : t("mail.fail")}</span>}
-            {hasCheck("dmarcPass") && <span className={`rounded-full px-gutter-sm py-gutter-xs text-label-sm ${checks?.dmarcPass === true ? "bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container" : "bg-light-error-container text-light-on-error-container dark:bg-dark-error-container dark:text-dark-on-error-container"}`}>DMARC: {checks?.dmarcPass === true ? t("mail.pass") : t("mail.fail")}</span>}
-          </div>
-        )}
-      </header>
-
-      {displayedMessage.attachments.length > 0 && (
-        <section className="mb-gutter-lg border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-lg" aria-label={t("mail.attachmentsCount", { count: displayedMessage.attachments.length })}>
-          <h2 className="!mb-gutter-sm !text-title-sm !font-semibold !text-light-on-surface dark:!text-dark-on-surface">{t("mail.attachmentsCount", { count: displayedMessage.attachments.length })}</h2>
-          <ul className="grid grid-cols-1 gap-gutter-sm sm:grid-cols-2">
-            {displayedMessage.attachments.map((attachment) => {
-              const previewable = isPreviewableAttachment(attachment);
-              const Icon = attachment.contentType.toLowerCase().startsWith("image/") ? FileImage : FileText;
-              const path = attachment.blobId || `/api/v1/messages/${displayedMessage.id}/attachments/${attachment.id}`;
-              return <li key={attachment.id} className="flex min-w-0 items-center gap-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low p-gutter-sm">
-                <Icon aria-hidden="true" size={20} className="shrink-0 text-light-primary dark:text-dark-primary" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-body-sm font-semibold text-light-on-surface dark:text-dark-on-surface" title={attachment.name}>{attachment.name}</p>
-                  <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{(attachment.size / 1024).toFixed(0)} KB · {attachment.contentType}</p>
-                </div>
-                {previewable ? <button type="button" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded text-light-primary hover:bg-light-surface-container dark:text-dark-primary dark:hover:bg-dark-surface-container" aria-label={`${t("mail.preview")} ${attachment.name}`} onClick={() => setViewerAttachmentId(attachment.id)}><Eye size={18} /></button>
-                  : <button type="button" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded text-light-primary hover:bg-light-surface-container dark:text-dark-primary dark:hover:bg-dark-surface-container" aria-label={`${t("mail.download")} ${attachment.name}`} onClick={() => void webmailClient.downloadAttachment(path, attachment.name)}><Download size={18} /></button>}
-              </li>;
-            })}
-          </ul>
-        </section>
-      )}
-
-      {isLoadingDetail ? <div className="py-gutter-lg text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-live="polite">{t("mail.loadingMessage")}</div>
-        : displayedMessage.bodyHtml ? <div className="reading-body !min-w-0 !bg-transparent"><SanitizedMessageBody key={displayedMessage.id} htmlContent={displayedMessage.bodyHtml} /></div>
-          : <div className="reading-body !min-w-0 !bg-transparent" dangerouslySetInnerHTML={{ __html: buildBodyFallbackHtml(displayedMessage.bodyText) }} />}
-
-      {viewerAttachment && <AttachmentViewer message={displayedMessage} attachment={viewerAttachment} onClose={() => setViewerAttachmentId(null)} onSelect={(next) => setViewerAttachmentId(next.id)} />}
-    </main>
-  );
+        <div className="flex items-start justify-between gap-gutter-md border-b border-light-outline-variant pb-gutter-md dark:border-dark-outline-variant"><div className="flex min-w-0 items-start gap-gutter-md"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-light-primary-container font-label text-label-lg text-light-on-primary dark:bg-dark-primary-container dark:text-dark-primary">{initials(displayedMessage.from.name, displayedMessage.from.email)}</div><div className="min-w-0"><div className="flex flex-wrap items-baseline gap-gutter-sm"><span className="block truncate font-body text-title-sm text-light-on-surface dark:text-dark-on-surface">{displayedMessage.from.name || displayedMessage.from.email}</span><span className="hidden font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant md:inline">&lt;{displayedMessage.from.email}&gt;</span></div><div className="flex flex-wrap items-center gap-gutter-xs text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"><span>{t("mail.to")} </span><span className="sr-only">{displayedMessage.to.map((person) => person.email).join(", ")}</span><span className="text-light-on-surface dark:text-dark-on-surface md:hidden">{recipientNames.slice(0, 2).join(", ")}</span><span className="hidden text-light-on-surface dark:text-dark-on-surface md:inline">{recipientNames.slice(0, 3).join(", ")}</span>{recipientNames.length > 2 && <span className="rounded bg-light-surface-container-low px-gutter-xs font-label text-label-sm dark:bg-dark-surface-container-low">+{recipientNames.length - (recipientNames.length > 3 ? 3 : 2)}</span>}</div></div></div><time className="shrink-0 font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant"><span className="hidden md:inline">{formatMessageTime(displayedMessage.receivedAt, language)}</span><span className="md:hidden">{formatMessageClock(displayedMessage.receivedAt, language)}</span></time></div>
+        <div className="flex max-w-prose flex-col font-body text-body-lg text-light-on-surface dark:text-dark-on-surface">{isLoadingDetail ? <span aria-live="polite">{t("mail.loadingMessage")}</span> : displayedMessage.bodyHtml ? <SanitizedMessageBody key={displayedMessage.id} htmlContent={displayedMessage.bodyHtml} beforeBody={<>{spamStrip}{inviteCard}</>}/> : <>{spamStrip}{inviteCard}<div className="font-body" dangerouslySetInnerHTML={{ __html: buildBodyFallbackHtml(displayedMessage.bodyText) }}/></>}</div>
+        {displayedMessage.attachments.length > 0 && <section className="flex flex-col gap-gutter-sm border-t border-light-outline-variant pt-gutter-md dark:border-dark-outline-variant"><span className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("mail.attachmentsCount", { count: displayedMessage.attachments.length })}</span><ul className="grid grid-cols-1 gap-gutter-md sm:grid-cols-2">{displayedMessage.attachments.map((attachment) => <li key={attachment.id} className="flex min-w-0 items-center justify-between gap-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-low p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low"><div className="flex min-w-0 items-center gap-gutter-sm"><span className={`shrink-0 ${attachment.contentType.toLowerCase().includes("pdf") ? "text-light-error" : "text-light-primary"}`}><icons.pdf size={20}/></span><div className="flex min-w-0 flex-col"><span className="truncate font-body text-title-sm text-light-on-surface dark:text-dark-on-surface">{attachment.name}</span><span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{formatAttachmentSize(attachment.size)}</span></div></div><div className="flex shrink-0 items-center gap-gutter-xs">{isPreviewableAttachment(attachment) && <button type="button" aria-label={`${t("mail.preview")} ${attachment.name}`} onClick={() => setViewerAttachmentId(attachment.id)} className="inline-flex h-8 w-8 items-center justify-center rounded text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container"><icons.preview size={17}/></button>}<button type="button" aria-label={`${t("mail.download")} ${attachment.name}`} onClick={() => void webmailClient.downloadAttachment(attachment.blobId || `/api/v1/messages/${displayedMessage.id}/attachments/${attachment.id}`, attachment.name)} className="inline-flex h-8 w-8 items-center justify-center rounded text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container"><icons.download size={17}/></button></div></li>)}</ul></section>}
+      </div>
+    </div>
+    <footer className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-between gap-gutter-sm border-t border-light-outline-variant bg-light-surface-container-lowest px-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest md:hidden"><button type="button" disabled={!canWrite} onClick={() => void reply(onReplyAllMessage)} className="inline-flex flex-1 items-center justify-center gap-gutter-xs rounded bg-light-secondary py-gutter-sm font-label text-label-md text-light-on-secondary disabled:opacity-40"><icons.replyAll size={17}/>{t("mail.replyAll")}</button><button type="button" disabled={!canWrite} onClick={() => void reply(onReplyMessage)} className="inline-flex items-center justify-center gap-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-md py-gutter-sm font-label text-label-md disabled:opacity-40 dark:border-dark-outline-variant dark:bg-dark-surface-container-low"><icons.reply size={17}/>{t("mail.reply")}</button><button type="button" aria-label={t("mail.forward")} disabled={!canWrite} onClick={() => void reply(onForwardMessage)} className="inline-flex h-10 w-10 items-center justify-center rounded border border-light-outline-variant bg-light-surface-container-low disabled:opacity-40 dark:border-dark-outline-variant dark:bg-dark-surface-container-low"><icons.forward size={18}/></button></footer>
+    {viewerAttachment && <AttachmentViewer message={displayedMessage} attachment={viewerAttachment} onClose={() => { setViewerAttachmentId(null); setAutoPreviewDismissed(true); }} onSelect={(next) => setViewerAttachmentId(next.id)}/>}
+  </main>;
 }
