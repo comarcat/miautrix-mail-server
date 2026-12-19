@@ -3,7 +3,7 @@ import { Archive, ChevronRight, Folder, FolderOpen, FolderPlus, Inbox, LockKeyho
 import type { Mailbox } from "../../types";
 import { useI18n } from "../../i18n";
 import { webmailClient } from "../WebmailApiClient";
-import { ConfirmDialog } from "../ui";
+import { ConfirmDialog, Select } from "../ui";
 
 type Props = { mailboxId: string };
 const systemRoles = new Set(["inbox", "sent", "drafts", "archive", "junk", "trash"]);
@@ -52,9 +52,9 @@ export function FolderSettings({ mailboxId }: Props) {
         {editingId !== folder.id && <div className="flex shrink-0 items-center gap-gutter-xs opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
           <button aria-label={`${t("settings.rename")} ${folder.name}`} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded px-gutter-sm text-light-on-surface-variant hover:bg-light-surface-container-low dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-low" type="button" onClick={() => { setEditingId(folder.id); setEditingName(folder.name); }}><Pencil className="size-4" /></button>
           <label className="sr-only" htmlFor={`parent-${folder.id}`}>{t("settings.moveFolder", { name: folder.name })}</label>
-          <select id={`parent-${folder.id}`} aria-label={t("settings.moveFolder", { name: folder.name })} className="max-w-36 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs text-body-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" value={folder.parentId ?? ""} onChange={event => void act(() => webmailClient.updateFolderParent(mailboxId, folder.id, event.target.value || null))}>
+          <Select id={`parent-${folder.id}`} aria-label={t("settings.moveFolder", { name: folder.name })} className="max-w-36" value={folder.parentId ?? ""} onChange={event => void act(() => webmailClient.updateFolderParent(mailboxId, folder.id, event.target.value || null))}>
             <option value="">{t("settings.rootFolder")}</option>{folders.filter(item => item.id !== folder.id && !systemRoles.has(item.role)).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
+          </Select>
           <button aria-label={`${t("settings.delete")} ${folder.name}`} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded px-gutter-sm text-light-error hover:bg-light-error-container/40 dark:text-dark-error dark:hover:bg-dark-error-container/40" type="button" onClick={() => setDeleteTarget(folder)}><Trash2 className="size-4" /></button>
         </div>}
       </div>
@@ -70,7 +70,7 @@ export function FolderSettings({ mailboxId }: Props) {
       {error && <div role="alert" className="rounded border border-light-error/40 bg-light-error-container/40 p-gutter-md text-light-on-error-container dark:border-dark-error/40 dark:bg-dark-error-container/40 dark:text-dark-error">{error}</div>}
       {showCreate && <form className="flex flex-wrap items-end gap-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-low p-gutter-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-low" onSubmit={event => { event.preventDefault(); void act(() => webmailClient.createFolder(mailboxId, name.trim(), parentId || null)).then(() => { setName(""); setParentId(""); setShowCreate(false); }); }}>
         <label className="grid min-w-48 flex-1 gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("settings.newFolder")}<input className="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm text-body-md text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface" value={name} onChange={event => setName(event.target.value)} required /></label>
-        <label className="grid min-w-48 flex-1 gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("settings.parentFolder")}<select className="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm text-body-md dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" value={parentId} onChange={event => setParentId(event.target.value)}><option value="">{t("settings.rootFolder")}</option>{folders.filter(folder => !systemRoles.has(folder.role)).map(folder => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select></label>
+        <label className="grid min-w-48 flex-1 gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("settings.parentFolder")}<Select value={parentId} onChange={event => setParentId(event.target.value)}><option value="">{t("settings.rootFolder")}</option>{folders.filter(folder => !systemRoles.has(folder.role)).map(folder => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</Select></label>
         <button className="inline-flex min-h-11 items-center rounded bg-light-secondary px-gutter-lg text-label-md text-light-on-secondary dark:bg-dark-secondary dark:text-dark-on-secondary" type="submit">{t("settings.createFolder")}</button>
       </form>}
       <section className="flex flex-col gap-gutter-sm" aria-labelledby="system-folders-title">

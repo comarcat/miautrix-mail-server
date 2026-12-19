@@ -8,6 +8,7 @@ import { DeviceSettings } from "./DeviceSettings";
 import { useI18n } from "../i18n";
 import { FolderSettings } from "./settings/FolderSettings";
 import { sanitizeSignatureHtml } from "./settings/signaturePreview";
+import { Select } from "./ui";
 import { ChangePasswordView } from "./ChangePasswordView";
 import { ConfirmDialog } from "./ui";
 import type { Mailbox } from "../types";
@@ -349,7 +350,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
               }}
             >
               {t("language")}
-              <select
+              <Select
                 className="input-base"
                 aria-label={t("language")}
                 value={language}
@@ -359,11 +360,11 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
               >
                 <option value="es">{t("language.es")}</option>
                 <option value="en">{t("language.en")}</option>
-              </select>
+              </Select>
             </label>
             <label style={{ display: "grid", gap: "6px", maxWidth: "280px" }}>
               {t("nav.theme")}
-              <select
+              <Select
                 className="input-base"
                 aria-label={t("nav.theme")}
                 value={theme}
@@ -374,7 +375,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                 <option value="system">{t("theme.system")}</option>
                 <option value="light">{t("theme.light")}</option>
                 <option value="dark">{t("theme.dark")}</option>
-              </select>
+              </Select>
             </label>
           </section>
 
@@ -388,7 +389,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                   {t("settings.refreshInterval")}
                 </label>
               </div>
-              <select
+                <Select
                 className="min-h-11 w-full max-w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md text-body-md dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest sm:max-w-56"
                 value={refreshInterval}
                 onChange={(e) => handleRefreshIntervalChange(e.target.value)}
@@ -398,7 +399,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                 <option value="5m">{t("settings.fiveMinutes")}</option>
                 <option value="15m">{t("settings.fifteenMinutes")}</option>
                 <option value="30m">{t("settings.thirtyMinutes")}</option>
-              </select>
+                </Select>
             </div>
             <div className="grid min-w-0 gap-gutter-sm sm:grid-cols-[200px_minmax(0,1fr)] sm:items-center">
               <div>
@@ -608,7 +609,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                   >
                     {t("rules.conditionField")}
                   </label>
-                  <select
+                <Select
                     className="input-base"
                     value={newRuleField}
                     onChange={(e) => setNewRuleField(e.target.value as any)}
@@ -617,7 +618,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                     <option value="from">{t("rules.from")}</option>
                     <option value="to">{t("rules.toCc")}</option>
                     <option value="header">{t("rules.header")}</option>
-                  </select>
+                </Select>
                 </div>
 
                 <div>
@@ -642,7 +643,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                   >
                     {t("rules.action")}
                   </label>
-                  <select
+                  <Select
                     className="input-base"
                     value={newRuleAction}
                     onChange={(e) => setNewRuleAction(e.target.value as any)}
@@ -651,7 +652,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
                     <option value="addflag">{t("rules.markFlagged")}</option>
                     <option value="reject">{t("rules.reject")}</option>
                     <option value="discard">{t("rules.discard")}</option>
-                  </select>
+                  </Select>
                 </div>
               </div>
 
