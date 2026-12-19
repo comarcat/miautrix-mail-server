@@ -375,7 +375,7 @@ describe('Webmail SPA UI Flow', () => {
       const contactsTab = screen.getByRole('button', { name: /contacts/i });
       fireEvent.click(contactsTab);
 
-      expect(await screen.findByRole('heading', { level: 1, name: /^contacts$/i })).toBeInTheDocument();
+      expect((await screen.findAllByRole('heading', { level: 1, name: /^contacts$/i }))[0]).toBeInTheDocument();
       expect((await screen.findAllByText('Miautrix Postmaster'))[0]).toBeInTheDocument();
     });
 

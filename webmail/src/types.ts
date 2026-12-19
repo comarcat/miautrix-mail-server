@@ -107,7 +107,10 @@ export interface Contact {
   email: string;
   organization: string;
   department?: string;
+  role?: string;
   phone?: string;
+  birthday?: string;
+  address?: string;
   book: 'personal' | 'directory';
   kind?: 'user' | 'shared' | 'group' | string | null;
   isService?: boolean;
