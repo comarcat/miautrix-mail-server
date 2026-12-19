@@ -27,10 +27,12 @@ export function BottomNav({
   activeTab,
   onNavigate,
   onCompose,
+  showCompose,
 }: {
   activeTab: ShellTab;
   onNavigate: (tab: ShellTab) => void;
   onCompose: () => void;
+  showCompose: boolean;
 }) {
   const { t } = useI18n();
   return (
@@ -62,7 +64,7 @@ export function BottomNav({
           );
         })}
       </nav>
-      <button
+      {showCompose && <button
         type="button"
         aria-label={t("compose.composeShort")}
         onClick={onCompose}
@@ -70,7 +72,7 @@ export function BottomNav({
       >
         <icons.edit_square size={20} />
         <span>{t("compose.composeShort")}</span>
-      </button>
+      </button>}
     </>
   );
 }
