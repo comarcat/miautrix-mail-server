@@ -36,6 +36,7 @@ type TopBarProps = {
   searchQuery: string;
   onSearchQueryChange: (query: string) => void;
   pwa: PwaStatus;
+  showMobileHeader: boolean;
 };
 
 function AccountMenu({
@@ -99,6 +100,7 @@ export function TopBar(props: TopBarProps) {
     searchQuery,
     onSearchQueryChange,
     pwa,
+    showMobileHeader,
   } = props;
   const { t, theme, setTheme } = useI18n();
   const [menuOpen, setMenuOpen] = useState<"none" | "account" | "pwa">(() => import.meta.env.DEV && new URLSearchParams(window.location.search).get("screen") === "27" ? "pwa" : "none");
@@ -246,7 +248,7 @@ export function TopBar(props: TopBarProps) {
         </div>
       </header>
 
-      <header className="sticky top-0 z-20 flex shrink-0 flex-col gap-gutter-sm border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest md:hidden">
+      {showMobileHeader && <header className="sticky top-0 z-20 flex shrink-0 flex-col gap-gutter-sm border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest md:hidden">
         <div className="flex items-center justify-between gap-gutter-sm">
           <div className="flex min-w-0 items-center gap-gutter-sm">
             <button
@@ -315,7 +317,7 @@ export function TopBar(props: TopBarProps) {
           </div>
         </div>
         {mobileSearchOpen && <div className="pb-gutter-xs">{search}</div>}
-      </header>
+      </header>}
     </>
   );
 }

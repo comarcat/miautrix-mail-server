@@ -1,4 +1,4 @@
-import { CalendarDays, ContactRound, Inbox, Mail, MailPlus, Menu, Moon, Search, Settings2, Sun, Download, ChevronDown, LogOut, Send, FileText, Archive, ShieldAlert, Trash2, Flag, MailOpen, X, Eye, EyeOff, ShieldCheck, Zap, Layers, LogIn, KeyRound, CloudOff, Bell, Smartphone, RefreshCw, Wrench, CircleCheck, Plus, Share } from "lucide-react";
+import { CalendarDays, ContactRound, Inbox, Mail, MailPlus, Menu, Moon, Search, Settings2, Sun, Download, ChevronDown, LogOut, Send, FileText, Archive, ShieldAlert, Trash2, Flag, MailOpen, X, Eye, EyeOff, ShieldCheck, Zap, Layers, LogIn, KeyRound, CloudOff, Bell, Smartphone, RefreshCw, Wrench, CircleCheck, Plus, Share, ArrowLeft, Save, Paperclip, Bold, Italic, Underline, List, ListOrdered, Link, Image, Upload } from "lucide-react";
 
 /** Single Material Symbols to lucide mapping used by the app shell. */
 export const shellIcons = {
@@ -38,4 +38,11 @@ export const shellIcons = {
   check: CircleCheck,
   add: Plus,
   share: Share,
+} as const;
+
+export const composeIcons = {
+  arrow_back: ArrowLeft, close: X, delete: Trash2, save: Save, send: Send, contacts: ContactRound,
+  format_bold: Bold, format_italic: Italic, format_underlined: Underline, format_list_bulleted: List,
+  format_list_numbered: ListOrdered, link: Link, image: Image, attach_file: Paperclip, notes: FileText,
+  upload_file: Upload, picture_as_pdf: FileText,
 } as const;

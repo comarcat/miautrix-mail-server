@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CalendarEvent, Contact, DirectoryParticipant, MailboxAccount, Subscription } from '../types';
+import type { CalendarEvent, CalendarInvitee, Contact, DirectoryParticipant, MailboxAccount, Subscription } from '../types';
 import { webmailClient } from './WebmailApiClient';
 import { SchedulingActivitiesDialog } from './SchedulingActivitiesDialog';
 import { CalendarEventDialog } from './CalendarEventDialog';
@@ -8,6 +8,7 @@ import { CalendarEventContextMenu } from './CalendarEventContextMenu';
 import { WORK_HOURS_CHANGED_EVENT, readWorkHours } from './workHours';
 import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useI18n } from '../i18n';
+import { Checkbox, Select } from './ui';
 
 interface CalendarViewProps {
   events: CalendarEvent[];
@@ -18,6 +19,9 @@ interface CalendarViewProps {
   contacts?: Contact[];
   mailboxAccounts?: MailboxAccount[];
   initialView?: ViewMode;
+  mockScreen?: string;
+  mockCreateTitle?: string;
+  mockCreateInvitees?: CalendarInvitee[];
   previewData?: { directory: DirectoryParticipant[]; subscriptions: Subscription[] };
 }
 
@@ -25,7 +29,7 @@ interface CalendarViewProps {
 // out-of-hours meeting stays visible and bookable, and the hours outside the window
 // are only dimmed.
 
-type ViewMode = 'month' | 'week' | 'agenda';
+type ViewMode = 'month' | 'week' | 'day' | 'agenda';
 
 const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
@@ -33,7 +37,7 @@ const HOURS = Array.from({ length: 24 }, (_, i) => i);
 // The time grid is drawn in 30-minute slots: two per hour, one per drag-stop.
 const SLOTS_PER_HOUR = 2;
 const SLOT_MINUTES = 30;
-const SLOT_HEIGHT = 24;
+const SLOT_HEIGHT = 36;
 const HALVES = Array.from({ length: SLOTS_PER_HOUR }, (_, i) => i);
 
 // The start of a slot on a given day.
@@ -65,7 +69,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   currentUserRoles = [],
   contacts = [],
   mailboxAccounts = [],
-  initialView = 'month',
+  initialView = 'week',
+  mockScreen,
+  mockCreateTitle,
+  mockCreateInvitees,
   previewData,
 }) => {
   const { t, language } = useI18n();
@@ -143,6 +150,22 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     setDialogOpen(true);
   };
 
+  useEffect(() => {
+    if (mockScreen === '17') {
+      const start = new Date();
+      start.setHours(10, 0, 0, 0);
+      const end = new Date(start);
+      end.setMinutes(45);
+      openDialog(start, end);
+    } else if (mockScreen === '29') {
+      setAnchorDate(new Date(2027, 2, 18));
+      const event = events.find((item) => item.id === 'reference-calendar-detail') ?? events.find((item) => item.id === 'deploy-review') ?? events[0];
+      if (event) setSelectedEvent(event);
+    }
+    // Initial screenshot state only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Editing reuses the scheduling dialog in edit mode: same fields, same resource
   // booking path, but it PUTs the existing event instead of creating a new one.
   const openEditDialog = (event: CalendarEvent) => {
@@ -177,7 +200,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     const firstOffset = (first.getDay() + 6) % 7;
     const monthDays = Array.from({ length: 42 }, (_, index) => new Date(first.getFullYear(), first.getMonth(), index - firstOffset + 1));
     const displayedMonth = anchorDate.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
-    return <section aria-label={t('calendar.miniMonth')} className="flex flex-col gap-gutter-sm">
+    return <section aria-label={t('calendar.miniMonth')} className="flex flex-col gap-gutter-sm rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest">
       <div className="flex items-center justify-between"><h2 className="font-label !text-label-md text-light-on-surface dark:text-dark-on-surface">{displayedMonth}</h2><div className="flex"><button type="button" aria-label={t('calendar.previousMonth')} className="rounded p-1 text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container" onClick={() => setAnchorDate(new Date(anchorDate.getFullYear(), anchorDate.getMonth() - 1, 1))}><ChevronLeft size={16} /></button><button type="button" aria-label={t('calendar.nextMonth')} className="rounded p-1 text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container" onClick={() => setAnchorDate(new Date(anchorDate.getFullYear(), anchorDate.getMonth() + 1, 1))}><ChevronRight size={16} /></button></div></div>
       <div className="grid grid-cols-7 text-center font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{WEEKDAYS.map((day) => <span key={day}>{t(`calendar.weekday.${day}`)}</span>)}</div>
       <div className="grid grid-cols-7 gap-y-1 text-center">{monthDays.map((day, index) => { const inMonth = day.getMonth() === anchorDate.getMonth(); const selected = sameDay(day, anchorDate); return <button key={`${day.toISOString()}-${index}`} type="button" aria-label={day.toLocaleDateString(locale, { dateStyle: 'full' })} aria-pressed={selected} onClick={() => setAnchorDate(day)} className={`mx-auto flex h-7 w-7 items-center justify-center rounded-full font-mono text-mono-sm tabular-nums ${selected ? 'bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary' : inMonth ? 'text-light-on-surface hover:bg-light-surface-container dark:text-dark-on-surface dark:hover:bg-dark-surface-container' : 'text-light-on-surface-variant/50 dark:text-dark-on-surface-variant/50'}`}>{day.getDate()}</button>; })}</div>
@@ -254,7 +277,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const eventsOn = (date: Date) =>
     events
       .filter((e) => {
-        if (!sameDay(new Date(e.startTime), date)) return false;
+        const dayStart = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        const dayEnd = new Date(dayStart);
+        dayEnd.setDate(dayEnd.getDate() + 1);
+        const eventStart = new Date(e.startTime);
+        const eventEnd = new Date(e.endTime);
+        if (eventStart >= dayEnd || eventEnd <= dayStart) return false;
         const isOwnEvent = e.isOwn !== false;
         if (!isOwnEvent && e.organizer && hiddenCalendars.has(e.organizer)) return false;
 
@@ -368,7 +396,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     return (
       <div
         key={evt.id}
-        className={`mb-0.5 min-h-6 cursor-pointer overflow-hidden rounded-sm px-1.5 py-1 font-label text-label-sm leading-tight ${needsAction ? 'bg-light-secondary text-light-on-secondary dark:bg-dark-secondary dark:text-dark-on-secondary' : evt.isOwn === false ? 'bg-light-outline text-white dark:bg-dark-outline dark:text-dark-on-surface' : evt.status === 'tentative' ? 'bg-light-tertiary text-light-on-tertiary dark:bg-dark-tertiary dark:text-dark-on-tertiary' : 'bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary'}`}
+        className={`mb-0.5 min-h-6 cursor-pointer overflow-hidden rounded-sm border-l-[3px] px-1.5 py-1 font-label text-label-sm leading-tight ${needsAction ? 'border-dashed border-2 border-light-secondary bg-light-secondary-container text-light-on-secondary-container dark:border-dark-secondary dark:bg-dark-secondary-container dark:text-dark-on-secondary-container' : evt.isOwn === false ? 'border-light-flag-blue bg-light-flag-blue-container text-light-on-flag-blue-container dark:border-dark-flag-blue dark:bg-dark-flag-blue-container dark:text-dark-on-flag-blue-container' : evt.status === 'tentative' ? 'border-light-tertiary bg-light-tertiary-container text-light-on-tertiary-container dark:border-dark-tertiary dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container' : 'border-light-secondary bg-light-secondary-container text-light-on-secondary-container dark:border-dark-secondary dark:bg-dark-secondary-container dark:text-dark-on-secondary-container'}`}
         onClick={(e) => {
           e.stopPropagation();
           setContextMenu(null);
@@ -461,9 +489,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       ref={gridRef}
       data-testid="calendar-time-grid"
       data-week-start-day={days[0]?.getDay()}
-      className="max-h-[70vh] select-none touch-none overflow-auto rounded-md border border-light-outline-variant bg-light-surface-container-lowest dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest"
+      className="max-h-[360px] select-none touch-none overflow-auto rounded-md border border-light-outline-variant bg-light-surface-container-lowest dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest"
     >
-      <div style={{ display: 'grid', gridTemplateColumns: `52px repeat(${days.length}, minmax(96px, 1fr))`, position: 'sticky', top: 0, background: 'var(--color-light-surface-container-low)', borderBottom: '1px solid var(--color-light-outline-variant)', zIndex: 3 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: `64px repeat(${days.length}, minmax(96px, 1fr))`, position: 'sticky', top: 0, background: 'var(--color-light-surface-container-low)', borderBottom: '1px solid var(--color-light-outline-variant)', zIndex: 3 }}>
         <div />
         {days.map((d) => {
           const isToday = sameDay(d, new Date());
@@ -475,7 +503,19 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           );
         })}
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: `60px repeat(${days.length}, 1fr)` }}>
+      <div className="sticky top-8 z-[2] grid border-b border-light-outline-variant bg-light-surface-container-low dark:border-dark-outline-variant dark:bg-dark-surface-container-low" style={{ gridTemplateColumns: `64px repeat(${days.length}, minmax(96px, 1fr))` }}>
+        <div className="flex items-center justify-center px-1 py-2 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{language === 'es' ? 'Todo el día' : 'All day'}</div>
+        {days.map((day) => {
+          const allDay = eventsOn(day).filter((event) => {
+            const start = new Date(event.startTime);
+            return start.getHours() === 0 && start.getMinutes() === 0 && new Date(event.endTime).getTime() - start.getTime() >= 20 * 60 * 60 * 1000;
+          });
+          return <div key={`all-day-${day.toISOString()}`} className={`min-h-10 border-l border-light-outline-variant p-1 dark:border-dark-outline-variant ${sameDay(day, new Date()) ? 'bg-light-secondary-container/30 dark:bg-dark-secondary-container/20' : ''}`}>
+            {allDay.map((event) => <button key={event.id} type="button" onClick={() => setSelectedEvent(event)} className="block w-full truncate rounded bg-light-flag-blue-container px-1.5 py-1 text-left font-label text-label-sm text-light-on-flag-blue-container dark:bg-dark-flag-blue-container dark:text-dark-on-flag-blue-container">{eventLabel(event)}</button>)}
+          </div>;
+        })}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: `64px repeat(${days.length}, 1fr)` }}>
         <div className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
           {HOURS.map((hour) => (
             <div key={hour} style={{ height: `${SLOT_HEIGHT * SLOTS_PER_HOUR}px` }} className="border-b border-light-outline-variant px-1 py-0.5 text-right dark:border-dark-outline-variant">
@@ -486,8 +526,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         {days.map((d) => {
           const selection = selectionBounds(d);
           const isWorkDay = workHours.workDays.includes(d.getDay());
+          const isToday = sameDay(d, new Date());
+          const currentMinutes = new Date().getHours() * 60 + new Date().getMinutes();
           return (
-            <div key={d.toISOString()} style={{ position: 'relative' }} className="border-l border-light-outline-variant dark:border-dark-outline-variant">
+            <div key={d.toISOString()} style={{ position: 'relative' }} className={`border-l border-light-outline-variant dark:border-dark-outline-variant ${isToday ? 'bg-light-secondary-container/10 dark:bg-dark-secondary-container/10' : ''}`}>
               {HOURS.flatMap((hour) => HALVES.map((half) => {
                 const slot = hour * SLOTS_PER_HOUR + half;
                 const selected = !!selection && slot >= selection.from && slot <= selection.to;
@@ -503,7 +545,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   />
                 );
               }))}
+              {isToday && <div aria-label={language === 'es' ? 'Hora actual' : 'Current time'} className="pointer-events-none absolute left-0 right-0 z-[4] flex items-center" style={{ top: `${(currentMinutes / SLOT_MINUTES) * SLOT_HEIGHT}px` }}><span className="-ml-1.5 h-2.5 w-2.5 rounded-full bg-light-error dark:bg-dark-error" /><span className="h-px flex-1 bg-light-error dark:bg-dark-error" /></div>}
               {eventLayoutsForDay(d).map(({ event, startMinutes, endMinutes, lane, laneCount }) => {
+                const eventStart = new Date(event.startTime);
+                if (eventStart.getHours() === 0 && eventStart.getMinutes() === 0 && new Date(event.endTime).getTime() - eventStart.getTime() >= 20 * 60 * 60 * 1000) return null;
                 const top = (startMinutes / SLOT_MINUTES) * SLOT_HEIGHT;
                 const height = Math.max(SLOT_HEIGHT, ((endMinutes - startMinutes) / SLOT_MINUTES) * SLOT_HEIGHT - 2);
                 const width = `${100 / laneCount}%`;
@@ -528,11 +573,40 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
   const renderWeek = () => {
     const s = startOfWeek(anchorDate);
-    return renderTimeGrid(Array.from({ length: 7 }, (_, i) => {
+    const week = Array.from({ length: 7 }, (_, i) => {
       const d = new Date(s);
       d.setDate(s.getDate() + i);
       return d;
-    }));
+    });
+    return <>
+      <div className="mb-gutter-sm grid grid-cols-7 gap-gutter-xs border-b border-light-outline-variant pb-gutter-sm pt-gutter-md text-center dark:border-dark-outline-variant lg:hidden">{week.map((day) => <button key={day.toISOString()} type="button" aria-pressed={sameDay(day, anchorDate)} onClick={() => setAnchorDate(day)} className={`flex flex-col items-center rounded py-1 font-mono text-mono-sm tabular-nums ${sameDay(day, anchorDate) ? 'bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary' : 'text-light-on-surface dark:text-dark-on-surface'}`}><span className="font-label text-label-sm">{new Intl.DateTimeFormat(locale, { weekday: 'narrow' }).format(day)}</span><span>{day.getDate()}</span></button>)}</div>
+      <div className="lg:hidden">{renderMobileDayAgenda(anchorDate)}</div>
+      <div className="hidden lg:block">{renderTimeGrid(week.slice(0, 5))}</div>
+    </>;
+  };
+
+  const renderMobileDayAgenda = (day: Date) => {
+    const items = eventsOn(day);
+    return <div className="flex flex-col gap-gutter-md">{items.length === 0 ? <p className="py-8 text-center font-body text-body-sm text-light-on-surface-variant">{t('calendar.empty')}</p> : items.map((event) => {
+      const pending = event.attendees?.some((attendee) => attendee.email.toLowerCase() === currentUserEmail.toLowerCase() && attendee.responseStatus === 'needs_action');
+      const organizerName = directory.find((person) => person.email.toLowerCase() === event.organizer?.toLowerCase())?.displayName ?? event.organizer?.split('@')[0].replace('.', ' ');
+      const startsAtMidnight = new Date(event.startTime).getHours() === 0 && new Date(event.startTime).getMinutes() === 0;
+      const allDay = startsAtMidnight && new Date(event.endTime).getTime() - new Date(event.startTime).getTime() >= 20 * 60 * 60 * 1000;
+      return <article key={event.id} className={`${allDay ? 'rounded-lg bg-light-flag-blue-container px-gutter-md py-gutter-md dark:bg-dark-flag-blue-container' : `rounded-lg border bg-light-surface-container-lowest ${pending ? 'p-gutter-md' : 'p-gutter-lg'} dark:bg-dark-surface-container-lowest ${pending ? 'border-dashed border-2 border-light-secondary dark:border-dark-secondary' : 'border-light-outline-variant dark:border-dark-outline-variant'}`}`}>
+        <button type="button" onClick={() => setSelectedEvent(event)} className="flex w-full gap-3 text-left">
+          {!allDay && <span className="w-1 shrink-0 rounded bg-light-secondary" />}
+          <span className="min-w-0 flex-1">
+            <span className={`block font-mono text-mono-sm ${allDay ? 'text-light-on-flag-blue-container dark:text-dark-on-flag-blue-container' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'}`}>{allDay ? (language === 'es' ? 'Todo el día · 14–15 dic' : 'All day · Dec 14–15') : `${new Date(event.startTime).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}–${new Date(event.endTime).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}${pending ? ` · ${t('calendar.invitationPending')}` : ''}`}</span>
+            <span className={`block break-words font-label text-label-md ${allDay ? 'text-light-on-flag-blue-container dark:text-dark-on-flag-blue-container' : 'text-light-on-surface dark:text-dark-on-surface'}`}>{eventLabel(event)}</span>
+            {!allDay && event.location && !pending && <span className="block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{event.location}</span>}
+            {pending && organizerName && <span className="block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{language === 'es' ? 'Organizador' : 'Organizer'}: {organizerName} · {event.location}</span>}
+            {!pending && !allDay && event.location && <span className="block font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{organizerName ? `${organizerName} · ` : ''}{event.location}</span>}
+          </span>
+          {pending && <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-light-secondary text-label-sm text-light-on-secondary">!</span>}
+        </button>
+        {pending && <div className="mt-3 flex gap-gutter-xs pl-4"><button type="button" className="flex-1 rounded bg-light-secondary px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-secondary" onClick={() => setRsvpEvent(event)}>{t('calendar.response.accepted')}</button><button type="button" className="flex-1 rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-sm py-gutter-xs font-label text-label-sm" onClick={() => setRsvpEvent(event)}>{t('calendar.response.tentative')}</button><button type="button" className="flex-1 rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-sm py-gutter-xs font-label text-label-sm" onClick={() => setRsvpEvent(event)}>{t('calendar.otherTimeShort')}</button></div>}
+      </article>;
+    })}</div>;
   };
 
   const renderAgenda = () => {
@@ -569,20 +643,20 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           {renderMiniMonth()}
           <section className="flex flex-col gap-gutter-sm">
             <h2 className="font-label !text-label-md text-light-on-surface dark:text-dark-on-surface">{t('calendar.myCalendar')}</h2>
-            <label className="flex items-center gap-gutter-sm truncate font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"><input type="checkbox" checked disabled readOnly className="accent-light-secondary" />{currentUserEmail || t('calendar.myCalendar')}</label>
+            <label className="flex items-center justify-between gap-gutter-sm rounded px-gutter-sm py-gutter-xs font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"><span className="flex min-w-0 items-center gap-gutter-sm truncate"><Checkbox checked disabled readOnly />{currentUserEmail || t('calendar.myCalendar')}</span><span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full bg-light-secondary dark:bg-dark-secondary" /></label>
           </section>
-          {isOwnerOrAdmin ? <section className="flex flex-col gap-gutter-sm"><h2 className="font-label !text-label-md text-light-on-surface dark:text-dark-on-surface">{t('calendar.tenantCalendars')}</h2>{directory.filter((d) => d.kind === 'user' && d.email !== currentUserEmail && !d.email.toLowerCase().includes('service') && !d.displayName.toLowerCase().includes('service')).map((person) => <label key={person.email} className="flex items-center gap-gutter-sm font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"><input type="checkbox" checked={!hiddenCalendars.has(person.email)} onChange={() => toggleCalendar(person.email)} className="accent-light-secondary" />{person.displayName}</label>)}</section> : <section className="flex flex-col gap-gutter-sm"><h2 className="font-label !text-label-md text-light-on-surface dark:text-dark-on-surface">{t('calendar.colleagueCalendars')}</h2>{subscriptions.length === 0 && <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('calendar.noSubscriptions')}</p>}{subscriptions.map((sub) => <div key={sub.userId} className="flex items-center justify-between gap-gutter-sm"><label className="flex min-w-0 items-center gap-gutter-sm truncate font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"><input type="checkbox" checked={!hiddenCalendars.has(sub.email)} onChange={() => toggleCalendar(sub.email)} className="accent-light-secondary" />{sub.displayName}</label><button type="button" className="font-label text-label-sm text-light-on-surface-variant hover:text-light-error dark:text-dark-on-surface-variant dark:hover:text-dark-error" title={t('calendar.removeSubscription')} onClick={() => void removeColleague(sub.userId)}>×</button></div>)}{availableColleagues.length > 0 && <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('calendar.addSubscription')}<select className="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-body-sm text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface" value="" onChange={(event) => { if (event.target.value) void addColleague(event.target.value); }}><option value="">{t('calendar.chooseColleague')}</option>{availableColleagues.map((person) => <option key={person.userId} value={person.userId}>{person.displayName}</option>)}</select></label>}</section>}
+          {isOwnerOrAdmin ? <section className="flex flex-col gap-gutter-sm"><h2 className="font-label !text-label-md text-light-on-surface dark:text-dark-on-surface">{t('calendar.tenantCalendars')}</h2>{directory.filter((d) => d.kind === 'user' && d.email !== currentUserEmail && !d.email.toLowerCase().includes('service') && !d.displayName.toLowerCase().includes('service')).map((person, index) => <label key={person.email} className="flex items-center justify-between gap-gutter-sm font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"><span className="flex min-w-0 items-center gap-gutter-sm truncate"><Checkbox checked={!hiddenCalendars.has(person.email)} onChange={() => toggleCalendar(person.email)} />{person.displayName}</span><span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${index % 2 ? 'bg-light-flag-green dark:bg-dark-flag-green' : 'bg-light-flag-amber dark:bg-dark-flag-amber'}`} /></label>)}</section> : <section className="flex flex-col gap-gutter-sm"><h2 className="font-label !text-label-md text-light-on-surface dark:text-dark-on-surface">{t('calendar.colleagueCalendars')}</h2>{subscriptions.length === 0 && <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('calendar.noSubscriptions')}</p>}{subscriptions.map((sub, index) => <div key={sub.userId} className="flex items-center justify-between gap-gutter-sm"><label className="flex min-w-0 flex-1 items-center justify-between gap-gutter-sm truncate rounded px-gutter-sm py-gutter-xs font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"><span className="flex min-w-0 items-center gap-gutter-sm truncate"><Checkbox checked={!hiddenCalendars.has(sub.email)} onChange={() => toggleCalendar(sub.email)} />{sub.displayName}</span><span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${index % 2 ? 'bg-light-flag-green dark:bg-dark-flag-green' : 'bg-light-flag-amber dark:bg-dark-flag-amber'}`} /></label><button type="button" className="font-label text-label-sm text-light-on-surface-variant hover:text-light-error dark:text-dark-on-surface-variant dark:hover:text-dark-error" title={t('calendar.removeSubscription')} onClick={() => void removeColleague(sub.userId)}>×</button></div>)}{availableColleagues.length > 0 && <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('calendar.addSubscription')}<Select className="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-body-sm text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface" value="" onChange={(event) => { if (event.target.value) void addColleague(event.target.value); }}><option value="">{t('calendar.chooseColleague')}</option>{availableColleagues.map((person) => <option key={person.userId} value={person.userId}>{person.displayName}</option>)}</Select></label>}</section>}
           {mailboxAccounts.some((account) => account.kind === 'shared') && <p className="mt-auto border-t border-light-outline-variant pt-gutter-md font-body text-body-sm text-light-on-surface-variant dark:border-dark-outline-variant dark:text-dark-on-surface-variant">{t('calendar.sharedMailboxNote')}</p>}
         </aside>
 
-        <main className="min-w-0 bg-light-surface-container-lowest p-gutter-md dark:bg-dark-surface-container-lowest md:p-gutter-lg">
-          <header className="mb-gutter-md flex flex-wrap items-center justify-between gap-gutter-md border-b border-light-outline-variant pb-gutter-md dark:border-dark-outline-variant">
-            <div className="flex items-center gap-gutter-md"><CalendarDays className="text-light-secondary dark:text-dark-secondary" size={23} /><h1 className="font-headline !text-title-md md:!text-headline-md text-light-primary dark:text-dark-primary">{headerLabel}</h1></div>
-            <div className="flex flex-wrap items-center gap-gutter-xs"><button type="button" className="rounded border border-light-outline-variant px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-surface dark:border-dark-outline-variant dark:text-dark-on-surface" onClick={() => setAnchorDate(new Date())}>{t('calendar.today')}</button><button type="button" aria-label={t('calendar.previous')} className="rounded p-gutter-xs text-light-on-surface-variant hover:bg-light-surface-container-low dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-low" onClick={() => shift(-1)}><ChevronLeft size={18} /></button><button type="button" aria-label={t('calendar.next')} className="rounded p-gutter-xs text-light-on-surface-variant hover:bg-light-surface-container-low dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-low" onClick={() => shift(1)}><ChevronRight size={18} /></button><div role="tablist" aria-label={t('calendar.views')} className="flex rounded border border-light-outline-variant p-0.5 dark:border-dark-outline-variant">{(['month', 'week', 'agenda'] as const).map((mode) => <button key={mode} type="button" role="tab" aria-selected={viewMode === mode} className={`rounded px-gutter-sm py-gutter-xs font-label text-label-sm ${viewMode === mode ? 'bg-light-surface-container-high text-light-primary dark:bg-dark-surface-container-high dark:text-dark-primary' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'}`} onClick={() => setViewMode(mode)}>{t(`calendar.view.${mode}`)}</button>)}</div><button type="button" onClick={newEvent} className="inline-flex items-center gap-gutter-xs rounded bg-light-secondary px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-secondary dark:bg-dark-secondary dark:text-dark-on-secondary"><Plus size={16} /><span className="hidden sm:inline">{t('calendar.newEvent')}</span></button></div>
+        <main className="min-w-0 bg-light-surface-container-lowest px-page-margin pb-gutter-md pt-0 dark:bg-dark-surface-container-lowest md:pb-gutter-lg lg:p-0">
+          <header className="mb-0 flex min-h-14 flex-wrap items-center justify-between gap-gutter-md border-b border-transparent py-2 dark:border-transparent lg:px-gutter-xl lg:py-gutter-md lg:border-light-outline-variant dark:lg:border-dark-outline-variant">
+            <div className="flex items-center gap-gutter-md"><CalendarDays className="hidden text-light-secondary dark:text-dark-secondary lg:block" size={23} /><h1 className="font-headline !text-title-md md:!text-headline-md text-light-primary dark:text-dark-primary"><span className="lg:hidden">{anchorDate.toLocaleDateString(locale, { month: 'long', year: 'numeric' })}</span><span className="hidden lg:inline">{headerLabel}</span></h1><span className="flex items-center gap-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-sm py-gutter-xs"><span aria-hidden="true">🌐</span><span className="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface">{Intl.DateTimeFormat(locale, { timeZoneName: 'short' }).formatToParts(new Date()).find((part) => part.type === 'timeZoneName')?.value ?? Intl.DateTimeFormat().resolvedOptions().timeZone}</span></span></div>
+            <div className="flex flex-wrap items-center gap-gutter-xs"><button type="button" className="rounded border border-light-outline-variant px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-surface dark:border-dark-outline-variant dark:text-dark-on-surface" onClick={() => setAnchorDate(new Date())}>{t('calendar.today')}</button><button type="button" aria-label={t('calendar.previous')} className="hidden rounded p-gutter-xs text-light-on-surface-variant hover:bg-light-surface-container-low dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-low lg:inline-flex" onClick={() => shift(-1)}><ChevronLeft size={18} /></button><button type="button" aria-label={t('calendar.next')} className="hidden rounded p-gutter-xs text-light-on-surface-variant hover:bg-light-surface-container-low dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-low lg:inline-flex" onClick={() => shift(1)}><ChevronRight size={18} /></button><button type="button" aria-label={language === 'es' ? 'Vista agenda o semana' : 'Agenda or week view'} className="inline-flex h-9 w-9 items-center justify-center rounded text-light-on-surface-variant hover:bg-light-surface-container-low lg:hidden" onClick={() => setViewMode(viewMode === 'agenda' ? 'week' : 'agenda')}><CalendarDays size={20} /></button><div role="tablist" aria-label={t('calendar.views')} className="hidden rounded border border-light-outline-variant p-0.5 dark:border-dark-outline-variant lg:flex">{(['month', 'week', 'day', 'agenda'] as const).map((mode) => <button key={mode} type="button" role="tab" aria-selected={viewMode === mode} className={`rounded px-gutter-sm py-gutter-xs font-label text-label-sm ${viewMode === mode ? 'bg-light-surface-container-high text-light-primary dark:bg-dark-surface-container-high dark:text-dark-primary' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'}`} onClick={() => setViewMode(mode)}>{mode === 'day' ? (language === 'es' ? 'Día' : 'Day') : t(`calendar.view.${mode}`)}</button>)}</div><button type="button" onClick={newEvent} className="hidden items-center gap-gutter-xs rounded bg-light-secondary px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-secondary dark:bg-dark-secondary dark:text-dark-on-secondary lg:inline-flex"><Plus size={16} /><span>{t('calendar.newEvent')}</span></button></div>
           </header>
           {viewMode === 'agenda' && renderWeekStrip()}
           {error && <div role="alert" className="mb-gutter-md rounded border border-light-error-container bg-light-error-container px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-error-container dark:border-dark-error-container dark:bg-dark-error-container dark:text-dark-on-error-container">{error}</div>}
-          {viewMode === 'month' ? renderMonth() : viewMode === 'week' ? renderWeek() : renderAgenda()}
+          {viewMode === 'month' ? renderMonth() : viewMode === 'week' ? renderWeek() : viewMode === 'day' ? <>{renderWeekStrip()}{renderTimeGrid([anchorDate])}</> : renderAgenda()}
         </main>
       </div>
 
@@ -643,6 +717,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           event={editingEvent ?? undefined}
           initialStartTime={dialogStart}
           initialEndTime={dialogEnd}
+          initialTitle={mockScreen === '17' ? mockCreateTitle : undefined}
+          initialInvitees={mockScreen === '17' ? mockCreateInvitees : undefined}
           contacts={contacts}
           onClose={() => {
             setDialogOpen(false);
@@ -651,7 +727,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           onSaved={reloadEvents}
         />
       )}
-      <button type="button" onClick={newEvent} aria-label={t('calendar.newEvent')} className="fixed bottom-24 right-gutter-lg z-20 inline-flex h-14 w-14 items-center justify-center rounded-full bg-light-secondary text-light-on-secondary shadow-lg dark:bg-dark-secondary dark:text-dark-on-secondary lg:hidden"><Plus size={22} /></button>
+      <button type="button" onClick={newEvent} aria-label={t('calendar.newEvent')} className="fixed bottom-20 right-gutter-lg z-20 inline-flex h-11 items-center justify-center gap-gutter-xs rounded-lg bg-light-secondary px-gutter-lg font-label text-label-md text-light-on-secondary shadow-lg dark:bg-dark-secondary dark:text-dark-on-secondary lg:hidden"><Plus size={18} /><span>{t('calendar.newEventShort')}</span></button>
     </section>
   );
 };

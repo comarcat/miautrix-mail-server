@@ -1,26 +1,31 @@
 import type { Contact } from '../../types';
 import { RecipientChips } from './RecipientChips';
-import { Button } from '../ui';
+import { composeIcons } from '../ui/icons';
+import { useI18n } from '../../i18n';
 
 interface Props {
   contacts: Contact[]; to: string; cc: string; bcc: string; showCc: boolean; showBcc: boolean;
-  subject: string; onTo: (value: string) => void; onCc: (value: string) => void; onBcc: (value: string) => void;
-  onSubject: (value: string) => void; onCcToggle: () => void; onBccToggle: () => void;
+  onTo: (value: string) => void; onCc: (value: string) => void; onBcc: (value: string) => void;
+  onCcToggle: () => void; onBccToggle: () => void;
   onContacts: (field: 'to' | 'cc' | 'bcc') => void; markDirty: () => void;
-  labels: { to: string; cc: string; bcc: string; subject: string; contacts: string; recipientsPlaceholder: string };
+  labels: { to: string; cc: string; bcc: string; subject: string; contacts: string; recipientsPlaceholder: string; ccBcc: string; hideCc: string; hideBcc: string };
 }
 
-export function ComposeRecipients(props: Props) {
-  const { contacts, to, cc, bcc, showCc, showBcc, subject, onTo, onCc, onBcc, onSubject,
-    onCcToggle, onBccToggle, onContacts, markDirty, labels } = props;
-  return <section className="compose-recipients px-gutter-lg py-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant">
-    <div className="compose-row">
-      <RecipientChips label={labels.to} value={to} placeholder={labels.recipientsPlaceholder} contacts={contacts} onChange={onTo} onDirty={markDirty} onContacts={() => onContacts('to')} contactsLabel={labels.contacts} />
-      <Button type="button" variant="ghost" onClick={onCcToggle}>{labels.cc}</Button>
-      <Button type="button" variant="ghost" onClick={onBccToggle}>{labels.bcc}</Button>
+export function ComposeRecipients({ contacts, to, cc, bcc, showCc, showBcc, onTo, onCc, onBcc, onCcToggle, onBccToggle, onContacts, markDirty, labels }: Props) {
+  const { t } = useI18n();
+  const ContactIcon = composeIcons.contacts;
+  const recipientPlaceholder = typeof window !== 'undefined' && window.innerWidth < 768 ? t('compose.addRecipientShort') : labels.recipientsPlaceholder;
+  return <section className="px-gutter-lg py-[6px] border-b border-light-outline-variant dark:border-dark-outline-variant">
+    <div className="flex items-center justify-between gap-gutter-md">
+      <RecipientChips label={labels.to} value={to} placeholder={recipientPlaceholder} contacts={contacts} onChange={onTo} onDirty={markDirty} onContacts={() => onContacts('to')} contactsLabel={labels.contacts} />
+      <div className="hidden md:flex items-center gap-gutter-sm shrink-0">
+        <button type="button" className="font-label text-label-sm text-light-tertiary-container dark:text-dark-tertiary hover:underline" onClick={onCcToggle}>{labels.cc}</button>
+        <button type="button" className="font-label text-label-sm text-light-tertiary-container dark:text-dark-tertiary hover:underline" onClick={onBccToggle}>{labels.bcc}</button>
+      </div>
+      <button type="button" className="md:hidden font-label text-label-sm text-light-tertiary-container" onClick={() => { if (!showCc) onCcToggle(); if (!showBcc) onBccToggle(); }}>{labels.ccBcc}</button>
+      <button type="button" aria-label={labels.contacts} title={labels.contacts} className="md:hidden inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant" onClick={() => onContacts('to')}><ContactIcon className="w-4 h-4" aria-hidden="true" /></button>
     </div>
-    {showCc && <div className="compose-row"><RecipientChips label={labels.cc} value={cc} contacts={contacts} onChange={onCc} onDirty={markDirty} onContacts={() => onContacts('cc')} contactsLabel={labels.contacts} /></div>}
-    {showBcc && <div className="compose-row"><RecipientChips label={labels.bcc} value={bcc} contacts={contacts} onChange={onBcc} onDirty={markDirty} onContacts={() => onContacts('bcc')} contactsLabel={labels.contacts} /></div>}
-    <div className="compose-row compose-subject-row"><input className="subject-input" aria-label={labels.subject} placeholder={labels.subject} value={subject} onChange={(event) => { markDirty(); onSubject(event.target.value); }} /></div>
+    {showCc && <div className="flex items-center gap-gutter-md"><RecipientChips label={labels.cc} value={cc} contacts={contacts} onChange={onCc} onDirty={markDirty} onContacts={() => onContacts('cc')} contactsLabel={labels.contacts} /><button className="md:hidden w-8 h-8 rounded" type="button" aria-label={labels.hideCc} onClick={onCcToggle}>×</button></div>}
+    {showBcc && <div className="flex items-center gap-gutter-md"><RecipientChips label={labels.bcc} value={bcc} contacts={contacts} onChange={onBcc} onDirty={markDirty} onContacts={() => onContacts('bcc')} contactsLabel={labels.contacts} /><button className="md:hidden w-8 h-8 rounded" type="button" aria-label={labels.hideBcc} onClick={onBccToggle}>×</button></div>}
   </section>;
 }
