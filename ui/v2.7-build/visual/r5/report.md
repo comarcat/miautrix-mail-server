@@ -68,7 +68,7 @@ Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910
 | 23 | Pending state recorded for a later package. |
 | 24 | Pending state recorded for a later package. |
 | 25 | Desktop folder management; four locked system folders and nested Clientes, Acme, Globex and Facturas folders. |
-| 26 | Desktop production compose view in App/Shell with mock mailbox identity controls; open identity picker is a known incomplete reference state. |
+| 26 | Desktop production compose view in App/Shell with mock mailbox identities and the identity picker open. |
 | 27 | Pending state recorded for a later package. |
 | 28 | Pending state recorded for a later package. |
 | 29 | Production Shell and calendar view with the production event-detail dialog open on the Acme fixture; five attendees with response statuses, recurrence, location, description and RSVP actions. |
