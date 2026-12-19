@@ -265,7 +265,7 @@ describe('Webmail SPA UI Flow', () => {
         getData: (type: string) => type === 'text/plain' ? 'shared-message' : '',
         effectAllowed: 'move',
       };
-      fireEvent.dragStart(document.querySelector('.msg-item')!, { dataTransfer: transfer });
+      fireEvent.dragStart(document.querySelector('[role="listitem"]')!, { dataTransfer: transfer });
       fireEvent.drop(personalFolder, { dataTransfer: transfer });
       await waitFor(() => expect(moveMessageToMailbox).toHaveBeenCalledWith(
         'sales', 'shared-message', 'primary', 'personal-created',
@@ -305,20 +305,20 @@ describe('Webmail SPA UI Flow', () => {
       await screen.findByText('Read only');
       const inboxLinks = await screen.findAllByRole('link', { name: 'Inbox' });
       fireEvent.click(inboxLinks[inboxLinks.length - 1]);
-      await waitFor(() => expect(document.querySelector('.wm-ribbon .btn-primary')).toBeDisabled());
-      expect(screen.getByRole('button', { name: 'Reply' })).toBeDisabled();
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Archive' })).toBeDisabled());
+      expect(screen.getAllByRole('button', { name: 'Reply' }).every((button) => (button as HTMLButtonElement).disabled)).toBe(true);
     });
 
     it('opens a message in the mobile reader and returns to the list', async () => {
       vi.spyOn(webmailClient, 'markRead').mockResolvedValue({ data: true });
       render(<App />);
       await screen.findAllByText('Quarterly TLS & Security Audit Completed');
-      const messageRow = document.querySelector('.msg-item');
+      const messageRow = document.querySelector('[role="listitem"]');
       expect(messageRow).not.toBeNull();
       fireEvent.click(messageRow!);
-      await waitFor(() => expect(document.querySelector('.inbox-grid')).toHaveClass('is-mobile-reading'));
+      await waitFor(() => expect(document.getElementById('mail-reading-pane')).not.toHaveClass('hidden'));
       fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
-      await waitFor(() => expect(document.querySelector('.inbox-grid')).not.toHaveClass('is-mobile-reading'));
+      await waitFor(() => expect(document.getElementById('mail-reading-pane')).toHaveClass('hidden'));
     });
 
     it('moves a selected message to a real folder from the bulk move dialog', async () => {
@@ -331,8 +331,8 @@ describe('Webmail SPA UI Flow', () => {
       await screen.findAllByText('Quarterly TLS & Security Audit Completed');
       const checkbox = await screen.findByRole('checkbox', { name: 'Select all messages' });
       fireEvent.click(checkbox);
-      await screen.findByText('1 selected');
-      fireEvent.click(within(screen.getByRole('toolbar', { name: 'Bulk actions' })).getByRole('button', { name: 'Move to folder' }));
+      await screen.findAllByText('1 selected');
+      fireEvent.click(within(screen.getAllByRole('toolbar', { name: 'Bulk actions' })[0]).getByRole('button', { name: 'Move to folder' }));
       const dialog = await screen.findByRole('dialog', { name: 'Move to folder' });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Archive' }));
       await waitFor(() => expect(moveMessage).toHaveBeenCalledWith('mb1', 'm1', 'archive'));

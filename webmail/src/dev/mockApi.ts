@@ -23,6 +23,13 @@ const messageDto = (message: EmailMessage) => ({
   date: message.receivedAt,
   is_read: !message.isUnread,
   flag_color: message.flagColor ?? null,
+  security_checks: message.securityChecks ? {
+    spf_pass: message.securityChecks.spfPass,
+    dkim_pass: message.securityChecks.dkimPass,
+    dmarc_pass: message.securityChecks.dmarcPass,
+    spam_score: message.securityChecks.spamScore,
+    tls_version: message.securityChecks.tlsVersion,
+  } : undefined,
   attachments: message.attachments.map((attachment) => ({
     id: attachment.id,
     file_name: attachment.name,

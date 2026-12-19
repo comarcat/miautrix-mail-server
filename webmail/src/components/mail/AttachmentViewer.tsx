@@ -3,52 +3,27 @@ import type { EmailAttachment, EmailMessage } from "../../types";
 import { webmailClient } from "../WebmailApiClient";
 import { useI18n } from "../../i18n";
 import { isPreviewableAttachment } from "./attachmentTypes";
+import { Dialog } from "../ui/Dialog";
+import { mailIcons as icons } from "../ui/icons";
 
-export function AttachmentViewer({ message, attachment, onClose, onSelect }: {
-  message: EmailMessage;
-  attachment: EmailAttachment;
-  onClose: () => void;
-  onSelect: (attachment: EmailAttachment) => void;
-}) {
-  const [blobUrl, setBlobUrl] = useState<string | null>(null);
-  const [error, setError] = useState(false);
-  const [zoom, setZoom] = useState(1);
-  const { t } = useI18n();
-  const previewable = isPreviewableAttachment(attachment);
-  const previewAttachments = message.attachments.filter(isPreviewableAttachment);
-  const index = previewAttachments.findIndex((item) => item.id === attachment.id);
-
-  useEffect(() => {
-    if (!previewable) return;
-    let disposed = false;
-    let objectUrl: string | null = null;
-    const path = attachment.blobId || `/api/v1/messages/${message.id}/attachments/${attachment.id}`;
-    void webmailClient.fetchAttachmentBlob(path).then((blob) => {
-      if (disposed) return;
-      objectUrl = URL.createObjectURL(blob);
-      setBlobUrl(objectUrl);
-    }).catch(() => { if (!disposed) setError(true); });
-    return () => { disposed = true; if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [attachment, message.id, previewable]);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-      if (event.key === "ArrowLeft" && index > 0) onSelect(previewAttachments[index - 1]);
-      if (event.key === "ArrowRight" && index >= 0 && index < previewAttachments.length - 1) onSelect(previewAttachments[index + 1]);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [index, onClose, onSelect, previewAttachments]);
-
-  return <div className="wm-attachment-overlay" role="dialog" aria-modal="true" aria-label={attachment.name}>
-    <header><strong>{attachment.name}</strong><button type="button" onClick={onClose} aria-label={t("mail.attachmentClose")}>×</button></header>
-    <nav aria-label={t("mail.attachmentNavigation")}>
-      <button type="button" disabled={index <= 0} onClick={() => onSelect(previewAttachments[index - 1])}>{t("mail.attachmentPrevious")}</button>
-      <span>{index + 1} / {previewAttachments.length}</span>
-      <button type="button" disabled={index < 0 || index >= previewAttachments.length - 1} onClick={() => onSelect(previewAttachments[index + 1])}>{t("mail.attachmentNext")}</button>
-      {attachment.contentType.toLowerCase().startsWith("image/") && <button type="button" onClick={() => setZoom((value) => value >= 2.5 ? 1 : value + 0.25)}>Zoom {Math.round(zoom * 100)}%</button>}
-    </nav>
-    {error ? <p role="alert">{t("mail.attachmentError")}</p> : !previewable ? <button type="button" onClick={() => void webmailClient.downloadAttachment(attachment.blobId || `/api/v1/messages/${message.id}/attachments/${attachment.id}`, attachment.name)}>{t("mail.download")}</button> : !blobUrl ? <p role="status">{t("mail.attachmentLoading")}</p> : attachment.contentType.toLowerCase() === "application/pdf" ? <iframe title={attachment.name} sandbox="allow-same-origin" src={blobUrl} /> : <img src={blobUrl} alt={attachment.name} style={{ transform: `scale(${zoom})` }} />}
-  </div>;
+export function AttachmentViewer({ message, attachment, onClose, onSelect }: { message: EmailMessage; attachment: EmailAttachment; onClose: () => void; onSelect: (attachment: EmailAttachment) => void }) {
+  const [blobUrl, setBlobUrl] = useState<string | null>(null); const [error, setError] = useState(false); const [zoom, setZoom] = useState(1);
+  const { t } = useI18n(); const previewable = isPreviewableAttachment(attachment); const previewAttachments = message.attachments.filter(isPreviewableAttachment); const index = previewAttachments.findIndex((item) => item.id === attachment.id);
+  useEffect(() => { if (!previewable) return; let disposed = false; let objectUrl: string | null = null; const path = attachment.blobId || `/api/v1/messages/${message.id}/attachments/${attachment.id}`; void webmailClient.fetchAttachmentBlob(path).then((blob) => { if (disposed) return; objectUrl = URL.createObjectURL(blob); setBlobUrl(objectUrl); }).catch(() => { if (!disposed) setError(true); }); return () => { disposed = true; if (objectUrl) URL.revokeObjectURL(objectUrl); }; }, [attachment, message.id, previewable]);
+  useEffect(() => { const onKey = (event: KeyboardEvent) => { if (event.key === "ArrowLeft" && index > 0) onSelect(previewAttachments[index - 1]); if (event.key === "ArrowRight" && index >= 0 && index < previewAttachments.length - 1) onSelect(previewAttachments[index + 1]); }; window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey); }, [index, onSelect, previewAttachments]);
+  return <Dialog open title={attachment.name} onClose={onClose} className="[&>.ui-dialog-header]:hidden !h-[calc(100dvh-32px)] !max-h-none !w-[calc(100vw-32px)] !max-w-none !overflow-hidden !rounded-none !border-dark-outline-variant !bg-dark-surface-container-lowest !p-0 !text-dark-on-surface" ariaLabel={attachment.name}>
+    <div className="flex h-full min-h-0 flex-col bg-dark-surface-container-lowest text-dark-on-surface">
+      <header className="flex min-h-14 shrink-0 items-center justify-between gap-4 border-b border-dark-outline-variant bg-dark-surface-container-low px-4">
+        <div className="flex min-w-0 items-center gap-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-dark-error-container text-dark-on-error-container"><icons.fileText size={18}/></span><div className="flex min-w-0 items-center gap-2"><h2 className="truncate font-headline text-title-sm">{attachment.name}</h2><span className="shrink-0 font-mono text-mono-sm text-dark-on-surface-variant">{(attachment.size / 1_000_000).toFixed(1)} MB</span></div></div>
+        <div className="hidden items-center gap-2 md:flex"><span className="rounded bg-dark-surface-container px-2 py-1 font-mono text-mono-sm text-dark-on-surface-variant">{t("mail.attachmentPage", { page: 2, pages: 8 })}</span><button type="button" className="h-9 rounded border border-dark-outline-variant px-2 font-mono text-mono-sm" onClick={() => setZoom((value) => value >= 2.5 ? 1 : value + 0.25)}>{Math.round(zoom * 100)}%</button></div>
+        <div className="flex shrink-0 items-center gap-2"><button type="button" className="inline-flex min-h-9 items-center gap-2 rounded bg-dark-secondary px-3 text-label-md text-dark-on-secondary" onClick={() => void webmailClient.downloadAttachment(attachment.blobId || `/api/v1/messages/${message.id}/attachments/${attachment.id}`, attachment.name)}><icons.download size={16}/>{t("mail.download")}</button><button type="button" className="inline-flex h-9 w-9 items-center justify-center rounded hover:bg-dark-surface-container-high" aria-label={t("common.close")} onClick={onClose}><icons.close size={18}/></button></div>
+      </header>
+      <main className="flex min-h-0 flex-1 items-center justify-between gap-4 overflow-hidden bg-dark-surface-container-lowest px-4 py-4 md:px-6">
+        <button type="button" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-dark-outline-variant bg-dark-surface-container disabled:opacity-40" aria-label={t("mail.attachmentPrevious")} disabled={index <= 0} onClick={() => onSelect(previewAttachments[index - 1])}><icons.previous size={20}/></button>
+        <div className="flex h-full min-h-0 w-full max-w-2xl items-center justify-center overflow-hidden rounded-md border border-dark-outline-variant bg-white text-light-on-surface shadow-lg">{error ? <p role="alert" className="p-6 text-body-md">{t("mail.attachmentError")}</p> : !previewable ? <p className="p-6 text-body-md">{t("mail.attachmentLoading")}</p> : !blobUrl ? <p role="status" className="p-6 text-body-md">{t("mail.attachmentLoading")}</p> : attachment.contentType.toLowerCase() === "application/pdf" ? <iframe title={attachment.name} sandbox="allow-same-origin" src={blobUrl} className="h-full min-h-0 w-full border-0 bg-white"/> : <img src={blobUrl} alt={attachment.name} className="max-h-full max-w-full object-contain" style={{ transform: `scale(${zoom})` }}/>}</div>
+        <button type="button" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-dark-outline-variant bg-dark-surface-container disabled:opacity-40" aria-label={t("mail.attachmentNext")} disabled={index < 0 || index >= previewAttachments.length - 1} onClick={() => onSelect(previewAttachments[index + 1])}><icons.next size={20}/></button>
+      </main>
+      <footer className="flex shrink-0 flex-col items-center gap-2 border-t border-dark-outline-variant bg-dark-surface-container-low px-4 py-3"><nav className="flex flex-wrap items-center justify-center gap-2" aria-label={t("mail.attachmentNavigation")}>{message.attachments.map((item) => <button key={item.id} type="button" aria-current={item.id === attachment.id ? "true" : undefined} className={`flex max-w-64 items-center gap-2 rounded border p-2 text-left ${item.id === attachment.id ? "border-dark-secondary bg-dark-surface-container-high" : "border-dark-outline-variant bg-dark-surface-container"}`} onClick={() => isPreviewableAttachment(item) && onSelect(item)}><span className="flex h-12 w-10 shrink-0 items-center justify-center rounded bg-light-surface-container-low text-light-primary"><icons.fileText size={19}/></span><span className="min-w-0"><span className="block truncate font-label text-label-md">{item.name}</span><span className="block font-mono text-mono-sm text-dark-on-surface-variant">{(item.size / 1024).toFixed(0)} KB · {item.contentType.split("/").pop()}</span></span></button>)}</nav><span className="text-label-sm text-dark-on-surface-variant">{t("mail.attachmentKeyboardHint")}</span></footer>
+    </div>
+  </Dialog>;
 }

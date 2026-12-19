@@ -1,78 +1,22 @@
-import { Menu, X } from "lucide-react";
 import { useI18n } from "../../i18n";
-
-export function InboxMessageListControls({
-  folderTitle,
-  unreadCount,
-  folderDrawerOpen,
-  onToggleFolders,
-  groupByFlag,
-  onToggleGroupByFlag,
-  allVisibleSelected,
-  onToggleSelectAll,
-  searchQuery,
-  onSearchChange,
-  selectedIds,
-  canWrite,
-  onArchive,
-  onMarkReadMany,
-  onMove,
-  onFlag,
-  onDelete,
-  onClearSelection,
-}: {
-  folderTitle: string;
-  unreadCount: number;
-  folderDrawerOpen: boolean;
-  onToggleFolders: () => void;
-  groupByFlag: boolean;
-  onToggleGroupByFlag: () => void;
-  allVisibleSelected: boolean;
-  onToggleSelectAll: () => void;
-  searchQuery: string;
-  onSearchChange: (query: string) => void;
-  selectedIds: string[];
-  canWrite: boolean;
-  onArchive: () => void;
-  onMarkReadMany: (isRead: boolean) => void;
-  onMove: () => void;
-  onFlag: () => void;
-  onDelete: () => void;
-  onClearSelection: () => void;
+import { mailIcons as icons } from "../ui/icons";
+export type InboxFilter = "all" | "unread" | "attachments" | "flagged";
+export function InboxMessageListControls({ selectedIds, canWrite, onArchive, onMarkReadMany, onMove, onFlag, onDelete, onClearSelection, onToggleSelectAll, filter, onFilterChange }: {
+  folderTitle: string; unreadCount: number; folderDrawerOpen: boolean; onToggleFolders: () => void; groupByFlag: boolean; onToggleGroupByFlag: () => void; allVisibleSelected: boolean; onToggleSelectAll: () => void;
+  searchQuery: string; onSearchChange: (query: string) => void; selectedIds: string[]; canWrite: boolean; onArchive: () => void; onMarkReadMany: (isRead: boolean) => void;
+  onMove: () => void; onFlag: () => void; onDelete: () => void; onClearSelection: () => void; filter: InboxFilter; onFilterChange: (filter: InboxFilter) => void;
 }) {
-  const { t } = useI18n();
-  const folderToggleLabel = folderDrawerOpen ? t("mail.closeFolders") : t("mail.openFolders");
-
+  const { t, language } = useI18n();
+  const chips: Array<[InboxFilter, string]> = language === "es" ? [["all", "Todos"], ["unread", "No leídos"], ["attachments", "Adjuntos"], ["flagged", "Banderas"]] : [["all", "All"], ["unread", "Unread"], ["attachments", "Attachments"], ["flagged", "Flagged"]];
   return <>
-    <div className="wm-mobile-inbox-heading flex items-center gap-gutter-sm px-gutter-md">
-      <button type="button" className="btn btn-secondary mobile-folder-toggle" aria-label={folderToggleLabel} onClick={onToggleFolders}>
-        {folderDrawerOpen ? <X size={18} /> : <Menu size={18} />}
-      </button>
-      <div className="wm-mobile-inbox-title flex min-w-0 items-center gap-gutter-sm">
-        <h1 className="!m-0 !truncate !font-headline !text-title-lg !font-semibold !text-light-primary dark:!text-dark-primary">{folderTitle}</h1>
-        {unreadCount > 0 && <span className="wm-mobile-unread-count">{unreadCount}</span>}
-      </div>
-    </div>
-    <div className="msg-search-bar flex items-center gap-gutter-sm px-gutter-md py-gutter-sm">
-      <button type="button" className="btn btn-secondary wm-desktop-folder-toggle" aria-label={folderToggleLabel} onClick={onToggleFolders}>
-        {folderDrawerOpen ? <X size={18} /> : <Menu size={18} />}
-      </button>
-      <button type="button" className={`btn ${groupByFlag ? "btn-primary" : "btn-secondary"}`} onClick={onToggleGroupByFlag} title={t("mail.groupByFlag")}>
-        {t("mail.flags")}
-      </button>
-      <input type="checkbox" className="msg-select-box" title={t("mail.selectAll")} checked={allVisibleSelected} onChange={onToggleSelectAll} onClick={(event) => event.stopPropagation()} aria-label={t("mail.selectAll")} />
-      {searchQuery.trim() && <span className="wm-search-scope">{t("mail.searchFolder")}</span>}
-      <input className="input-base min-w-0 flex-1" type="search" placeholder={t("mail.searchMailbox")} value={searchQuery} onChange={(event) => onSearchChange(event.target.value)} aria-label={t("mail.searchMailbox")} />
-    </div>
-    {selectedIds.length > 0 && <div className="msg-bulk-bar flex flex-wrap items-center gap-gutter-sm px-gutter-md py-gutter-sm" role="toolbar" aria-label={t("mail.bulkActions")}>
-      <span className="msg-bulk-count">{t("mail.selectedCount", { count: selectedIds.length })}</span>
-      <button type="button" className="btn btn-secondary" disabled={!canWrite} onClick={onArchive}>{t("mail.archive")}</button>
-      <button type="button" className="btn btn-secondary" disabled={!canWrite} onClick={() => onMarkReadMany(true)}>{t("mail.markRead")}</button>
-      <button type="button" className="btn btn-secondary" disabled={!canWrite} onClick={() => onMarkReadMany(false)}>{t("mail.markUnread")}</button>
-      <button type="button" className="btn btn-secondary" disabled={!canWrite} onClick={onMove}>{t("mail.moveToFolder")}</button>
-      <button type="button" className="btn btn-secondary" disabled={!canWrite} onClick={onFlag}>{t("mail.flag")}</button>
-      <button type="button" className="btn btn-secondary" disabled={!canWrite} onClick={onDelete}>{t("mail.delete")}</button>
-      <button type="button" className="btn btn-ghost" onClick={onClearSelection}>{t("common.clear")}</button>
-    </div>}
+    {selectedIds.length > 0 && <span className="sr-only" aria-live="polite">{t("mail.selectedCount", { count: selectedIds.length })}</span>}
+    {selectedIds.length > 0 && <header className="flex min-h-14 items-center gap-2 border-b border-light-outline-variant bg-light-primary-container px-3 py-2 text-light-on-primary dark:border-dark-outline-variant dark:bg-dark-primary-container dark:text-dark-primary md:hidden">
+      <button type="button" className="inline-flex h-9 w-9 items-center justify-center rounded hover:bg-light-primary" aria-label={t("common.clear")} onClick={onClearSelection}><icons.close size={19}/></button><h1 className="truncate font-headline text-title-md font-semibold">{t("mail.selectedCount", { count: selectedIds.length })}</h1><button type="button" className="ml-auto rounded-md bg-light-primary px-3 py-2 text-label-sm text-light-on-primary" onClick={onToggleSelectAll}>{language === "es" ? "Seleccionar todo" : "Select all"}</button>
+    </header>}
+    {selectedIds.length === 0 && <nav className="flex gap-2 overflow-x-auto border-b border-light-outline-variant bg-light-surface-container-lowest px-4 py-3 dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest md:hidden" aria-label={language === "es" ? "Filtros de correo" : "Mail filters"}>{chips.map(([key, label]) => <button key={key} type="button" onClick={() => onFilterChange(key)} aria-pressed={filter === key} className={`shrink-0 rounded-full border px-4 py-2 font-label text-label-md ${filter === key ? "border-light-primary bg-light-primary text-light-on-primary dark:border-dark-primary dark:bg-dark-primary dark:text-dark-on-primary" : "border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant dark:border-dark-outline-variant dark:bg-dark-surface-container-low dark:text-dark-on-surface-variant"}`}>{label}</button>)}</nav>}
+    {selectedIds.length > 0 && <nav className="hidden min-h-12 items-center gap-2 border-b border-light-outline-variant bg-light-surface-container-low px-4 py-2 dark:border-dark-outline-variant dark:bg-dark-surface-container-low md:flex" role="toolbar" aria-label={t("mail.bulkActions")}><span className="mr-auto font-label text-label-sm">{t("mail.selectedCount", { count: selectedIds.length })}</span><button type="button" className="rounded-md px-3 py-2 text-label-sm hover:bg-light-surface-container" disabled={!canWrite} onClick={onArchive}>{t("mail.archive")}</button><button type="button" className="rounded-md px-3 py-2 text-label-sm hover:bg-light-surface-container" disabled={!canWrite} onClick={() => onMarkReadMany(true)}>{t("mail.markRead")}</button><button type="button" className="rounded-md px-3 py-2 text-label-sm hover:bg-light-surface-container" disabled={!canWrite} onClick={onMove}>{t("mail.moveToFolder")}</button><button type="button" className="rounded-md px-3 py-2 text-label-sm hover:bg-light-surface-container" disabled={!canWrite} onClick={onFlag}>{t("mail.flag")}</button><button type="button" className="rounded-md px-3 py-2 text-label-sm hover:bg-light-surface-container" disabled={!canWrite} onClick={onDelete}>{t("mail.delete")}</button><button type="button" className="rounded-md px-3 py-2 text-label-sm" onClick={onClearSelection}>{t("common.clear")}</button></nav>}
+    {selectedIds.length > 0 && <nav className="fixed inset-x-0 bottom-16 z-20 grid grid-cols-5 gap-1 border-t border-light-outline-variant bg-light-surface-container-lowest px-2 py-2 shadow-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest md:hidden" role="toolbar" aria-label={t("mail.bulkActions")}>
+      <button type="button" className="flex min-h-12 flex-col items-center justify-center gap-1 rounded text-label-sm" disabled={!canWrite} onClick={onArchive}><icons.archive size={18}/>{t("mail.archive")}</button><button type="button" className="flex min-h-12 flex-col items-center justify-center gap-1 rounded bg-light-secondary text-label-sm text-light-on-secondary dark:bg-dark-secondary dark:text-dark-on-secondary" disabled={!canWrite} onClick={onMove}><icons.move size={18}/>{t("mail.moveToFolder")}</button><button type="button" className="flex min-h-12 flex-col items-center justify-center gap-1 rounded text-label-sm" disabled={!canWrite} onClick={() => onMarkReadMany(true)}><icons.markRead size={18}/>{t("mail.markRead")}</button><button type="button" className="flex min-h-12 flex-col items-center justify-center gap-1 rounded text-label-sm" disabled={!canWrite} onClick={onFlag}><icons.flag size={18}/>{t("mail.flag")}</button><button type="button" className="flex min-h-12 flex-col items-center justify-center gap-1 rounded text-label-sm" disabled={!canWrite} onClick={onDelete}><icons.delete size={18}/>{t("mail.delete")}</button>
+    </nav>}
   </>;
 }

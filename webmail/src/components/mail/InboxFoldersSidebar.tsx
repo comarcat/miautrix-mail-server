@@ -4,6 +4,12 @@ import type { Mailbox, SharedMailboxGroup } from "../../types";
 import { useI18n } from "../../i18n";
 import { FolderSidebar } from "./FolderSidebar";
 import { formatBytes, sortCustomFolders, sortSystemFolders } from "./helpers";
+import { shellIcons as icons } from "../ui/icons";
+
+function folderIcon(role: string) {
+  const Icon = role === "inbox" ? icons.inbox : role === "drafts" ? icons.drafts : role === "sent" ? icons.send : role === "archive" ? icons.archive : role === "junk" ? icons.security : role === "trash" ? icons.trash : icons.mail;
+  return <Icon size={17} aria-hidden="true" />;
+}
 
 export interface InboxFoldersSidebarProps {
   mailboxes: Mailbox[];
@@ -61,7 +67,7 @@ export function InboxFoldersSidebar({
   const renderCustomFolderLinks = (folders: Mailbox[], mailboxId: string, parentId: string | null = null, level = 0): ReactNode => sortCustomFolders(folders.filter((folder) => folder.role === "custom" && (folder.parentId ?? null) === parentId)).map((folder) => (
     <div key={folder.id} data-folder-id={folder.id}>
       <a
-        className={`wm-nav-item ${currentMailboxId === mailboxId && currentFolderId === folder.id ? "active" : ""}`}
+        className={`flex items-center justify-between rounded-md px-3 py-2 text-body-sm transition-colors hover:bg-light-surface-container dark:hover:bg-dark-surface-container ${currentMailboxId === mailboxId && currentFolderId === folder.id ? "bg-light-surface-container-highest font-semibold text-light-primary dark:bg-dark-surface-container-highest dark:text-dark-primary" : "text-light-on-surface-variant dark:text-dark-on-surface-variant"}`}
         href={`#${folder.id}`}
         draggable={canManagePersonalFolders}
         onDragStart={(event) => { if (!canManagePersonalFolders) return; event.dataTransfer.setData("application/x-miautrix-folder-id", folder.id); event.dataTransfer.effectAllowed = "move"; }}
@@ -82,16 +88,16 @@ export function InboxFoldersSidebar({
           if (messageId) onMoveMessage(messageId, folder.id, mailboxId);
         }}
       >
-        <div className="wm-nav-icon" style={{ paddingLeft: `${20 + level * 14}px` }}><img src="/images/icons/webmail/inbox.png" alt="" /><span>{folder.name}</span></div>
+        <div className="flex min-w-0 items-center gap-2 truncate" style={{ paddingLeft: `${level * 14}px` }}><span>{folderIcon("custom")}</span><span className="truncate">{folder.name}</span></div>
       </a>
       {renderCustomFolderLinks(folders, mailboxId, folder.id, level + 1)}
     </div>
   ));
 
   return <FolderSidebar className={className}>
-    <div className="wm-nav-section">
-      <div className="wm-nav-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9" /></svg>{t("mail.myMailbox")}</div>
-      {sortSystemFolders(mailboxes.filter((folder) => folder.role !== "custom")).map((folder) => <a key={folder.id} className={`wm-nav-item ${currentFolderId === folder.id ? "active" : ""}`} href={`#${folder.id}`} onClick={(event) => { event.preventDefault(); onSelectFolder(folder.mailboxId ?? currentMailboxId, folder.id); }} onDragOver={(event) => { if (!canWriteCurrentMailbox) return; event.preventDefault(); event.currentTarget.classList.add("drag-over"); }} onDragLeave={(event) => event.currentTarget.classList.remove("drag-over")} onDrop={(event) => {
+    <div className="mb-5 flex flex-col gap-1">
+      <div className="flex items-center gap-2 px-3 py-2 font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("mail.myMailbox")}</div>
+      {sortSystemFolders(mailboxes.filter((folder) => folder.role !== "custom")).map((folder) => <a key={folder.id} className={`flex items-center justify-between rounded-md px-3 py-2 text-body-sm transition-colors hover:bg-light-surface-container dark:hover:bg-dark-surface-container ${currentFolderId === folder.id ? "bg-light-surface-container-highest font-semibold text-light-primary dark:bg-dark-surface-container-highest dark:text-dark-primary" : "text-light-on-surface-variant dark:text-dark-on-surface-variant"}`} href={`#${folder.id}`} onClick={(event) => { event.preventDefault(); onSelectFolder(folder.mailboxId ?? currentMailboxId, folder.id); }} onDragOver={(event) => { if (!canWriteCurrentMailbox) return; event.preventDefault(); event.currentTarget.classList.add("bg-light-surface-container-high"); }} onDragLeave={(event) => event.currentTarget.classList.remove("bg-light-surface-container-high")} onDrop={(event) => {
         if (!canWriteCurrentMailbox) return;
         event.preventDefault(); event.currentTarget.classList.remove("drag-over");
         const movedFolderId = event.dataTransfer.getData("application/x-miautrix-folder-id");
@@ -102,46 +108,46 @@ export function InboxFoldersSidebar({
         }
         const messageId = event.dataTransfer.getData("text/plain");
         if (messageId) onMoveMessage(messageId, folder.id);
-      }}><div className="wm-nav-icon"><img src={`/images/icons/webmail/${folder.icon}`} alt="" /><span>{folder.name}</span></div>{folder.unreadEmails > 0 && <span className="badge">{folder.unreadEmails}</span>}</a>)}
+      }}><span className="flex min-w-0 items-center gap-2 truncate"><span>{folderIcon(folder.role)}</span><span className="truncate">{folder.name}</span></span>{folder.unreadEmails > 0 && <span className="rounded-full bg-light-primary-container px-2 py-0.5 font-mono text-mono-sm text-light-on-primary dark:bg-dark-primary-container dark:text-dark-primary">{folder.unreadEmails}</span>}</a>)}
     </div>
 
-    <div className="wm-nav-section">
-      <div className="wm-nav-head !flex !items-center !justify-between"><span>{t("mail.personalFolders")}</span><button type="button" className="btn btn-ghost" aria-label={t("mail.createPersonalFolder")} disabled={!canManagePersonalFolders} onClick={(event) => { event.stopPropagation(); setFolderDialogFolderId(null); setNewFolderName(""); setNewFolderParentId(""); setFolderDialogOpen(true); }}>+</button></div>
+    <div className="mb-5 flex flex-col gap-1">
+      <div className="flex items-center gap-2 px-3 py-2 font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant !flex !items-center !justify-between"><span>{t("mail.personalFolders")}</span><button type="button" className="rounded-md px-3 py-2 text-label-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container" aria-label={t("mail.createPersonalFolder")} disabled={!canManagePersonalFolders} onClick={(event) => { event.stopPropagation(); setFolderDialogFolderId(null); setNewFolderName(""); setNewFolderParentId(""); setFolderDialogOpen(true); }}>+</button></div>
       {renderCustomFolderLinks(mailboxes, mailboxes[0]?.mailboxId ?? currentMailboxId)}
-      {folderError && !folderDialogOpen && <div role="alert" className="wm-folder-error">{folderError}</div>}
-      {folderDialogOpen && <div className="wm-dialog-backdrop" role="presentation"><form className="wm-folder-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-dialog-title" onSubmit={async (event) => { event.preventDefault(); if (!newFolderName.trim()) return; try { if (folderDialogFolderId) await onMoveFolder(folderDialogFolderId, newFolderParentId || null); else await onCreateFolder(newFolderName.trim(), newFolderParentId || null); setFolderDialogOpen(false); } catch { /* Folder errors render next to the tree. */ } }}>
+      {folderError && !folderDialogOpen && <div role="alert" className="rounded-md bg-light-error-container p-3 text-body-sm text-light-on-error-container dark:bg-dark-error-container dark:text-dark-on-error-container">{folderError}</div>}
+      {folderDialogOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-light-primary/40 p-4" role="presentation"><form className="flex w-full max-w-md flex-col gap-4 rounded-xl bg-light-surface-container-lowest p-6 shadow-xl dark:bg-dark-surface-container-lowest" role="dialog" aria-modal="true" aria-labelledby="folder-dialog-title" onSubmit={async (event) => { event.preventDefault(); if (!newFolderName.trim()) return; try { if (folderDialogFolderId) await onMoveFolder(folderDialogFolderId, newFolderParentId || null); else await onCreateFolder(newFolderName.trim(), newFolderParentId || null); setFolderDialogOpen(false); } catch { /* Folder errors render next to the tree. */ } }}>
         <h2 id="folder-dialog-title" className="!text-title-lg !font-semibold">{folderDialogFolderId ? t("mail.movePersonalFolder") : t("mail.createPersonalFolder")}</h2>
         <label>{t("mail.folderName")}<input autoFocus value={newFolderName} onChange={(event) => setNewFolderName(event.target.value)} /></label>
         <label>{t("mail.parentFolder")}<select value={newFolderParentId} onChange={(event) => setNewFolderParentId(event.target.value)}><option value="">{t("mail.topLevel")}</option>{sortCustomFolders(mailboxes.filter((folder) => folder.role === "custom" && folder.id !== folderDialogFolderId)).map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select></label>
-        {folderError && <div role="alert" className="wm-folder-error">{folderError}</div>}
-        <div className="wm-folder-dialog-actions">
-          {folderDialogFolderId && <button type="button" className="btn btn-ghost" onClick={() => { onDeleteFolderWithConfirm(folderDialogFolderId); setFolderDialogOpen(false); }}>{t("common.delete")}</button>}
-          {folderDialogFolderId && <button type="button" className="btn btn-secondary" disabled={!newFolderName.trim()} onClick={async () => { try { await onRenameFolder(folderDialogFolderId, newFolderName.trim()); setFolderDialogOpen(false); } catch { /* Folder errors render next to the tree. */ } }}>{t("common.rename")}</button>}
-          <button type="button" className="btn btn-secondary" onClick={() => setFolderDialogOpen(false)}>{t("common.cancel")}</button>
-          <button type="submit" className="btn btn-primary" disabled={!newFolderName.trim()}>{folderDialogFolderId ? t("common.move") : t("common.create")}</button>
+        {folderError && <div role="alert" className="rounded-md bg-light-error-container p-3 text-body-sm text-light-on-error-container dark:bg-dark-error-container dark:text-dark-on-error-container">{folderError}</div>}
+        <div className="flex flex-wrap justify-end gap-2">
+          {folderDialogFolderId && <button type="button" className="rounded-md px-3 py-2 text-label-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container" onClick={() => { onDeleteFolderWithConfirm(folderDialogFolderId); setFolderDialogOpen(false); }}>{t("common.delete")}</button>}
+          {folderDialogFolderId && <button type="button" className="rounded-md border border-light-outline-variant px-3 py-2 text-label-md dark:border-dark-outline-variant" disabled={!newFolderName.trim()} onClick={async () => { try { await onRenameFolder(folderDialogFolderId, newFolderName.trim()); setFolderDialogOpen(false); } catch { /* Folder errors render next to the tree. */ } }}>{t("common.rename")}</button>}
+          <button type="button" className="rounded-md border border-light-outline-variant px-3 py-2 text-label-md dark:border-dark-outline-variant" onClick={() => setFolderDialogOpen(false)}>{t("common.cancel")}</button>
+          <button type="submit" className="rounded-md bg-light-secondary px-3 py-2 text-label-md text-light-on-secondary dark:bg-dark-secondary dark:text-dark-on-secondary" disabled={!newFolderName.trim()}>{folderDialogFolderId ? t("common.move") : t("common.create")}</button>
         </div>
       </form></div>}
     </div>
 
-    {sharedMailboxGroups.length > 0 && <div className="wm-nav-section">
-      <div className="wm-nav-head">{t("mail.sharedMailboxes")}</div>
+    {sharedMailboxGroups.length > 0 && <div className="mb-5 flex flex-col gap-1">
+      <div className="flex items-center gap-2 px-3 py-2 font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("mail.sharedMailboxes")}</div>
       {sortedSharedMailboxGroups.map((group) => {
         const systemFolders = sortSystemFolders(group.folders.filter((folder) => folder.role !== "custom"));
         const isCollapsed = collapsedSharedMailboxIds.includes(group.account.id);
         const label = group.account.address || group.account.name;
         return <div key={group.account.id}>
-          <div className="wm-nav-head wm-shared-mailbox-head" role="button" tabIndex={0} aria-expanded={!isCollapsed} onClick={() => toggleSharedMailboxCollapsed(group.account.id)} onKeyDown={(event) => handleSharedMailboxHeaderKeyDown(group.account.id, event)}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={isCollapsed ? "-rotate-90" : ""}><polyline points="6 9 12 15 18 9" /></svg><span>{label}</span><span className="wm-access-badge">{group.account.accessLevel === "write" ? t("mail.readWrite") : t("mail.readOnly")}</span>
+          <div className="flex items-center gap-2 px-3 py-2 font-label text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer" role="button" tabIndex={0} aria-expanded={!isCollapsed} onClick={() => toggleSharedMailboxCollapsed(group.account.id)} onKeyDown={(event) => handleSharedMailboxHeaderKeyDown(group.account.id, event)}>
+          <icons.expand_more size={16} className={isCollapsed ? "-rotate-90" : ""} /><span>{label}</span><span className="rounded-full bg-light-surface-container px-2 py-1 text-label-sm dark:bg-dark-surface-container">{group.account.accessLevel === "write" ? t("mail.readWrite") : t("mail.readOnly")}</span>
           </div>
           {!isCollapsed && <>
-            {systemFolders.map((folder) => <a key={folder.id} className={`wm-nav-item ${currentMailboxId === group.account.id && currentFolderId === folder.id ? "active" : ""}`} href={`#${folder.id}`} onClick={(event) => { event.preventDefault(); onSelectFolder(group.account.id, folder.id); }}><div className="wm-nav-icon"><img src={`/images/icons/webmail/${folder.icon}`} alt="" /><span>{folder.name}</span></div>{folder.unreadEmails > 0 && <span className="badge">{folder.unreadEmails}</span>}</a>)}
-            {group.folders.filter((folder) => folder.role === "custom").map((folder) => <Fragment key={folder.id}><a className={`wm-nav-item ${currentMailboxId === group.account.id && currentFolderId === folder.id ? "active" : ""}`} href={`#${folder.id}`} onClick={(event) => { event.preventDefault(); onSelectFolder(group.account.id, folder.id); }}><div className="wm-nav-icon"><img src="/images/icons/webmail/inbox.png" alt="" /><span>{folder.name}</span></div>{folder.unreadEmails > 0 && <span className="badge">{folder.unreadEmails}</span>}</a><div className="wm-folder-readonly-hint">{t("mail.sharedFolderReadOnlyHint")}</div></Fragment>)}
+            {systemFolders.map((folder) => <a key={folder.id} className={`flex items-center justify-between rounded-md px-3 py-2 text-body-sm text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container ${currentMailboxId === group.account.id && currentFolderId === folder.id ? "bg-light-surface-container-highest font-semibold text-light-primary dark:bg-dark-surface-container-highest dark:text-dark-primary" : ""}`} href={`#${folder.id}`} onClick={(event) => { event.preventDefault(); onSelectFolder(group.account.id, folder.id); }}><div className="flex min-w-0 items-center gap-2 truncate"><span>{folderIcon(folder.role)}</span><span>{folder.name}</span></div>{folder.unreadEmails > 0 && <span className="rounded-full bg-light-primary-container px-2 py-0.5 font-mono text-mono-sm text-light-on-primary dark:bg-dark-primary-container dark:text-dark-primary">{folder.unreadEmails}</span>}</a>)}
+            {group.folders.filter((folder) => folder.role === "custom").map((folder) => <Fragment key={folder.id}><a className={`flex items-center justify-between rounded-md px-3 py-2 text-body-sm text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container ${currentMailboxId === group.account.id && currentFolderId === folder.id ? "bg-light-surface-container-highest font-semibold text-light-primary dark:bg-dark-surface-container-highest dark:text-dark-primary" : ""}`} href={`#${folder.id}`} onClick={(event) => { event.preventDefault(); onSelectFolder(group.account.id, folder.id); }}><div className="flex min-w-0 items-center gap-2 truncate"><span>{folderIcon("custom")}</span><span>{folder.name}</span></div>{folder.unreadEmails > 0 && <span className="rounded-full bg-light-primary-container px-2 py-0.5 font-mono text-mono-sm text-light-on-primary dark:bg-dark-primary-container dark:text-dark-primary">{folder.unreadEmails}</span>}</a><div className="px-3 pb-2 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("mail.sharedFolderReadOnlyHint")}</div></Fragment>)}
           </>}
         </div>;
       })}
     </div>}
 
-    <div className="wm-nav-section mt-auto !p-gutter-md">
+    <div className="mb-5 flex flex-col gap-1 mt-auto !p-gutter-md">
       <div className="mb-gutter-xs text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("mail.mailboxQuota", { used: formatBytes(quotaUsedBytes), total: quotaBytes > 0 ? formatBytes(quotaBytes) : t("mail.unlimited") })}</div>
       <div className="h-1.5 overflow-hidden rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high"><div className="h-full bg-light-secondary dark:bg-dark-secondary" style={{ width: `${quotaBytes > 0 ? Math.min(100, Math.max(0, (quotaUsedBytes / quotaBytes) * 100)) : 0}%` }} /></div>
     </div>

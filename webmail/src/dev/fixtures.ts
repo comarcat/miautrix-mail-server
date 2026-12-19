@@ -36,7 +36,10 @@ export const visualScreens = [
   { id: "09", state: "reachable", view: "calendar" }, { id: "10", state: "reachable", view: "calendar" },
   { id: "11", state: "reachable", view: "settings" }, { id: "12", state: "reachable", view: "settings" },
   { id: "13", state: "reachable", view: "contacts" }, { id: "14", state: "reachable", view: "contacts" },
-  { id: "15", state: "reachable", view: "read" }, ...Array.from({ length: 14 }, (_, i) => ({ id: String(i + 16).padStart(2, "0"), state: "pending", view: "state-specific" })),
+  { id: "15", state: "reachable", view: "read" }, { id: "19", state: "reachable", view: "states" },
+  { id: "22", state: "reachable", view: "search" }, { id: "23", state: "reachable", view: "attachment" }, { id: "24", state: "reachable", view: "multiselect" },
+  ...Array.from({ length: 3 }, (_, i) => ({ id: String(i + 16).padStart(2, "0"), state: "pending", view: "state-specific" })),
+  ...Array.from({ length: 4 }, (_, i) => ({ id: String(i + 25).padStart(2, "0"), state: "pending", view: "state-specific" })),
   { id: "31", state: "pending", view: "password-sessions" },
 ] as const;
 
@@ -221,7 +224,7 @@ const receivedAt = (daysAgo: number, hour: number) => {
   return date.toISOString();
 };
 const referenceRows = [
-  { id: "message-security-audit", sender: "Equipo de Seguridad Miautrix", email: "seguridad@miautrix.com", subject: "Auditoría de seguridad Q4 — Certificados TLS", snippet: "Adjunto el informe actualizado con la verificación SPF/DKIM de los dominios corporativos.", day: 14, hour: 14, minute: 20, unread: true, attachments: [{ id: "att-audit-report", name: "Informe_Auditoria_Q4.pdf", size: 1_468_006, contentType: "application/pdf", blobId: "/api/v1/webmail/attachments/att-audit-report" }] },
+  { id: "message-security-audit", sender: "Equipo de Seguridad Miautrix", email: "seguridad@miautrix.com", subject: "Auditoría de seguridad Q4 — Certificados TLS", snippet: "Adjunto el informe actualizado con la verificación SPF/DKIM de los dominios corporativos.", day: 14, hour: 14, minute: 20, unread: true, attachments: [{ id: "att-audit-report", name: "Informe_Auditoria_Q4.pdf", size: 1_468_006, contentType: "application/pdf", blobId: "/api/v1/webmail/attachments/att-audit-report" }, { id: "att-audit-topology", name: "topologia_mx_tls.png", size: 430_080, contentType: "image/png", blobId: "/api/v1/webmail/attachments/att-audit-topology" }] },
   { id: "message-deploy-invite", sender: "Carlos Ruiz", email: "carlos.ruiz@miautrix.com", subject: "Invitación: Revisión de despliegue v2.7", snippet: "Mañana 10:00 – 10:45 CET · Sala Virtual Miautrix. Por favor confirma tu asistencia.", day: 14, hour: 11, minute: 45, unread: true, attachments: [{ id: "att-deploy-invite", name: "Invitacion_Despliegue_v27.ics", size: 1_208, contentType: "text/calendar; method=REQUEST", blobId: "/api/v1/webmail/attachments/att-deploy-invite" }] },
   { id: "message-contract-norte", sender: "Laura Méndez", email: "laura.mendez@norte-sa.es", subject: "Renovación contrato cliente Norte S.A.", snippet: "Ya firmaron el anexo de SLA. ¿Lo movemos a la carpeta de Contratos 2026?", day: 14, hour: 9, minute: 12, unread: true, attachments: [{ id: "att-contract", name: "Anexo_SLA_Norte.pdf", size: 284_160, contentType: "application/pdf", blobId: "/api/v1/webmail/attachments/att-contract" }] },
   { id: "message-delivery-report", sender: "Monitorización Infra", email: "infra@miautrix.com", subject: "Reporte semanal de entregabilidad Postfix/Rspamd", snippet: "Tasa de entrega 99.84%. Sin rebotes por reputación IP en los últimos 7 días.", day: 12, hour: 16, minute: 5, unread: false, attachments: [] },
@@ -245,7 +248,7 @@ export const mockMessages: EmailMessage[] = referenceRows.map((row) => {
     isUnread: row.unread, isFlagged: row.id === "message-security-audit" || row.id === "message-deploy-invite",
     flagColor: row.id === "message-security-audit" ? "red" : row.id === "message-deploy-invite" ? "blue" : undefined,
     securityChecks: { spfPass: true, dkimPass: true, dmarcPass: true, tlsVersion: "TLS 1.3", spamScore: row.id === "message-security-audit" ? 6.8 : 0.2 },
-    attachments: row.attachments, rawHeaders: "Received: by mail.miautrix.com; TLS1.3",
+    attachments: row.attachments, rawHeaders: row.id === "message-security-audit" ? "Received: by mail.miautrix.com; TLS1.3\nX-Spam-Score: 6.8" : "Received: by mail.miautrix.com; TLS1.3",
   };
 });
 
@@ -524,7 +527,7 @@ export const mockMfa = {
   recoveryCodesRemaining: 8,
 };
 export const mockAttachmentNames = [
-  "att-audit-report", "att-deploy-invite", "att-contract", "att-maintenance-calendar",
+  "att-audit-report", "att-audit-topology", "att-deploy-invite", "att-contract", "att-maintenance-calendar",
 ];
 export const mockCalendarDirectory = [
   {
