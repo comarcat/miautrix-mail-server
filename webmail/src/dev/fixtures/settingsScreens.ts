@@ -1,7 +1,7 @@
 export const settingsScreenFixtures = {
-  "11": { screen: "settings", language: "es", theme: "light", refreshInterval: "5m", recentRule: "Mover contratos a Contratos 2026" },
+    "11": { screen: "settings", language: "es", theme: "light", refreshInterval: "1m", recentRule: "Mover contratos a Contratos 2026" },
   "12": { screen: "settings-mobile", language: "es", theme: "light", notifications: "unavailable" },
-  "20": { screen: "signatures-ooo", signatureName: "Corporativa Miautrix", signatureHtml: "<p><strong>Elena Vargas</strong><br>Arquitectura de Plataformas · Miautrix Secure Mail<br>+34 612 340 891</p>", from: "2026-12-24", until: "2027-01-04", days: 3, subject: "Fuera de oficina hasta el 4 de enero", message: "Gracias por tu mensaje. Estaré fuera de la oficina hasta el 4 de enero. Para incidencias urgentes escribe a soporte@miautrix.com." },
+  "20": { screen: "signatures-ooo", signatureName: "Corporativa Miautrix", signatureHtml: "<p><strong>Elena Vargas</strong><br>Arquitectura de Plataformas · Miautrix Secure Mail<br>+34 612 340 891</p>", from: "2026-12-24", until: "2027-01-04", days: 3, subject: "Fuera de oficina hasta el 4 de enero", message: "Gracias por tu mensaje. Estaré fuera de la oficina hasta el 4 de enero. Para incidencias urgentes escribe a soporte@miautrix.com.", enabled: true },
   "25": { screen: "folders", systemFolders: ["inbox", "sent", "archive", "trash"], personalFolders: ["Clientes", "Acme", "Globex", "Facturas"], folders: [
     { id: "s-inbox", name: "Bandeja de entrada", role: "inbox", parent_id: null, unread_count: 0, total_count: 1240 },
     { id: "s-sent", name: "Enviados", role: "sent", parent_id: null, unread_count: 0, total_count: 812 },

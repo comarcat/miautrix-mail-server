@@ -388,7 +388,7 @@ describe('Webmail SPA UI Flow', () => {
       await waitFor(() => expect(vi.mocked(webmailClient.getSieveScripts)).toHaveBeenCalledWith('mb1'));
       const download = vi.spyOn(webmailClient, 'downloadAttachment').mockResolvedValue();
       const devicesCard = screen.getByRole('region', { name: /connected devices/i });
-      fireEvent.click(within(devicesCard).getByRole('button', { name: /set up on iphone\/mac/i }));
+      fireEvent.click(within(devicesCard).getByRole('button', { name: /iphone\/mac profile/i }));
       await waitFor(() => expect(download).toHaveBeenCalledWith('/api/v1/webmail/mobileconfig', 'miautrix-mail.mobileconfig'));
     });
 

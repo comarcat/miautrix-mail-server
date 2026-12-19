@@ -107,6 +107,8 @@ export async function installMockApi() {
   const settingsFixture = settingsScreenFixtures[screenId as keyof typeof settingsScreenFixtures];
   const screenUser = screenId === "26" ? { ...mockUser, email: "ana@empresa.com", name: "Ana Pérez" } : mockUser;
   const screenMailboxes = screenId === "26" ? [{ id: "mb-ana", address: "ana@empresa.com", name: "Ana Pérez", kind: "user", access_level: "write", accessLevel: "write", quota_bytes: 10_737_418_240, used_bytes: 3_200_000_000 }] : mockAccounts;
+  const screenDevices = screenId === "11" ? [mockDevices[0]] : mockDevices;
+  const screenSignatures = screenId === "26" ? mockSignatures.map((signature) => ({ ...signature, name: "Corporativa" })) : mockSignatures;
   const mfaSetupPreview = new URLSearchParams(window.location.search).get("mfa") === "setup";
 
   localStorage.setItem("miautrix_webmail_token", "e1-mock-session-token");
@@ -116,7 +118,7 @@ export async function installMockApi() {
   );
   localStorage.setItem("miautrix_webmail_tenant_id", screenUser.tenantId);
   localStorage.setItem("miautrix_webmail_user_id", screenUser.id);
-  localStorage.setItem("miautrix_webmail_refresh_interval", screenId === "11" ? "5m" : "1m");
+  localStorage.setItem("miautrix_webmail_refresh_interval", "1m");
   if (screenId === "20") window.location.hash = "#settings-signatures";
   else if (screenId === "25") window.location.hash = "#settings-folders";
   if (settingsFixture) window.history.replaceState({ ...window.history.state, settingsFixture }, "");
@@ -251,7 +253,7 @@ export async function installMockApi() {
     }
     if (path === "/mail/signatures")
       return json({
-        data: mockSignatures.map((signature) => ({
+        data: screenSignatures.map((signature) => ({
           id: signature.id,
           name: signature.name,
           content_text: signature.contentText,
@@ -262,7 +264,7 @@ export async function installMockApi() {
     if (path.startsWith("/mail/signatures/")) return json({ data: true });
     if (path === "/mail/rules") return json({ data: mockRules });
     if (path.startsWith("/mail/rules/")) return json({ data: true });
-    if (path === "/mail/sieve/scripts") return json({ data: mockScripts.map((script) => ({ ...script, is_active: script.active })) });
+    if (path === "/mail/sieve/scripts") return json({ data: mockScripts.map((script) => ({ ...script, name: screenId === "20" ? "Fuera de oficina" : script.name, is_active: script.active })) });
     if (path.startsWith("/mail/sieve/scripts/")) {
       const scriptId = path.split("/").at(-2);
       return json({
@@ -275,7 +277,7 @@ export async function installMockApi() {
       return json({ data: { show: false } });
     if (path === "/webmail/devices" && method === "POST")
       return json({ data: { id: "device-mock-new", token: "dev-only-one-time-token" } });
-    if (path === "/webmail/devices") return json({ data: mockDevices });
+    if (path === "/webmail/devices") return json({ data: screenDevices });
     if (path.startsWith("/webmail/devices/")) return json({ data: true });
     if (path === "/webmail/mobileconfig/device")
       return new Response("MOCK MOBILE CONFIG");

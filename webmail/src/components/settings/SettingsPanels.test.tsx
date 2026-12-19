@@ -8,6 +8,7 @@ import { SignatureSettings } from "./SignatureSettings";
 import { FolderSettings } from "./FolderSettings";
 import { OutOfOfficeSettings } from "./OutOfOfficeSettings";
 import { ConnectedDevicesCard } from "./ConnectedDevicesCard";
+import { SettingsSignOut } from "./SettingsSignOut";
 
 const renderWithI18n = (node: React.ReactNode) => render(<I18nProvider>{node}</I18nProvider>);
 
@@ -16,7 +17,7 @@ describe("rebuilt settings panels", () => {
 
   it("renders general settings and changes the language", () => {
     const setLanguage = vi.fn();
-    const rule: SieveFilterRule = { id: "r1", mailboxId: "mb1", name: "Move contracts", field: "subject", comparator: "contains", value: "Contract", action: "fileinto", active: true };
+    const rule: SieveFilterRule = { id: "r1", name: "Move contracts", field: "subject", comparator: "contains", value: "Contract", action: "fileinto", active: true };
     renderWithI18n(<GeneralSettings language="es" setLanguage={setLanguage} theme="light" setTheme={vi.fn()} refreshInterval="5m" setRefreshInterval={vi.fn()} rule={rule} openSection={vi.fn()} />);
     expect(screen.getByRole("heading", { name: /general/i })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/interface language|idioma de la interfaz/i), { target: { value: "en" } });
@@ -33,8 +34,8 @@ describe("rebuilt settings panels", () => {
   });
 
   it("renders folders and opens the rename form", async () => {
-    vi.spyOn(webmailClient, "getFolders").mockResolvedValue({ data: [{ id: "f1", name: "Projects", role: "custom", parentId: null, unreadEmails: 0, totalEmails: 3, mailboxId: "mb1", quotaBytes: 0, usedBytes: 0 }] });
-    vi.spyOn(webmailClient, "renameFolder").mockResolvedValue();
+    vi.spyOn(webmailClient, "getFolders").mockResolvedValue({ data: [{ id: "f1", name: "Projects", role: "custom", parentId: null, unreadEmails: 0, totalEmails: 3, icon: "folder", mailboxId: "mb1", quotaBytes: 0, usedBytes: 0 }] });
+    vi.spyOn(webmailClient, "renameFolder").mockResolvedValue({ data: { id: "f1", name: "Projects 2026", role: "custom", unreadEmails: 0, totalEmails: 3, icon: "folder" } });
     renderWithI18n(<FolderSettings mailboxId="mb1" />);
     await screen.findByText("Projects");
     fireEvent.click(screen.getByRole("button", { name: "Rename Projects" }));
@@ -47,7 +48,7 @@ describe("rebuilt settings panels", () => {
   it("renders out-of-office settings and saves the vacation script", async () => {
     vi.spyOn(webmailClient, "getSieveScripts").mockResolvedValue([]);
     vi.spyOn(webmailClient, "saveSieveScript").mockResolvedValue({ id: "vacation" });
-    vi.spyOn(webmailClient, "setSieveScriptActive").mockResolvedValue();
+    vi.spyOn(webmailClient, "setSieveScriptActive").mockResolvedValue(undefined);
     renderWithI18n(<OutOfOfficeSettings mailboxId="mb1" />);
     await screen.findByRole("heading", { name: /out of office/i });
     fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Away" } });
@@ -60,8 +61,15 @@ describe("rebuilt settings panels", () => {
     vi.spyOn(webmailClient, "listDevices").mockResolvedValue([]);
     const download = vi.spyOn(webmailClient, "downloadAttachment").mockResolvedValue();
     renderWithI18n(<ConnectedDevicesCard />);
-    await screen.findByRole("heading", { name: "Connected devices" });
-    fireEvent.click(screen.getByRole("button", { name: "Set up on iPhone/Mac" }));
+    await screen.findByRole("heading", { name: "Connected devices and mobile" });
+    fireEvent.click(screen.getByRole("button", { name: "iPhone/Mac profile" }));
     await waitFor(() => expect(download).toHaveBeenCalledWith("/api/v1/webmail/mobileconfig", "miautrix-mail.mobileconfig"));
+  });
+
+  it("renders the mobile settings sign-out row and invokes the production handler", () => {
+    const onSignOut = vi.fn();
+    renderWithI18n(<SettingsSignOut onSignOut={onSignOut} />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(onSignOut).toHaveBeenCalledOnce();
   });
 });

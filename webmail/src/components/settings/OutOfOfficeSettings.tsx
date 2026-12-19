@@ -5,12 +5,12 @@ import { Switch } from "../ui";
 import { vacationScript } from "../vacationScript";
 
 type Script = { id: string; name: string; content: string; isActive?: boolean; is_active?: boolean };
-type InitialFixture = { subject?: string; message?: string; days?: number };
+type InitialFixture = { subject?: string; message?: string; days?: number; enabled?: boolean };
 
 export function OutOfOfficeSettings({ mailboxId, initialFixture }: { mailboxId: string; initialFixture?: InitialFixture }) {
   const { t } = useI18n();
   const [scripts, setScripts] = useState<Script[]>([]);
-  const [enabled, setEnabled] = useState(false);
+  const [enabled, setEnabled] = useState(initialFixture?.enabled ?? false);
   const [subject, setSubject] = useState(initialFixture?.subject ?? "");
   const [message, setMessage] = useState(initialFixture?.message ?? "");
   const [days, setDays] = useState(initialFixture?.days ?? 7);
@@ -23,7 +23,7 @@ export function OutOfOfficeSettings({ mailboxId, initialFixture }: { mailboxId: 
       if (!active) return;
       setScripts(items);
       const vacation = items.find((item) => item.name === t("advanced.outOfOffice"));
-      setEnabled(Boolean(vacation && (vacation.isActive ?? vacation.is_active)));
+      if (vacation) setEnabled(Boolean(vacation.isActive ?? vacation.is_active));
     }).catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : t("advanced.loadError")); });
     return () => { active = false; };
   }, [mailboxId, t]);
@@ -41,7 +41,7 @@ export function OutOfOfficeSettings({ mailboxId, initialFixture }: { mailboxId: 
     finally { setSaving(false); }
   };
 
-  return <section className="pt-gutter-lg border-t border-light-outline-variant flex flex-col gap-gutter-md" aria-labelledby="settings-ooo-title">
+  return <section className="mt-gutter-lg pt-gutter-lg border-t border-light-outline-variant flex flex-col gap-gutter-md" aria-labelledby="settings-ooo-title">
     <div className="flex items-start justify-between gap-gutter-md">
       <div><h2 id="settings-ooo-title" className="font-headline text-title-lg text-light-primary dark:text-dark-primary">{t("advanced.outOfOffice")}</h2><p className="mt-gutter-xs font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("settings.oooDescription")}</p></div>
       <Switch checked={enabled} onChange={setEnabled} label={t("advanced.enabled")} />

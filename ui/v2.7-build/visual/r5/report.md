@@ -18,8 +18,8 @@ Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910
 | 08 | — | — | — | — | reachable | MISSING |
 | 09 | — | — | — | — | reachable | MISSING |
 | 10 | — | — | — | — | reachable | MISSING |
-| 11 | 0.7989 | 4.90% | 0.7800 | 5.72% | reachable | FAIL |
-| 12 | 0.5905 | 10.24% | — | — | reachable | FAIL |
+| 11 | 0.8801 | 3.74% | 0.9066 | 3.45% | reachable | PASS |
+| 12 | 0.8520 | 4.06% | — | — | reachable | PASS |
 | 13 | — | — | — | — | reachable | MISSING |
 | 14 | — | — | — | — | reachable | MISSING |
 | 15 | — | — | — | — | reachable | MISSING |
@@ -27,13 +27,13 @@ Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910
 | 17 | — | — | — | — | reachable | MISSING |
 | 18 | — | — | — | — | pending | PENDING |
 | 19 | — | — | — | — | pending | PENDING |
-| 20 | 0.5441 | 8.15% | 0.4628 | 10.21% | reachable | FAIL |
+| 20 | 0.7832 | 5.40% | 0.8056 | 5.43% | reachable | FAIL |
 | 21 | — | — | — | — | pending | PENDING |
 | 22 | — | — | — | — | pending | PENDING |
 | 23 | — | — | — | — | pending | PENDING |
 | 24 | — | — | — | — | pending | PENDING |
-| 25 | 0.6284 | 6.91% | 0.5882 | 8.51% | reachable | FAIL |
-| 26 | 0.5457 | 10.57% | 0.5847 | 10.51% | reachable | FAIL |
+| 25 | 0.8052 | 4.95% | 0.8191 | 4.92% | reachable | FAIL |
+| 26 | 0.5374 | 9.75% | 0.5749 | 9.64% | reachable | FAIL |
 | 27 | — | — | — | — | pending | PENDING |
 | 28 | — | — | — | — | pending | PENDING |
 | 29 | — | — | — | — | reachable | MISSING |

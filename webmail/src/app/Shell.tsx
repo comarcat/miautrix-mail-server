@@ -5,7 +5,6 @@ import { BottomNav } from "./shell/BottomNav";
 import { MobileDrawer } from "./shell/MobileDrawer";
 import { Sidebar } from "./shell/Sidebar";
 import { TopBar, type ShellTab } from "./shell/TopBar";
-import { useI18n } from "../i18n";
 
 type FolderSidebarProps = Omit<
   InboxFoldersSidebarProps,
@@ -59,7 +58,6 @@ export function Shell({
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 768);
-  const { t } = useI18n();
 
   useEffect(() => {
     const update = () => setIsMobile(window.innerWidth <= 768);
@@ -128,13 +126,6 @@ export function Shell({
           />
         )}
         <main className="min-h-0 min-w-0 flex-1 overflow-hidden pb-16 md:pb-0 [&_.wm-mobile-compose]:hidden [&_.wm-mobile-inbox-heading]:hidden [&_.mobile-folder-toggle]:hidden md:[&_.wm-sidebar]:hidden md:[&_.wm-ribbon-group:first-child]:hidden">
-          {isMobile && activeTab === "rules" && (
-            <div className="flex justify-end border-b border-light-outline-variant px-gutter-md py-gutter-xs dark:border-dark-outline-variant">
-              <button type="button" onClick={onSignOut} className="font-label text-label-sm text-light-on-surface-variant hover:text-light-error dark:text-dark-on-surface-variant dark:hover:text-dark-error">
-                {t("nav.signOut")}
-              </button>
-            </div>
-          )}
           {children}
         </main>
       </div>

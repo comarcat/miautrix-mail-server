@@ -105,21 +105,21 @@
       "id": "11",
       "state": "reachable",
       "route": "settings",
-      "ssim": 0.7988646684133859,
-      "diffPercent": 4.897641782407407,
-      "croppedSsim": 0.7799997726644083,
-      "croppedDiffPercent": 5.720225127087873,
-      "result": "FAIL"
+      "ssim": 0.8801248240002747,
+      "diffPercent": 3.7386429398148144,
+      "croppedSsim": 0.9066311655455295,
+      "croppedDiffPercent": 3.446441539578794,
+      "result": "PASS"
     },
     {
       "id": "12",
       "state": "reachable",
       "route": "settings",
-      "ssim": 0.590503964894466,
-      "diffPercent": 10.2404571295974,
+      "ssim": 0.8519651936231332,
+      "diffPercent": 4.064566655064392,
       "croppedSsim": null,
       "croppedDiffPercent": null,
-      "result": "FAIL"
+      "result": "PASS"
     },
     {
       "id": "13",
@@ -181,10 +181,10 @@
       "id": "20",
       "state": "reachable",
       "route": "settings",
-      "ssim": 0.5440797650367016,
-      "diffPercent": 8.152705439814815,
-      "croppedSsim": 0.46284831743864646,
-      "croppedDiffPercent": 10.207516339869281,
+      "ssim": 0.7832285361495981,
+      "diffPercent": 5.395109953703703,
+      "croppedSsim": 0.8056439130807704,
+      "croppedDiffPercent": 5.428558460421205,
       "result": "FAIL"
     },
     {
@@ -223,20 +223,20 @@
       "id": "25",
       "state": "reachable",
       "route": "settings",
-      "ssim": 0.6284032221761207,
-      "diffPercent": 6.906684027777778,
-      "croppedSsim": 0.588225890467692,
-      "croppedDiffPercent": 8.505537400145244,
+      "ssim": 0.8051502643051347,
+      "diffPercent": 4.947265625,
+      "croppedSsim": 0.8190974568894624,
+      "croppedDiffPercent": 4.923656499636891,
       "result": "FAIL"
     },
     {
       "id": "26",
       "state": "reachable",
       "route": "compose",
-      "ssim": 0.5457009668911343,
-      "diffPercent": 10.56712962962963,
-      "croppedSsim": 0.5846718494794215,
-      "croppedDiffPercent": 10.507897603485839,
+      "ssim": 0.5373749229026242,
+      "diffPercent": 9.747468171296296,
+      "croppedSsim": 0.5749325608691047,
+      "croppedDiffPercent": 9.6409767610748,
       "result": "FAIL"
     },
     {

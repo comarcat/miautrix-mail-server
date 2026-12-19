@@ -44,7 +44,7 @@ describe("Shell responsive navigation", () => {
     expect(screen.queryByRole("button", { name: "Redactar" })).not.toBeInTheDocument();
   });
 
-  it("keeps sign out available on mobile settings", () => {
+  it("does not add a duplicate sign-out row above mobile settings", () => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
     render(
       <I18nProvider>
@@ -74,7 +74,7 @@ describe("Shell responsive navigation", () => {
         </Shell>
       </I18nProvider>,
     );
-    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
   });
 
   it("renders the four section links in its bottom navigation on a mobile viewport", () => {
