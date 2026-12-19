@@ -3,6 +3,7 @@ export interface Mailbox {
   name: string;
   role: 'inbox' | 'drafts' | 'sent' | 'junk' | 'archive' | 'trash' | 'custom';
   unreadEmails: number;
+  flaggedEmails?: number;
   totalEmails: number;
   icon: string;
   parentId?: string | null;

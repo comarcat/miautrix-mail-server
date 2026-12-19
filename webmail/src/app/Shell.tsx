@@ -1,71 +1,150 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { brand } from "../brand";
-import { useI18n } from "../i18n";
-import type { Mailbox } from "../types";
-import { PwaInstallPrompt } from "../components/pwa/PwaInstallPrompt";
+import { useEffect, useState, type ReactNode } from "react";
+import type { InboxFoldersSidebarProps } from "../components/mail/InboxFoldersSidebar";
 import type { BeforeInstallPromptEvent } from "../pwa/types";
-import { shellIcons as icons } from "../components/ui/icons";
+import { BottomNav } from "./shell/BottomNav";
+import { MobileDrawer } from "./shell/MobileDrawer";
+import { Sidebar } from "./shell/Sidebar";
+import { TopBar, type ShellTab } from "./shell/TopBar";
 
-type Tab = "inbox" | "compose" | "contacts" | "calendar" | "rules";
-const tabs = [
-  { id: "inbox", key: "nav.mail", icon: icons.mail },
-  { id: "contacts", key: "nav.contacts", icon: icons.contacts },
-  { id: "calendar", key: "nav.calendar", icon: icons.calendar_month },
-  { id: "rules", key: "nav.settings", icon: icons.tune },
-] as const;
-const folders = ["inbox", "drafts", "sent", "archive", "junk", "trash"] as const;
-const folderIcons = { inbox: icons.inbox, drafts: icons.drafts, sent: icons.send, archive: icons.archive, junk: icons.security, trash: icons.trash };
-const folderLabels = { inbox: "settings.folderInbox", drafts: "settings.folderDrafts", sent: "settings.folderSent", archive: "settings.folderArchive", junk: "settings.folderSpam", trash: "settings.folderTrash" } as const;
+type FolderSidebarProps = Omit<
+  InboxFoldersSidebarProps,
+  "className" | "showInfoDialog"
+>;
 
-export function Shell({ children, activeTab, onNavigate, onCompose, email, onSignOut, mailboxes, activeFolderId, mailboxId, onFolderChange, unreadCount, pwa }: {
-  children: ReactNode; activeTab: Tab; onNavigate: (tab: Tab) => void; onCompose: () => void; email: string; onSignOut: () => void;
-  mailboxes: Mailbox[]; activeFolderId: string; mailboxId: string; onFolderChange: (mailboxId: string, folderId: string) => void; unreadCount: number;
-  pwa: { show: boolean; prompt: BeforeInstallPromptEvent | null; ios: boolean; install: () => void; dismiss: () => void };
+type PwaState = {
+  show: boolean;
+  prompt: BeforeInstallPromptEvent | null;
+  ios: boolean;
+  standalone: boolean;
+  isOnline: boolean;
+  install: () => void;
+  dismiss: () => void;
+};
+
+export function Shell({
+  children,
+  activeTab,
+  onNavigate,
+  onCompose,
+  email,
+  onSignOut,
+  folders,
+  folderTitle,
+  unreadCount,
+  searchQuery,
+  onSearchQueryChange,
+  pwa,
+  messageFilter,
+  onMessageFilterChange,
+  unreadVirtualCount,
+  flaggedVirtualCount,
+}: {
+  children: ReactNode;
+  activeTab: ShellTab;
+  onNavigate: (tab: ShellTab) => void;
+  onCompose: () => void;
+  email: string;
+  onSignOut: () => void;
+  folders: FolderSidebarProps;
+  folderTitle: string;
+  unreadCount: number;
+  searchQuery: string;
+  onSearchQueryChange: (query: string) => void;
+  messageFilter: "unread" | "flagged" | null;
+  onMessageFilterChange: (filter: "unread" | "flagged" | null) => void;
+  unreadVirtualCount: number;
+  flaggedVirtualCount: number;
+  pwa: PwaState;
 }) {
-  const { t, theme, setTheme, language, setLanguage } = useI18n();
-  const [menuOpen, setMenuOpen] = useState<"none" | "account" | "pwa">("none");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 768);
-  const [query, setQuery] = useState("");
+
   useEffect(() => {
     const update = () => setIsMobile(window.innerWidth <= 768);
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
   }, []);
-  const nav = (tab: Tab) => { onNavigate(tab); setDrawerOpen(false); };
-  const submitSearch = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    nav("inbox");
-    window.requestAnimationFrame(() => {
-      const input = document.querySelector<HTMLInputElement>("main input[type='search']");
-      const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-      if (!input || !valueSetter) return;
-      valueSetter.call(input, query);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      input.focus();
-    });
+
+  const navigate = (tab: ShellTab) => {
+    onNavigate(tab);
+    setDrawerOpen(false);
   };
-  const folderList = folders.map((role) => mailboxes.find((folder) => folder.role === role)).filter((folder): folder is Mailbox => Boolean(folder));
-  const currentFolder = mailboxes.find((folder) => folder.id === activeFolderId);
-  const title = activeTab === "inbox" ? (currentFolder ? t(folderLabels[currentFolder.role as keyof typeof folderLabels] ?? "nav.mail") : t("nav.mail")) : t(tabs.find((tab) => tab.id === activeTab)?.key ?? "nav.mail");
-  const HeaderLogo = <a href="#correo" onClick={(event) => { event.preventDefault(); nav("inbox"); }} aria-label="Miautrix Mail Inicio" className="flex items-center gap-gutter-sm rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
-    <img className="h-7 w-7 object-contain" src={brand.logo} alt="" />
-    <span className="font-headline text-title-md tracking-tight text-light-primary dark:text-dark-primary">MIAUTRIX</span>
-  </a>;
-  const Avatar = <span className="flex h-7 w-7 items-center justify-center rounded-full bg-light-primary-container font-label text-label-md text-light-on-primary dark:bg-dark-primary-container dark:text-dark-on-primary">{email.slice(0, 2).toUpperCase()}</span>;
-  return <div className="flex h-dvh min-h-0 flex-col bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface font-body antialiased">
-    {!isMobile && <header className="z-20 hidden h-14 shrink-0 items-center justify-between gap-gutter-lg border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest md:flex">
-      <div className="flex items-center gap-gutter-xl">{HeaderLogo}<nav aria-label={t("nav.mainNavigation")} className="flex items-center gap-gutter-xs">{tabs.map(({ id, key, icon: Icon }) => <button key={id} type="button" aria-current={activeTab === id || (id === "inbox" && activeTab === "compose") ? "page" : undefined} onClick={() => nav(id)} className={`inline-flex items-center gap-gutter-xs rounded px-gutter-md py-gutter-xs font-label text-label-lg transition-colors duration-state-change ${activeTab === id || (id === "inbox" && activeTab === "compose") ? "bg-light-surface-container-high text-light-primary dark:bg-dark-surface-container-high dark:text-dark-primary" : "text-light-on-surface-variant hover:bg-light-surface-container-low dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-low"}`}><Icon size={18}/><span>{t(key)}</span></button>)}</nav></div>
-      <form role="search" onSubmit={submitSearch} className="flex w-full max-w-md items-center gap-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-md py-gutter-xs transition-colors focus-within:border-light-primary dark:border-dark-outline-variant dark:bg-dark-surface-container-low dark:focus-within:border-dark-primary"><icons.search size={18} className="text-light-on-surface-variant dark:text-dark-on-surface-variant"/><input value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("nav.search")} placeholder={t("nav.searchPlaceholder")} className="w-full border-0 bg-transparent p-0 font-body text-body-md outline-none placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant"/></form>
-      <div className="flex shrink-0 items-center gap-gutter-sm"><button type="button" aria-label={t("nav.theme")} onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="rounded p-2 text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container">{theme === "dark" ? <icons.light_mode size={18}/> : <icons.dark_mode size={18}/>}</button>
-        <div className="relative"><button type="button" aria-label={t("pwa.installTitle")} title={t("pwa.installTitle")} onClick={() => setMenuOpen(menuOpen === "pwa" ? "none" : "pwa")} className="inline-flex items-center gap-gutter-xs rounded border border-light-outline-variant px-gutter-sm py-gutter-xs font-label text-label-md text-light-on-surface-variant hover:bg-light-surface-container-low dark:border-dark-outline-variant dark:text-dark-on-surface-variant"><icons.install_desktop size={15}/>PWA</button>{menuOpen === "pwa" && pwa.show && <div className="absolute right-0 top-10 z-50 w-80 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-3 shadow-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest"><PwaInstallPrompt installPrompt={pwa.prompt} ios={pwa.ios} onInstall={pwa.install} onDismiss={pwa.dismiss}/></div>}</div>
-        <div className="h-5 w-px bg-light-outline-variant dark:bg-dark-outline-variant"/><div className="relative"><button type="button" aria-label={t("nav.account")} onClick={() => setMenuOpen(menuOpen === "account" ? "none" : "account")} className="flex items-center gap-gutter-sm rounded px-gutter-sm py-gutter-xs hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low">{Avatar}<span className="max-w-40 truncate font-mono text-mono-sm">{email}</span><icons.expand_more size={15}/></button>{menuOpen === "account" && <div className="absolute right-0 top-10 z-50 grid w-56 gap-3 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-3 shadow-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest"><label className="grid gap-1 text-label-sm">{t("language")}<select value={language} onChange={(event) => setLanguage(event.target.value as "es" | "en")}><option value="es">{t("language.es")}</option><option value="en">{t("language.en")}</option></select></label><label className="grid gap-1 text-label-sm">{t("nav.theme")}<select value={theme} onChange={(event) => setTheme(event.target.value as typeof theme)}><option value="system">{t("theme.system")}</option><option value="light">{t("theme.light")}</option><option value="dark">{t("theme.dark")}</option></select></label><button type="button" onClick={onSignOut} className="flex items-center gap-2 text-left"><icons.logout size={16}/>{t("nav.signOut")}</button></div>}</div>
+  const selectFolder: FolderSidebarProps["onSelectFolder"] = (
+    mailboxId,
+    folderId,
+  ) => {
+    onSearchQueryChange("");
+    onMessageFilterChange(null);
+    folders.onSelectFolder(mailboxId, folderId);
+    setDrawerOpen(false);
+  };
+  const folderProps: FolderSidebarProps = {
+    ...folders,
+    onSelectFolder: selectFolder,
+  };
+  const changeVirtualFilter = (filter: "unread" | "flagged" | null) => {
+    if (filter) {
+      const currentMailbox = folders.sharedMailboxGroups.find(
+        (group) => group.account.id === folders.currentMailboxId,
+      );
+      const mailboxFolders = currentMailbox?.folders ?? folders.mailboxes;
+      const currentFolder = mailboxFolders.find(
+        (folder) => folder.id === folders.currentFolderId,
+      );
+      if (currentFolder?.role !== "inbox") {
+        const inbox = mailboxFolders.find((folder) => folder.role === "inbox");
+        if (inbox) selectFolder(folders.currentMailboxId, inbox.id);
+      }
+    }
+    onMessageFilterChange(filter);
+  };
+
+  return (
+    <div className="flex h-dvh min-h-0 flex-col bg-light-surface text-light-on-surface font-body antialiased dark:bg-dark-surface dark:text-dark-on-surface">
+      <TopBar
+        activeTab={activeTab}
+        email={email}
+        folderTitle={folderTitle}
+        unreadCount={unreadCount}
+        onNavigate={navigate}
+        onSignOut={onSignOut}
+        onOpenDrawer={() => setDrawerOpen(true)}
+        searchQuery={searchQuery}
+        onSearchQueryChange={onSearchQueryChange}
+        pwa={pwa}
+      />
+      <div className="flex min-h-0 flex-1">
+        {!isMobile && (
+          <Sidebar
+            folders={folderProps}
+            onCompose={onCompose}
+            messageFilter={messageFilter}
+            onMessageFilterChange={changeVirtualFilter}
+            unreadCount={unreadVirtualCount}
+            flaggedCount={flaggedVirtualCount}
+          />
+        )}
+        <main className="min-h-0 min-w-0 flex-1 overflow-hidden pb-16 md:pb-0 [&_.wm-mobile-compose]:hidden [&_.wm-mobile-inbox-heading]:hidden [&_.mobile-folder-toggle]:hidden md:[&_.wm-sidebar]:hidden md:[&_.wm-ribbon-group:first-child]:hidden">
+          {children}
+        </main>
       </div>
-    </header>}
-    {isMobile && <header className="sticky top-0 z-20 flex shrink-0 flex-col gap-gutter-sm border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest md:hidden"><div className="flex items-center justify-between gap-gutter-sm"><div className="flex min-w-0 items-center gap-gutter-sm"><button type="button" aria-label={t("mail.openFolders")} onClick={() => setDrawerOpen(true)} className="rounded p-2"><icons.menu/></button><div className="flex min-w-0 items-center gap-2"><a href="#correo" onClick={(event) => { event.preventDefault(); nav("inbox"); }} aria-label="Miautrix Mail Inicio" className="shrink-0"><img className="h-6 w-6" src={brand.logo} alt=""/></a><h1 className="m-0 truncate text-title-md">{title}</h1><span className="shrink-0 rounded-full bg-light-surface-container-high px-2 text-label-sm dark:bg-dark-surface-container-high">{unreadCount}</span></div></div><div className="relative"><button type="button" aria-label={t("nav.account")} onClick={() => setMenuOpen(menuOpen === "account" ? "none" : "account")}>{Avatar}</button>{menuOpen === "account" && <div className="absolute right-0 top-10 z-50 grid w-56 gap-3 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-3 text-left shadow-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest"><label className="grid gap-1 text-label-sm">{t("language")}<select value={language} onChange={(event) => setLanguage(event.target.value as "es" | "en")}><option value="es">{t("language.es")}</option><option value="en">{t("language.en")}</option></select></label><label className="grid gap-1 text-label-sm">{t("nav.theme")}<select value={theme} onChange={(event) => setTheme(event.target.value as typeof theme)}><option value="system">{t("theme.system")}</option><option value="light">{t("theme.light")}</option><option value="dark">{t("theme.dark")}</option></select></label><button type="button" onClick={onSignOut} className="flex items-center gap-2 text-left"><icons.logout size={16}/>{t("nav.signOut")}</button></div>}</div></div><form role="search" onSubmit={submitSearch} className="flex items-center gap-2 rounded border border-light-outline-variant bg-light-surface-container-low px-3 py-2 dark:border-dark-outline-variant dark:bg-dark-surface-container-low"><icons.search size={16}/><input value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("nav.search")} placeholder={t("nav.searchPlaceholder")} className="w-full bg-transparent text-sm outline-none"/></form></header>}
-    {drawerOpen && <button aria-label={t("mail.closeFolders")} onClick={() => setDrawerOpen(false)} className="fixed inset-0 z-30 bg-black/40 md:hidden"/>}
-    <div className="flex min-h-0 flex-1"><aside className={`${drawerOpen ? "fixed inset-y-0 left-0 z-40 flex w-[260px]" : "hidden"} min-h-0 shrink-0 flex-col gap-gutter-lg overflow-y-auto border-r border-light-outline-variant bg-light-surface-container-low p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low md:flex md:w-[260px]`}><button type="button" onClick={onCompose} className="inline-flex w-full items-center justify-center gap-gutter-sm rounded bg-light-secondary px-gutter-lg py-gutter-sm font-label text-label-lg text-light-on-secondary hover:opacity-90 dark:bg-dark-secondary dark:text-dark-on-secondary"><icons.edit_square size={18}/>{t("nav.newMessage")}</button><div><div className="mb-2 px-2 text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("mail.primaryMailbox")}</div><nav aria-label={t("mail.systemFolders")}><ul className="flex flex-col gap-gutter-xs">{folderList.map((folder) => { const Icon = folderIcons[folder.role as keyof typeof folderIcons] ?? icons.inbox; const label = t(folderLabels[folder.role as keyof typeof folderLabels] ?? "nav.mail"); const active = folder.id === activeFolderId; return <li key={folder.id}><button type="button" aria-current={active ? "page" : undefined} onClick={() => { onFolderChange(mailboxId, folder.id); setDrawerOpen(false); }} className={`flex w-full items-center justify-between rounded px-gutter-md py-gutter-sm text-left font-label text-label-lg ${active ? "bg-light-surface-container-highest text-light-primary dark:bg-dark-surface-container-highest dark:text-dark-primary" : "hover:bg-light-surface-container dark:hover:bg-dark-surface-container"}`}><span className="flex items-center gap-3"><Icon size={18}/><span>{label}</span></span><span className="font-mono text-mono-sm">{folder.unreadEmails || ""}</span></button></li>; })}</ul></nav></div></aside><main className="min-h-0 min-w-0 flex-1 overflow-hidden pb-16 md:pb-0 [&_.wm-mobile-compose]:hidden [&_.mobile-folder-toggle]:hidden md:[&_.wm-sidebar]:hidden md:[&_.wm-ribbon-group:first-child]:hidden">{children}</main></div>
-    {isMobile && <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-20 grid h-16 grid-cols-4 border-t border-light-outline-variant bg-light-surface-container-lowest pb-[env(safe-area-inset-bottom)] dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest md:hidden">{tabs.map(({ id, key, icon: Icon }) => <button key={id} type="button" aria-current={activeTab === id || (id === "inbox" && activeTab === "compose") ? "page" : undefined} onClick={() => nav(id)} className={`flex flex-col items-center justify-center gap-1 text-label-sm ${activeTab === id || (id === "inbox" && activeTab === "compose") ? "text-light-primary dark:text-dark-primary" : "text-light-on-surface-variant dark:text-dark-on-surface-variant"}`}><Icon size={20}/><span>{t(key)}</span></button>)}</nav>}
-    {isMobile && <button type="button" aria-label={t("nav.newMessage")} onClick={onCompose} className="fixed bottom-20 right-4 z-10 flex h-14 w-14 items-center justify-center rounded-full bg-light-secondary text-light-on-secondary shadow-lg dark:bg-dark-secondary dark:text-dark-on-secondary md:hidden"><icons.edit_square size={24}/></button>}
-  </div>;
+      <MobileDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        folders={folderProps}
+        onCompose={onCompose}
+        messageFilter={messageFilter}
+        onMessageFilterChange={changeVirtualFilter}
+        unreadCount={unreadVirtualCount}
+        flaggedCount={flaggedVirtualCount}
+      />
+      {isMobile && (
+        <BottomNav
+          activeTab={activeTab}
+          onNavigate={navigate}
+          onCompose={onCompose}
+        />
+      )}
+    </div>
+  );
 }

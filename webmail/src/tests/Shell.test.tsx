@@ -17,12 +17,21 @@ describe("Shell responsive navigation", () => {
           onCompose={vi.fn()}
           email="a@b.test"
           onSignOut={vi.fn()}
-          mailboxes={[]}
-          activeFolderId=""
-          mailboxId=""
-          onFolderChange={vi.fn()}
+          folders={{
+            mailboxes: [], sharedMailboxGroups: [], currentMailboxId: "", currentFolderId: "",
+            canWriteCurrentMailbox: false, canManagePersonalFolders: false,
+            onSelectFolder: vi.fn(), onMoveMessage: vi.fn(), onMoveFolder: vi.fn(),
+            onCreateFolder: vi.fn(), onRenameFolder: vi.fn(), onDeleteFolderWithConfirm: vi.fn(),
+          }}
+          folderTitle="Inbox"
           unreadCount={0}
-          pwa={{ show: false, prompt: null, ios: false, install: vi.fn(), dismiss: vi.fn() }}
+          searchQuery=""
+          onSearchQueryChange={vi.fn()}
+          messageFilter={null}
+          onMessageFilterChange={vi.fn()}
+          unreadVirtualCount={0}
+          flaggedVirtualCount={0}
+          pwa={{ show: false, prompt: null, ios: false, standalone: false, isOnline: true, install: vi.fn(), dismiss: vi.fn() }}
         >
           Content
         </Shell>

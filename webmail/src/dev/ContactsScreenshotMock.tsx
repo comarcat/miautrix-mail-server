@@ -12,7 +12,7 @@ const contacts: Contact[] = [
 
 export function ContactsScreenshotMock() {
   const mode = new URLSearchParams(window.location.search).get('e5-screen');
-  return <Shell activeTab="contacts" onNavigate={() => undefined} onCompose={() => undefined} email="alex.morgan@miautrix.test" onSignOut={() => undefined} mailboxes={[]} activeFolderId="" mailboxId="" onFolderChange={() => {}} unreadCount={0} pwa={{ show: false, prompt: null, ios: false, install: () => {}, dismiss: () => {} }}>
+  return <Shell activeTab="contacts" onNavigate={() => undefined} onCompose={() => undefined} email="alex.morgan@miautrix.test" onSignOut={() => undefined} folders={{ mailboxes: [], sharedMailboxGroups: [], currentMailboxId: "", currentFolderId: "", canWriteCurrentMailbox: false, canManagePersonalFolders: false, onSelectFolder: () => {}, onMoveMessage: () => {}, onMoveFolder: async () => {}, onCreateFolder: async () => {}, onRenameFolder: async () => {}, onDeleteFolderWithConfirm: () => {} }} folderTitle="Contactos" unreadCount={0} searchQuery="" onSearchQueryChange={() => {}} messageFilter={null} onMessageFilterChange={() => {}} unreadVirtualCount={0} flaggedVirtualCount={0} pwa={{ show: false, prompt: null, ios: false, standalone: false, isOnline: true, install: () => {}, dismiss: () => {} }}>
     <ContactsView contacts={contacts} onContactsChanged={() => undefined} onEmailContact={() => undefined} previewMode={mode === 'create' || mode === 'detail' ? mode : undefined} />
   </Shell>;
 }

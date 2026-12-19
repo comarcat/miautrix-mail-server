@@ -106,6 +106,7 @@ const mapFolders = (folders: any[], account: MailboxAccount): Mailbox[] =>
     name: f.name,
     role: f.role || "custom",
     unreadEmails: f.unread_count ?? f.unreadEmails ?? 0,
+    flaggedEmails: f.flagged_count ?? f.flaggedEmails,
     totalEmails: f.total_count ?? f.totalEmails ?? 0,
     icon: folderIconMap[f.role] || "inbox.png",
     parentId: f.parentId ?? f.parent_id ?? null,
@@ -127,6 +128,8 @@ const AppContent: React.FC = () => {
   const [activeTab, setActiveTab] = useState<
     "inbox" | "compose" | "contacts" | "calendar" | "rules"
   >(() => import.meta.env.DEV && new URLSearchParams(window.location.search).get("view") === "settings" ? "rules" : "inbox");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [messageFilter, setMessageFilter] = useState<"unread" | "flagged" | null>(null);
   const [messages, setMessages] = useState<EmailMessage[]>([]);
   const [mailboxes, setMailboxes] = useState<Mailbox[]>([]);
   const [mailboxAccounts, setMailboxAccounts] = useState<MailboxAccount[]>([]);
@@ -1083,6 +1086,15 @@ const AppContent: React.FC = () => {
     );
   }
 
+  const activeFolder = mailboxes.find((folder) => folder.id === activeFolderId);
+  const folderTitleKey = activeFolder ? ({
+    inbox: "settings.folderInbox", drafts: "settings.folderDrafts", sent: "settings.folderSent",
+    archive: "settings.folderArchive", junk: "settings.folderSpam", trash: "settings.folderTrash",
+  } as const)[activeFolder.role as "inbox" | "drafts" | "sent" | "archive" | "junk" | "trash"] : undefined;
+  const selectedSharedMailbox = sharedMailboxGroups.find((group) => group.account.id === selectedMailboxAccount);
+  const virtualInbox = selectedSharedMailbox?.folders.find((folder) => folder.role === "inbox")
+    ?? mailboxes.find((folder) => folder.role === "inbox");
+
   return (
     <Shell
       activeTab={activeTab}
@@ -1090,12 +1102,32 @@ const AppContent: React.FC = () => {
       onCompose={handleNewMessage}
       email={currentUserEmail}
       onSignOut={handleSignOut}
-      mailboxes={mailboxes}
-      activeFolderId={activeFolderId}
-      mailboxId={selectedMailboxAccount}
-      onFolderChange={handleFolderChange}
+      folders={{
+        mailboxes,
+        sharedMailboxGroups,
+        currentMailboxId: selectedMailboxAccount,
+        currentFolderId: activeFolderId,
+        canWriteCurrentMailbox: canWriteMailbox(selectedMailboxAccount),
+        canManagePersonalFolders: Boolean(mailboxAccounts.find((account) => account.kind === "user")),
+        folderError,
+        quotaUsedBytes: mailboxes[0]?.usedBytes ?? 0,
+        quotaBytes: mailboxes[0]?.quotaBytes ?? 0,
+        onSelectFolder: handleFolderChange,
+        onMoveMessage: handleMoveMessage,
+        onMoveFolder: handleMoveFolder,
+        onCreateFolder: handleCreateFolder,
+        onRenameFolder: handleRenameFolder,
+        onDeleteFolderWithConfirm: handleDeleteFolder,
+      }}
+      folderTitle={folderTitleKey ? t(folderTitleKey) : t("nav.mail")}
+      searchQuery={searchQuery}
+      onSearchQueryChange={setSearchQuery}
+      messageFilter={messageFilter}
+      onMessageFilterChange={(filter) => { setMessageFilter(filter); setActiveTab("inbox"); }}
       unreadCount={mailboxes.find((folder) => folder.id === activeFolderId)?.unreadEmails ?? 0}
-      pwa={{ show: pwa.showInstallPrompt, prompt: pwa.installPrompt, ios: pwa.ios, install: () => void pwa.promptInstall(), dismiss: pwa.dismissInstall }}
+      unreadVirtualCount={virtualInbox?.unreadEmails ?? 0}
+      flaggedVirtualCount={virtualInbox?.flaggedEmails ?? messages.filter((message) => Boolean(message.flagColor)).length}
+      pwa={{ show: pwa.showInstallPrompt, prompt: pwa.installPrompt, ios: pwa.ios, standalone: pwa.standalone, isOnline: pwa.isOnline, install: () => void pwa.promptInstall(), dismiss: pwa.dismissInstall }}
     >
       <PwaOfflineNotice online={pwa.isOnline} />
       {(newVersionAvailable || pwa.updateWaiting) && (
@@ -1145,6 +1177,11 @@ const AppContent: React.FC = () => {
           mailboxes={mailboxes}
           sharedMailboxGroups={sharedMailboxGroups}
           messages={messages}
+          searchQuery={searchQuery}
+          onSearchQueryChange={setSearchQuery}
+          messageFilter={messageFilter}
+          onMessageFilterChange={setMessageFilter}
+          hideFoldersSidebar
           currentFolderId={activeFolderId}
           currentMailboxId={selectedMailboxAccount}
           onFolderChange={handleFolderChange}

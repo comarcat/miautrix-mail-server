@@ -58,7 +58,7 @@ export function CalendarScreenshotMock() {
   const params = new URLSearchParams(window.location.search);
   const view = params.get('e4-view');
   const initialView = view === 'week' || view === 'agenda' ? view : 'month';
-  return <Shell activeTab="calendar" email={viewer.email} onNavigate={() => {}} onCompose={() => {}} onSignOut={() => {}} mailboxes={[]} activeFolderId="" mailboxId="" onFolderChange={() => {}} unreadCount={0} pwa={{ show: false, prompt: null, ios: false, install: () => {}, dismiss: () => {} }}>
+  return <Shell activeTab="calendar" email={viewer.email} onNavigate={() => {}} onCompose={() => {}} onSignOut={() => {}} folders={{ mailboxes: [], sharedMailboxGroups: [], currentMailboxId: "", currentFolderId: "", canWriteCurrentMailbox: false, canManagePersonalFolders: false, onSelectFolder: () => {}, onMoveMessage: () => {}, onMoveFolder: async () => {}, onCreateFolder: async () => {}, onRenameFolder: async () => {}, onDeleteFolderWithConfirm: () => {} }} folderTitle="Calendario" unreadCount={0} searchQuery="" onSearchQueryChange={() => {}} messageFilter={null} onMessageFilterChange={() => {}} unreadVirtualCount={0} flaggedVirtualCount={0} pwa={{ show: false, prompt: null, ios: false, standalone: false, isOnline: true, install: () => {}, dismiss: () => {} }}>
     <CalendarView events={events} onEventsChanged={() => {}} currentUserEmail={viewer.email} currentUserId={viewer.id} contacts={[]} initialView={initialView} previewData={previewData} />
   </Shell>;
 }

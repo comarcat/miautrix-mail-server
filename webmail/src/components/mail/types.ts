@@ -9,6 +9,11 @@ export interface InboxViewProps {
   mailboxes: Mailbox[];
   sharedMailboxGroups: SharedMailboxGroup[];
   messages: EmailMessage[];
+  searchQuery?: string;
+  onSearchQueryChange?: (query: string) => void;
+  messageFilter?: "unread" | "flagged" | null;
+  onMessageFilterChange?: (filter: "unread" | "flagged" | null) => void;
+  hideFoldersSidebar?: boolean;
   onFolderChange: (mailboxId: string, folderId: string) => void;
   onComposeClick: () => void;
   onOpenRulesClick: () => void;

@@ -16,6 +16,7 @@ import { InboxActionMenus } from "./mail/InboxActionMenus";
 
 export const InboxView: React.FC<InboxViewProps> = (props) => {
   const controller = useInboxController(props);
+  const hideFoldersSidebar = props.hideFoldersSidebar ?? false;
   const {
     mailboxes, sharedMailboxGroups, onComposeClick,
     onOpenRulesClick, onReplyMessage, onReplyAllMessage,
@@ -63,7 +64,7 @@ export const InboxView: React.FC<InboxViewProps> = (props) => {
       {/* 3-Column Layout: Folders Sidebar -> Message List -> Reading Pane */}
       <InboxLayout className={mobileReadingOpen ? "is-mobile-reading" : ""}>
         {/* Left Sidebar */}
-        <InboxFoldersSidebar
+        {!hideFoldersSidebar && <InboxFoldersSidebar
           mailboxes={mailboxes}
           sharedMailboxGroups={sharedMailboxGroups}
           currentMailboxId={currentMailboxId}
@@ -81,8 +82,8 @@ export const InboxView: React.FC<InboxViewProps> = (props) => {
           onRenameFolder={onRenameFolder}
           onDeleteFolderWithConfirm={deleteFolderWithConfirm}
           showInfoDialog={showInfoDialog}
-        />
-        {folderDrawerOpen && <button type="button" className="wm-folder-drawer-scrim" aria-label={t("mail.closeFolders")} onClick={() => setFolderDrawerOpen(false)} />}
+        />}
+        {!hideFoldersSidebar && folderDrawerOpen && <button type="button" className="wm-folder-drawer-scrim" aria-label={t("mail.closeFolders")} onClick={() => setFolderDrawerOpen(false)} />}
 
         {/* Center Message List */}
         <MessageList style={{ width: listWidth, flex: `0 0 ${listWidth}px` }}>
