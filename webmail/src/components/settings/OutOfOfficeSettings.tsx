@@ -5,20 +5,13 @@ import { Switch } from "../ui";
 import { vacationScript } from "../vacationScript";
 
 type Script = { id: string; name: string; content: string; isActive?: boolean; is_active?: boolean };
-type PreviewFixture = { subject?: string; message?: string; days?: number };
-
-function readPreviewFixture(): PreviewFixture {
-  try { return JSON.parse(window.localStorage.getItem("miautrix_webmail_settings_fixture") ?? "{}"); }
-  catch { return {}; }
-}
-
 export function OutOfOfficeSettings({ mailboxId }: { mailboxId: string }) {
   const { t } = useI18n();
   const [scripts, setScripts] = useState<Script[]>([]);
   const [enabled, setEnabled] = useState(false);
-  const [subject, setSubject] = useState(() => readPreviewFixture().subject ?? "");
-  const [message, setMessage] = useState(() => readPreviewFixture().message ?? "");
-  const [days, setDays] = useState(() => readPreviewFixture().days ?? 7);
+  const [subject, setSubject] = useState("");
+  const [message, setMessage] = useState("");
+  const [days, setDays] = useState(7);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 

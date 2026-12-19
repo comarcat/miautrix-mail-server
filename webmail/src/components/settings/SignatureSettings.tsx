@@ -9,7 +9,7 @@ type Props = {
   onNew: () => void; onEdit: (signature: MailSignature) => void; onDelete: (id: string) => void;
 };
 
-export function StitchSignaturePanel({ signatures, name, content, html, isDefault, editingId, onName, onContent, onHtml, onDefault, onSave, onNew, onEdit, onDelete }: Props) {
+export function SignatureSettings({ signatures, name, content, html, isDefault, editingId, onName, onContent, onHtml, onDefault, onSave, onNew, onEdit, onDelete }: Props) {
   return <main className="p-gutter-xl bg-light-surface-container-lowest"><div className="max-w-4xl flex flex-col gap-gutter-xl">
     <section className="flex flex-col gap-gutter-md">
       <div className="flex items-center justify-between gap-gutter-md"><div><h1 className="font-headline text-headline-md text-light-primary">Firmas de correo</h1><p className="font-body text-body-md text-light-on-surface-variant">Administra tus firmas HTML con vista previa sanitizada y asígnalas a cada dirección de envío.</p></div><button type="button" onClick={onNew} className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-secondary text-light-on-secondary font-label text-label-md hover:opacity-90">＋&nbsp;Nueva firma</button></div>
@@ -22,3 +22,4 @@ export function StitchSignaturePanel({ signatures, name, content, html, isDefaul
     </section>
   </div></main>;
 }
+

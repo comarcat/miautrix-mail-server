@@ -1,6 +1,5 @@
 import { Select } from "../ui";
 import { shellIcons } from "../ui/icons";
-import { ConnectedDevicesCard } from "./ConnectedDevicesCard";
 import type { SieveFilterRule } from "../../types";
 
 type Props = {
@@ -15,13 +14,13 @@ type Props = {
   openSection: (section: string) => void;
 };
 
-export function StitchSettingsLayout({ section, children }: { section: string; children: React.ReactNode }) {
+export function SettingsLayout({ section, children }: { section: string; children: React.ReactNode }) {
   const links = [["generalLanguage", "settings", "General e idioma"], ["security", "verified_user", "Seguridad y MFA"], ["devices", "devices", "Dispositivos y PWA"], ["rules", "filter_alt", "Reglas y Sieve"], ["signatures", "draw", "Firmas y fuera de oficina"], ["flagAlerts", "flag", "Alertas de bandera"], ["folders", "folder", "Carpetas"]];
   return <div className="settings-page min-h-full bg-light-surface text-light-on-surface"><div className="flex-1 grid grid-cols-[260px_1fr] min-h-screen"><aside className="border-r border-light-outline-variant bg-light-surface-container-low p-gutter-md flex flex-col gap-gutter-sm min-h-screen"><span className="px-gutter-sm font-label text-label-md text-light-on-surface-variant">Configuración</span><nav aria-label="Secciones de ajustes"><ul className="flex flex-col gap-gutter-xs">{links.map(([key, icon, label]) => { const Glyph = shellIcons[icon as keyof typeof shellIcons]; return <li key={key}><a href={`#settings-${key}`} aria-current={section === key ? "page" : undefined} className={`flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded ${section === key ? "bg-light-surface-container-highest text-light-primary font-label text-label-lg" : "text-light-on-surface-variant hover:bg-light-surface-container font-body text-body-md"}`}><Glyph className="size-5" aria-hidden="true" /><span>{label}</span></a></li>; })}</ul></nav></aside>{children}</div></div>;
 }
 
 /** Stitch 11/12 settings content, rendered inside the production App/Shell. */
-export function StitchSettingsContent({ email, language, setLanguage, theme, setTheme, refreshInterval, setRefreshInterval, rule, openSection }: Props) {
+export function GeneralSettings({ email, language, setLanguage, theme, setTheme, refreshInterval, setRefreshInterval, rule, openSection }: Props) {
   const isMobile = window.localStorage.getItem("miautrix_webmail_visual_screen") === "12";
   if (isMobile) return <>
     <header className="sticky top-0 z-20 bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-lg py-gutter-md flex items-center justify-between md:hidden">
@@ -60,7 +59,7 @@ export function StitchSettingsContent({ email, language, setLanguage, theme, set
         <div className="flex items-center justify-between"><div><h2 className="font-headline text-title-lg text-light-primary">Reglas de filtrado recientes</h2><p className="font-body text-body-sm text-light-on-surface-variant">Ahora puedes editar, reordenar y enviar correos a tus carpetas personales.</p></div><button type="button" onClick={() => openSection("rules")} className="px-gutter-md py-gutter-xs rounded bg-light-secondary text-light-on-secondary font-label text-label-md hover:opacity-90">Nueva regla</button></div>
         <div className="rounded-md border border-light-outline-variant bg-light-surface-container-low divide-y divide-light-outline-variant"><div className="p-gutter-md flex items-center justify-between gap-gutter-md"><div className="flex items-center gap-gutter-md"><span className="material-symbols-outlined text-title-md text-light-on-surface-variant" aria-hidden="true">drag_indicator</span><div className="flex flex-col"><span className="font-body text-title-sm text-light-on-surface">{rule?.name ?? "Mover contratos a Contratos 2026"}</span><span className="font-mono text-mono-sm text-light-on-surface-variant">Si Asunto contiene “Contrato” → Carpeta: Clientes/Contratos 2026</span></div></div><div className="flex items-center gap-gutter-sm"><button type="button" onClick={() => openSection("rules")} aria-label="Editar regla" className="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm">Editar</button><button type="button" aria-label="Eliminar regla" className="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-error font-label text-label-sm">Eliminar</button></div></div></div>
       </section>
-      <section className="flex flex-col gap-gutter-md"><div className="flex items-center justify-between"><div><h2 className="font-headline text-title-lg text-light-primary">Dispositivos conectados y móvil</h2><p className="font-body text-body-sm text-light-on-surface-variant">Descarga el perfil de configuración para iPhone/Mac o genera un token de aplicación.</p></div><div className="flex items-center gap-gutter-sm"><button type="button" className="px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm text-light-on-surface">Perfil iPhone/Mac</button><button type="button" onClick={() => openSection("devices")} className="px-gutter-md py-gutter-xs rounded bg-light-primary-container text-light-on-primary font-label text-label-sm">Conectar dispositivo</button></div></div><ConnectedDevicesCard compact /></section>
     </div>
   </main>;
 }
+
