@@ -155,12 +155,14 @@ export async function installMockApi() {
           built_at_utc: referenceClock.toISOString(),
         },
       });
-    if (path === "/mailboxes") return json({ data: mockAccounts });
+    if (path === "/mailboxes") return json({ data: ["27", "28"].includes(screenId) ? mockAccounts.slice(0, 1) : mockAccounts });
 
     const folderMatch = path.match(/^\/mailboxes\/([^/]+)\/folders$/);
     if (folderMatch)
       return json({
-        data: mockFolders[decodeURIComponent(folderMatch[1])] ?? [],
+        data: ["27", "28"].includes(screenId)
+          ? (mockFolders[decodeURIComponent(folderMatch[1])] ?? []).filter((folder) => ["inbox", "drafts", "sent"].includes(folder.role))
+          : mockFolders[decodeURIComponent(folderMatch[1])] ?? [],
       });
 
     const identitiesMatch = path.match(
@@ -212,7 +214,7 @@ export async function installMockApi() {
               .toLowerCase()
               .includes(requestUrl.searchParams.get("search")!.toLowerCase()),
         );
-      return json({ data: filtered.map(messageDto) });
+      return json({ data: (["27", "28"].includes(screenId) ? filtered.slice(0, 2) : filtered).map(messageDto) });
     }
 
     if (/^\/mailboxes\/[^/]+\/messages\/[^/]+$/.test(path)) {

@@ -54,7 +54,7 @@ describe('Webmail SPA UI Flow', () => {
     window.dispatchEvent(new Event('miautrix:auth:expired'));
 
     expect(await screen.findByText('Your session has expired')).toBeInTheDocument();
-    expect(screen.getByText('For your security, sign in again to continue.')).toBeInTheDocument();
+    expect(screen.getByText('For your security, sign in again. Your draft was saved.')).toBeInTheDocument();
   });
 
   it('offers installation from the signed-out screen and remembers dismissal', async () => {

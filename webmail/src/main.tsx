@@ -29,6 +29,8 @@ async function startWebmail() {
         localStorage.setItem("miautrix.theme", theme);
       if (screen === "27") localStorage.removeItem("miautrix.pwa.install-dismissed");
       else localStorage.setItem("miautrix.pwa.install-dismissed", "1");
+      if (screen === "28") localStorage.setItem("miautrix.pwa.notifications-dismissed", "1");
+      if (screen === "27") localStorage.removeItem("miautrix.pwa.notifications-dismissed");
       const { freezeReferenceTime } = await import("./dev/fixtures");
       freezeReferenceTime();
       if (["27", "28"].includes(screen ?? "")) {

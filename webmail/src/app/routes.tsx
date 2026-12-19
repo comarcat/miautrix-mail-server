@@ -21,8 +21,12 @@ import { brand } from "../brand";
 import { ViewLoadBoundary } from "../components/ViewLoadBoundary";
 import { usePwaRuntime } from "../pwa/usePwaRuntime";
 import { PwaInstallPrompt } from "../components/pwa/PwaInstallPrompt";
-import { PwaOfflineNotice } from "../components/pwa/PwaOfflineNotice";
+import { PwaNotificationPrompt } from "../components/pwa/PwaNotificationPrompt";
 import { SystemNotices } from "../components/SystemNotices";
+import { Button } from "../components/ui/Button";
+import { Dialog } from "../components/ui/Dialog";
+import { Toast } from "../components/ui/Toast";
+import { shellIcons } from "../components/ui/icons";
 import { useSession } from "./useSession";
 
 const InboxView = React.lazy(() =>
@@ -125,6 +129,12 @@ const AppContent: React.FC = () => {
   >(null);
   const [newVersionAvailable, setNewVersionAvailable] = useState(false);
   const [showDeviceNotice, setShowDeviceNotice] = useState(false);
+  const [notificationPromptOpen, setNotificationPromptOpen] = useState(() => {
+    const mockScreen = import.meta.env.DEV && new URLSearchParams(window.location.search).get("screen") === "27";
+    return mockScreen || (typeof Notification !== "undefined" && Notification.permission === "default" && localStorage.getItem("miautrix.pwa.notifications-dismissed") !== "1");
+  });
+  const [mockExpiredDialogOpen, setMockExpiredDialogOpen] = useState(() => import.meta.env.DEV && new URLSearchParams(window.location.search).get("screen") === "28");
+  const [mockQueuedToastOpen, setMockQueuedToastOpen] = useState(() => import.meta.env.DEV && new URLSearchParams(window.location.search).get("screen") === "28");
 
   const [activeTab, setActiveTab] = useState<
     "inbox" | "compose" | "contacts" | "calendar" | "rules"
@@ -1035,7 +1045,7 @@ const AppContent: React.FC = () => {
   if (!isAuthenticated) {
     return (
       <>
-        <PwaOfflineNotice online={pwa.isOnline} />
+        <SystemNotices offline={!pwa.isOnline} />
         {pwa.showInstallPrompt && (
           <PwaInstallPrompt
             installPrompt={pwa.installPrompt}
@@ -1130,10 +1140,8 @@ const AppContent: React.FC = () => {
       flaggedVirtualCount={virtualInbox?.flaggedEmails ?? messages.filter((message) => Boolean(message.flagColor)).length}
       pwa={{ show: pwa.showInstallPrompt, prompt: pwa.installPrompt, ios: pwa.ios, standalone: pwa.standalone, isOnline: pwa.isOnline, install: () => void pwa.promptInstall(), dismiss: pwa.dismissInstall }}
     >
-      <PwaOfflineNotice online={pwa.isOnline} />
-      {(newVersionAvailable || pwa.updateWaiting) && (
-        <SystemNotices updateAvailable onReload={pwa.updateWaiting ? pwa.activateWaitingWorker : () => window.location.reload()} />
-      )}
+      {notificationPromptOpen && <PwaNotificationPrompt onDismiss={() => { localStorage.setItem("miautrix.pwa.notifications-dismissed", "1"); setNotificationPromptOpen(false); }} />}
+      {(newVersionAvailable || pwa.updateWaiting || !pwa.isOnline) && <SystemNotices offline={!pwa.isOnline} updateAvailable={newVersionAvailable || pwa.updateWaiting} onReload={pwa.updateWaiting ? pwa.activateWaitingWorker : () => window.location.reload()} />}
       {showDeviceNotice && (
         <div className="sanitization-banner" role="status">
           <span>Conecta tus dispositivos</span>
@@ -1221,6 +1229,11 @@ const AppContent: React.FC = () => {
           onSent={handleRefreshMessages}
         />
       )}
+      {mockExpiredDialogOpen && <Dialog open title={t("pwa.sessionExpiredTitle")} ariaLabel={t("pwa.sessionExpiredTitle")} hideHeader onClose={() => setMockExpiredDialogOpen(false)} className="!w-[448px] !max-w-[calc(100vw-2rem)] !p-0">
+        <div className="flex items-start gap-gutter-md p-gutter-xl"><div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-light-error-container text-light-on-error-container"><shellIcons.security size={20} aria-hidden="true" /></div><div className="flex flex-col gap-gutter-xs"><h2 className="font-headline text-title-lg text-light-primary">{t("pwa.sessionExpiredTitle")}</h2><p className="font-body text-body-md text-light-on-surface-variant">{t("pwa.sessionExpiredMessage")}</p></div></div>
+        <div className="flex justify-end px-gutter-xl pb-gutter-xl"><Button onClick={() => { setMockExpiredDialogOpen(false); setIsAuthenticated(false); }}>{t("login.submit")}</Button></div>
+      </Dialog>}
+      {mockQueuedToastOpen && <Toast className="fixed bottom-6 right-6 z-[110] flex items-center gap-gutter-lg !rounded-md !bg-light-inverse-surface !px-gutter-lg !py-gutter-md !text-light-inverse-on-surface shadow-xl dark:!bg-dark-inverse-surface dark:!text-dark-inverse-on-surface"><span>{t("notices.queuedMessage")}</span><Button variant="ghost" className="text-dark-secondary" onClick={() => setMockQueuedToastOpen(false)}>{t("notices.undo")}</Button></Toast>}
       {activeTab === "contacts" && (
         <ContactsView
           contacts={contacts.map((contact) =>
