@@ -1,0 +1,6 @@
+[
+  {"name":"r0b-inbox-web-light","query":"mock=e2","width":1280,"height":1080,"language":"es","theme":"light","expectText":"Revisión final del lanzamiento","readySelector":".webmail-layout"},
+  {"name":"r0b-inbox-mobile-light","query":"mock=e2","width":390,"height":884,"language":"es","theme":"light","expectText":"Revisión final del lanzamiento","readySelector":".webmail-layout"},
+  {"name":"r0b-inbox-web-dark","query":"mock=e2","width":1280,"height":1080,"language":"es","theme":"dark","expectText":"Revisión final del lanzamiento","readySelector":".webmail-layout"},
+  {"name":"r0b-inbox-mobile-dark","query":"mock=e2","width":390,"height":884,"language":"es","theme":"dark","expectText":"Revisión final del lanzamiento","readySelector":".webmail-layout"}
+]

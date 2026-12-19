@@ -1,4 +1,4 @@
-import { AppShell } from '../components/AppShell';
+import { Shell } from '../app/Shell';
 import { ContactsView } from '../components/ContactsView';
 import type { Contact } from '../types';
 
@@ -12,7 +12,7 @@ const contacts: Contact[] = [
 
 export function ContactsScreenshotMock() {
   const mode = new URLSearchParams(window.location.search).get('e5-screen');
-  return <AppShell active="contacts" onNavigate={() => undefined} onCompose={() => undefined} email="alex.morgan@miautrix.test" onSignOut={() => undefined}>
+  return <Shell activeTab="contacts" onNavigate={() => undefined} onCompose={() => undefined} email="alex.morgan@miautrix.test" onSignOut={() => undefined} mailboxes={[]} activeFolderId="" mailboxId="" onFolderChange={() => {}} unreadCount={0} pwa={{ show: false, prompt: null, ios: false, install: () => {}, dismiss: () => {} }}>
     <ContactsView contacts={contacts} onContactsChanged={() => undefined} onEmailContact={() => undefined} previewMode={mode === 'create' || mode === 'detail' ? mode : undefined} />
-  </AppShell>;
+  </Shell>;
 }
