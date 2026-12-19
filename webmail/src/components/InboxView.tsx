@@ -12,14 +12,13 @@ import { InboxLayout } from "./mail/InboxLayout";
 import { LIST_WIDTH_DEFAULT, LIST_WIDTH_MIN, maxListWidth } from "./mail/helpers";
 import { useInboxController } from "./mail/useInboxController";
 import { InboxActionMenus } from "./mail/InboxActionMenus";
-import { useEffect, useState } from "react";
-import type { InboxFilter } from "./mail/InboxMessageListControls";
+import { useEffect } from "react";
 import { shellIcons as icons, mailIcons as mailActions } from "./ui/icons";
 
 export const InboxView: React.FC<InboxViewProps> = (props) => {
   const controller = useInboxController(props);
   const onMobileChromeVisibilityChange = props.onMobileChromeVisibilityChange;
-  const [mobileFilter, setMobileFilter] = useState<InboxFilter>("all");
+  const mobileFilter = props.mobileInboxFilter ?? "all";
   const hideFoldersSidebar = props.hideFoldersSidebar ?? false;
   const {
     mailboxes, sharedMailboxGroups, onComposeClick,
@@ -102,8 +101,6 @@ export const InboxView: React.FC<InboxViewProps> = (props) => {
             onFlag={() => openFlagMenu(selectedIds)}
             onDelete={requestToolbarDelete}
             onClearSelection={clearSelection}
-            filter={mobileFilter}
-            onFilterChange={setMobileFilter}
           />
           <div className="min-h-0 flex-1 overflow-y-auto" role="list">
             {page.error && <div role="alert" className="m-4 rounded-md border border-light-error bg-light-error-container p-4 text-light-on-error-container dark:border-dark-error dark:bg-dark-error-container dark:text-dark-on-error-container">{t("mail.messagesLoadError")} <button type="button" onClick={() => void page.reload()}>{t("common.retry")}</button></div>}
@@ -171,10 +168,6 @@ export const InboxView: React.FC<InboxViewProps> = (props) => {
       </InboxLayout>
 
       {selectedIds.length > 0 && <nav className="fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-5 gap-gutter-xs border-t border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest md:hidden" role="toolbar" aria-label={t("mail.bulkActions")}><button type="button" disabled={!canWriteCurrentMailbox} onClick={() => void Promise.all(selectedIds.map((id) => onArchiveSelected(id))).then(clearSelection)} className="flex flex-col items-center justify-center gap-0.5 font-label text-label-sm"><mailActions.archive size={18}/>{t("mail.archive")}</button><button type="button" disabled={!canWriteCurrentMailbox} onClick={() => setBulkMoveOpen(true)} className="flex flex-col items-center justify-center gap-0.5 rounded bg-light-secondary font-label text-label-sm text-light-on-secondary"><mailActions.move size={18}/>{t("mail.moveToFolder")}</button><button type="button" disabled={!canWriteCurrentMailbox} onClick={() => handleBulkMarkRead(true)} className="flex flex-col items-center justify-center gap-0.5 font-label text-label-sm"><mailActions.markRead size={18}/>{t("mail.markRead")}</button><button type="button" disabled={!canWriteCurrentMailbox} onClick={() => openFlagMenu(selectedIds)} className="flex flex-col items-center justify-center gap-0.5 font-label text-label-sm"><mailActions.flag size={18}/>{t("mail.flag")}</button><button type="button" disabled={!canWriteCurrentMailbox} onClick={requestToolbarDelete} className="flex flex-col items-center justify-center gap-0.5 font-label text-label-sm"><mailActions.delete size={18}/>{t("mail.delete")}</button></nav>}
-
-      {!mobileReadingOpen && selectedIds.length === 0 && <button type="button" className="fixed bottom-20 right-4 z-20 inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-light-secondary px-5 text-label-lg text-light-on-secondary shadow-lg dark:bg-dark-secondary dark:text-dark-on-secondary md:hidden disabled:opacity-50" onClick={onComposeClick} disabled={!canWriteCurrentMailbox}>
-        <icons.edit_square aria-hidden="true" size={18} />{t("nav.newMessage")}
-      </button>}
 
       {bulkMoveOpen && <BulkMoveDialog folders={mailboxes} currentFolderId={currentFolderId} canWrite={canWriteCurrentMailbox} onMove={handleBulkMove} onClose={() => setBulkMoveOpen(false)} />}
 

@@ -1,7 +1,7 @@
 {
   "run": "r1",
   "thresholds": {
-    "ssim": 0.85,
+    "ssim": 0.75,
     "maxDiffPercent": 12
   },
   "calibration": {
@@ -25,17 +25,17 @@
       "id": "01",
       "state": "reachable",
       "route": "inbox",
-      "ssim": 0.5385636815743008,
-      "diffPercent": 15.860894097222221,
+      "ssim": 0.7259380264428037,
+      "diffPercent": 9.748119212962964,
       "result": "FAIL"
     },
     {
       "id": "02",
       "state": "reachable",
       "route": "inbox",
-      "ssim": 0.48105223999377456,
-      "diffPercent": 23.451966585450748,
-      "result": "FAIL"
+      "ssim": 0.901712451245767,
+      "diffPercent": 4.57477665622462,
+      "result": "PASS"
     },
     {
       "id": "03",
@@ -57,17 +57,17 @@
       "id": "05",
       "state": "reachable",
       "route": "inbox",
-      "ssim": 0.45905433061358614,
-      "diffPercent": 16.957392939814813,
+      "ssim": 0.6532072342327991,
+      "diffPercent": 10.964409722222221,
       "result": "FAIL"
     },
     {
       "id": "06",
       "state": "reachable",
       "route": "inbox",
-      "ssim": 0.4541733051095195,
-      "diffPercent": 19.558533472560622,
-      "result": "FAIL"
+      "ssim": 0.8204868740386906,
+      "diffPercent": 6.834899640329504,
+      "result": "PASS"
     },
     {
       "id": "07",

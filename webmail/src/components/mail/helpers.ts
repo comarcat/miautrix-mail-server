@@ -148,8 +148,8 @@ export function readStoredListWidth() {
 
 const SYSTEM_FOLDER_ORDER = [
   "inbox",
-  "sent",
   "drafts",
+  "sent",
   "archive",
   "junk",
   "trash",

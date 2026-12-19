@@ -13,6 +13,10 @@ const messageDto = (message: EmailMessage) => ({
   sender: message.from.email,
   sender_name: message.from.name,
   recipient: message.to[0]?.email ?? "elena.vargas@miautrix.com",
+  recipient_name: message.to[0]?.name ?? "Elena Vargas",
+  to: message.to,
+  cc: message.cc ?? [],
+  bcc: message.bcc ?? [],
   cc_recipients: message.cc?.map((person) => person.email).join(",") ?? "",
   bcc_recipients: "",
   subject: message.subject,
@@ -186,6 +190,7 @@ export async function installMockApi() {
     if (folderMatch) {
       const requestedMailbox = decodeURIComponent(folderMatch[1]);
       let folderData = mockFolders[requestedMailbox] ?? [];
+      if (["01", "02", "05", "06"].includes(screenId) && ["mb-sales", "mb-support"].includes(requestedMailbox)) folderData = [];
       if (screenId === "24" && requestedMailbox === "mb-elena") {
         const moveFolderIds = new Set(["folder-inbox", "folder-archive", "folder-clients", "folder-acme", "folder-globex", "folder-projects", "folder-junk", "folder-trash"]);
         folderData = folderData.filter((folder) => moveFolderIds.has(folder.id)).map((folder) => folder.id === "folder-junk" ? { ...folder, name: "Spam" } : folder);

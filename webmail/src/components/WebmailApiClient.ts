@@ -1,5 +1,13 @@
 import type { Mailbox, EmailMessage, RawEmailMessage, Contact, CalendarEvent, SieveFilterRule, MailSignature, EmailAttachment, CalendarAvailability, DirectoryParticipant, Subscription, AvailabilityCompare } from '../types';
 
+function normalizeRecipients(value: unknown): EmailMessage["to"] {
+  const entries = Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : [];
+  return entries.map((entry: any) => typeof entry === "string"
+    ? { name: entry.trim(), email: entry.trim() }
+    : { name: entry?.name ?? entry?.display_name ?? entry?.email ?? "", email: entry?.email ?? entry?.address ?? "" })
+    .filter((entry) => entry.email);
+}
+
 const normalizeEmailAttachment = (a: any): EmailAttachment => ({
   id: a.id,
   name: a.file_name ?? a.fileName ?? 'attachment',
@@ -429,9 +437,9 @@ export class WebmailApiClient {
       mailboxId: d.mailbox_id,
       folderId: d.folder_id,
       from: { name: d.sender_name || (d.sender ?? '').split('@')[0] || (d.sender ?? ''), email: d.sender },
-      to: [{ name: d.recipient, email: d.recipient }],
-      cc: (d.cc ?? d.cc_recipients ?? []).map ? (d.cc ?? d.cc_recipients ?? []).map((email: string) => ({ name: email, email })) : (d.cc ?? d.cc_recipients ?? '').split(',').map((email: string) => email.trim()).filter(Boolean).map((email: string) => ({ name: email, email })),
-      bcc: (d.bcc ?? d.bcc_recipients ?? []).map ? (d.bcc ?? d.bcc_recipients ?? []).map((email: string) => ({ name: email, email })) : (d.bcc ?? d.bcc_recipients ?? '').split(',').map((email: string) => email.trim()).filter(Boolean).map((email: string) => ({ name: email, email })),
+      to: normalizeRecipients(d.to ?? [{ name: d.recipient_name ?? d.recipient, email: d.recipient }]),
+      cc: normalizeRecipients(d.cc ?? d.cc_recipients),
+      bcc: normalizeRecipients(d.bcc ?? d.bcc_recipients),
       subject: d.subject,
       snippet: d.body_text ? String(d.body_text).slice(0, 80) : '',
       bodyHtml: d.body_html ?? d.bodyHtml ?? '',
@@ -440,6 +448,7 @@ export class WebmailApiClient {
       receivedAt: d.date,
       isUnread: !d.is_read,
       flagColor: d.flag_color ?? d.flagColor ?? undefined,
+      threadCount: d.thread_count ?? d.threadCount ?? 1,
       ...(Object.keys(securityChecks).length > 0 ? { securityChecks } : {}),
       attachments,
     };

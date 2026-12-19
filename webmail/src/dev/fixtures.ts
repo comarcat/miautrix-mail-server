@@ -130,7 +130,7 @@ export const mockFolders: Record<string, FixtureFolder[]> = {
     },
     {
       id: "folder-junk",
-      name: "Correo no deseado",
+      name: "Spam",
       role: "junk",
       parent_id: null,
       unread_count: 3,
@@ -160,9 +160,6 @@ export const mockFolders: Record<string, FixtureFolder[]> = {
       unread_count: 0,
       total_count: 128,
     },
-    { id: "folder-acme", name: "Acme", role: "custom", parent_id: "folder-clients", unread_count: 0, total_count: 18 },
-    { id: "folder-globex", name: "Globex", role: "custom", parent_id: "folder-clients", unread_count: 0, total_count: 12 },
-    { id: "folder-projects", name: "Proyectos", role: "custom", parent_id: null, unread_count: 0, total_count: 45 },
     {
       id: "folder-infrastructure",
       name: "Infraestructura",
@@ -229,14 +226,14 @@ const receivedAt = (daysAgo: number, hour: number) => {
   return date.toISOString();
 };
 const referenceRows = [
-  { id: "message-security-audit", sender: "Equipo de Seguridad Miautrix", email: "seguridad@miautrix.com", subject: "Auditoría de seguridad Q4 — Certificados TLS", snippet: "Adjunto el informe actualizado con la verificación SPF/DKIM de los dominios corporativos.", day: 14, hour: 14, minute: 20, unread: true, threadCount: 3, attachments: [{ id: "att-audit-report", name: "Informe_Auditoria_Q4.pdf", size: 1_468_006, contentType: "application/pdf", blobId: "/api/v1/webmail/attachments/att-audit-report" }, { id: "att-audit-topology", name: "topologia_mx_tls.png", size: 430_080, contentType: "image/png", blobId: "/api/v1/webmail/attachments/att-audit-topology" }] },
+  { id: "message-security-audit", sender: "Equipo de Seguridad Miautrix", email: "seguridad@miautrix.com", subject: "Auditoría de seguridad Q4 — Certificados TLS y rotación de claves", snippet: "Adjunto el informe actualizado con la verificación SPF/DKIM de los dominios corporativos.", day: 14, hour: 14, minute: 20, unread: true, threadCount: 3, attachments: [{ id: "att-audit-report", name: "Informe_Auditoria_Q4.pdf", size: 1_468_006, contentType: "application/pdf", blobId: "/api/v1/webmail/attachments/att-audit-report" }, { id: "att-audit-topology", name: "topologia_mx_tls.png", size: 430_080, contentType: "image/png", blobId: "/api/v1/webmail/attachments/att-audit-topology" }] },
   { id: "message-deploy-invite", sender: "Carlos Ruiz", email: "carlos.ruiz@miautrix.com", subject: "Invitación: Revisión de despliegue v2.7", snippet: "Mañana 10:00 – 10:45 CET · Sala Virtual Miautrix. Por favor confirma tu asistencia.", day: 14, hour: 11, minute: 45, unread: true, attachments: [{ id: "att-deploy-invite", name: "Invitacion_Despliegue_v27.ics", size: 1_208, contentType: "text/calendar; method=REQUEST", blobId: "/api/v1/webmail/attachments/att-deploy-invite" }] },
   { id: "message-contract-norte", sender: "Laura Méndez", email: "laura.mendez@norte-sa.es", subject: "Renovación contrato cliente Norte S.A.", snippet: "Ya firmaron el anexo de SLA. ¿Lo movemos a la carpeta de Contratos 2026?", day: 14, hour: 9, minute: 12, unread: true, attachments: [{ id: "att-contract", name: "Anexo_SLA_Norte.pdf", size: 284_160, contentType: "application/pdf", blobId: "/api/v1/webmail/attachments/att-contract" }] },
-  { id: "message-delivery-report", sender: "Monitorización Infra", email: "infra@miautrix.com", subject: "Reporte semanal de entregabilidad Postfix/Rspamd", snippet: "Tasa de entrega 99.84%. Sin rebotes por reputación IP en los últimos 7 días.", day: 12, hour: 16, minute: 5, unread: false, attachments: [] },
-  { id: "message-sieve-update", sender: "Sofía Navarro", email: "sofia.navarro@miautrix.com", subject: "Actualización de políticas Sieve para soporte", snippet: "Hemos añadido el filtro automático para tickets prioritarios en el buzón compartido.", day: 12, hour: 10, minute: 30, unread: false, attachments: [] },
+  { id: "message-delivery-report", sender: "Monitorización Infra", email: "infra@miautrix.com", subject: "Reporte semanal de entregabilidad Postfix/Rspamd", snippet: "Tasa de entrega 99.84%. Sin rebotes por reputación IP en los últimos 7 días.", day: 13, hour: 16, minute: 5, unread: false, attachments: [] },
+  { id: "message-sieve-update", sender: "Sofía Navarro", email: "sofia.navarro@miautrix.com", subject: "Actualización de políticas Sieve para soporte", snippet: "Hemos añadido el filtro automático para tickets prioritarios en el buzón compartido.", day: 13, hour: 10, minute: 30, unread: false, attachments: [] },
 ];
 const details: Record<string, { bodyHtml: string; bodyText: string }> = {
-  "message-security-audit": { bodyHtml: "<p>Hola Elena y equipo,</p><p>Hemos completado la auditoría trimestral de los certificados TLS y la rotación automática de claves DKIM para todos los dominios alojados en Miautrix Mail. Todos los nodos MX principales superaron la validación sin incidencias.</p><p>Adjunto el informe actualizado con la verificación SPF/DKIM de los dominios corporativos.</p>", bodyText: "Hola Elena y equipo. Hemos completado la auditoría trimestral de los certificados TLS y la rotación automática de claves DKIM para todos los dominios alojados en Miautrix Mail. Todos los nodos MX principales superaron la validación sin incidencias." },
+  "message-security-audit": { bodyHtml: "<p>Hola Elena y equipo,</p><p>Hemos completado la auditoría trimestral de los certificados TLS y la rotación automática de claves DKIM para todos los dominios alojados en Miautrix Mail. Todos los nodos MX principales superaron la validación sin incidencias.</p><p>En la reunión de mañana revisaremos el calendario de despliegue de la interfaz v2.7 y la activación del soporte offline PWA para los buzones corporativos en Android e iOS.</p><p>Saludos,<br/>Equipo de Seguridad · Miautrix</p>", bodyText: "Hola Elena y equipo. Hemos completado la auditoría trimestral de los certificados TLS y la rotación automática de claves DKIM para todos los dominios alojados en Miautrix Mail. Todos los nodos MX principales superaron la validación sin incidencias. En la reunión de mañana revisaremos el calendario de despliegue de la interfaz v2.7 y la activación del soporte offline PWA para los buzones corporativos en Android e iOS. Saludos, Equipo de Seguridad · Miautrix." },
   "message-deploy-invite": { bodyHtml: "<p>Hola Elena,</p><p>Te invitamos a la revisión del despliegue v2.7.</p><p><strong>Lun 14 dic · 10:00 – 10:45 CET</strong><br/>Sala Virtual Miautrix</p>", bodyText: "Te invitamos a la revisión del despliegue v2.7, Sala Virtual Miautrix." },
   "message-contract-norte": { bodyHtml: "<p>Hola Elena,</p><p>Ya firmaron el anexo de SLA. ¿Lo movemos a la carpeta de Contratos 2026?</p>", bodyText: "Ya firmaron el anexo de SLA. ¿Lo movemos a la carpeta de Contratos 2026?" },
 };
@@ -249,12 +246,13 @@ export const mockMessages: EmailMessage[] = referenceRows.map((row) => {
     from: { name: row.sender, email: row.email },
     to: [{ name: "Elena Vargas", email: "elena.vargas@miautrix.com" }],
     cc: row.id === "message-security-audit" ? [{ name: "Carlos Ruiz", email: "carlos.ruiz@miautrix.com" }, { name: "Sofía Navarro", email: "sofia.navarro@miautrix.com" }] : [],
+    bcc: row.id === "message-security-audit" ? [{ name: "Laura Méndez", email: "laura.mendez@norte-sa.es" }, { name: "Equipo de soporte", email: "soporte@miautrix.com" }] : [],
     subject: row.subject, snippet: row.snippet, ...detail,
     bodyHtml: detail.bodyHtml, bodyText: detail.bodyText, receivedAt: refDate(row.day, row.hour, row.minute),
     isUnread: row.unread, isFlagged: row.id === "message-security-audit" || row.id === "message-deploy-invite",
     flagColor: row.id === "message-security-audit" ? "red" : row.id === "message-deploy-invite" ? "blue" : undefined,
     securityChecks: { spfPass: true, dkimPass: true, dmarcPass: true, tlsVersion: "TLS 1.3", spamScore: row.id === "message-security-audit" ? 6.8 : 0.2 },
-    attachments: row.attachments, rawHeaders: row.id === "message-security-audit" ? "Received: by mail.miautrix.com; TLS1.3\nX-Spam-Score: 6.8\nX-Calendar-Invite: true\nX-Calendar-Title: Invitación: Revisión de despliegue v2.7" : "Received: by mail.miautrix.com; TLS1.3",
+    attachments: row.attachments, rawHeaders: row.id === "message-security-audit" ? "Received: by mail.miautrix.com; TLS1.3\nX-Spam-Score: 6.8\nX-Calendar-Invite: true\nX-Calendar-Title: Invitación: Revisión de despliegue v2.7\nX-Calendar-Date: Lun 14 dic 2026 · 10:00 – 10:45 CET · Sala Virtual Miautrix" : "Received: by mail.miautrix.com; TLS1.3",
   };
 });
 

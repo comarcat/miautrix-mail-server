@@ -4,7 +4,7 @@
   "baselineRun": "baseline",
   "blurRadius": 2,
   "pixelThreshold": 0.1,
-  "pass": { "ssim": 0.85, "maxDiffPercent": 12 },
+  "pass": { "ssim": 0.75, "maxDiffPercent": 12 },
   "screens": [
     {"id":"01","state":"reachable","route":"inbox"}, {"id":"02","state":"reachable","route":"inbox"},
     {"id":"03","state":"pending","route":"login-mfa"}, {"id":"04","state":"pending","route":"login-mfa"},

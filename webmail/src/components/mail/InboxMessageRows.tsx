@@ -12,6 +12,7 @@ function HighlightedText({ text, query }: { text: string; query: string }) {
   const pieces = text.split(new RegExp(`(${term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "ig"));
   return <>{pieces.map((piece, index) => piece.toLocaleLowerCase() === term.toLocaleLowerCase() ? <mark key={`${index}-${piece}`} className="rounded bg-light-flag-amber-container px-0.5 text-light-on-surface dark:bg-dark-flag-amber-container">{piece}</mark> : piece)}</>;
 }
+function avatarInitials(name: string, email: string) { return (name || email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase(); }
 export interface InboxContextMenuState { x: number; y: number; messageId: string; isUnread: boolean }
 export interface InboxMessageRowsProps {
   groupedMessages: MessageDateGroup[]; filteredMessages: EmailMessage[]; selectedIds: string[]; selectedMessageId: string;
@@ -26,14 +27,15 @@ export function InboxMessageRows({ groupedMessages, filteredMessages, selectedId
   const { t, language } = useI18n();
   return <>
     {groupedMessages.map((group) => <React.Fragment key={group.key || group.items[0]?.id}>
-      {group.label && <div className="border-b border-light-outline-variant bg-light-surface-container-low px-gutter-md py-gutter-xs dark:border-dark-outline-variant dark:bg-dark-surface-container-low"><span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{group.label}</span></div>}
+      {group.label && <div className="flex h-[33px] shrink-0 items-center border-b border-light-outline-variant bg-light-surface-container-low px-gutter-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-low"><span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{group.label}</span></div>}
       <div className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
         {group.items.map((message) => {
           const selected = selectedIds.includes(message.id); const active = selectedMessageId === message.id;
           const role = [...mailboxes, ...sharedMailboxGroups.flatMap((item) => item.folders)].find((folder) => folder.id === message.folderId)?.role;
           const isSelectionMode = selectedIds.length > 0;
-          return <article key={message.id} className={`group flex min-h-[88px] cursor-pointer items-start gap-gutter-sm px-gutter-md py-gutter-md transition-colors ${selected ? "bg-light-surface-container-highest dark:bg-dark-surface-container-highest" : active ? "border-l-4 border-light-secondary bg-light-surface-container-highest dark:bg-dark-surface-container-highest" : "bg-light-surface-container-lowest hover:bg-light-surface-container-low dark:bg-dark-surface-container-lowest dark:hover:bg-dark-surface-container-low"}`}>
+          return <article key={message.id} className={`group flex h-[91px] shrink-0 cursor-pointer items-start gap-gutter-md overflow-hidden border-b border-light-outline-variant px-gutter-lg py-gutter-md transition-colors dark:border-dark-outline-variant ${selected ? "md:bg-light-surface-container-highest dark:md:bg-dark-surface-container-highest" : active ? "md:border-l-4 md:border-light-secondary md:bg-light-surface-container-highest dark:md:bg-dark-surface-container-highest" : "bg-light-surface dark:bg-dark-surface md:hover:bg-light-surface-container-low dark:md:hover:bg-dark-surface-container-low"}`}>
             <button type="button" role="checkbox" aria-checked={selected} aria-label={t("mail.selectMessageBySender", { sender: message.from.email })} onClick={(event) => handleCheckboxClick(filteredMessages.findIndex((item) => item.id === message.id), message.id, event)} className={`mt-1 h-5 w-5 shrink-0 items-center justify-center ${isSelectionMode ? "flex rounded-full border-2" : "hidden rounded border md:inline-flex"} ${selected ? "border-light-secondary bg-light-secondary text-white" : "border-light-outline-variant bg-transparent text-transparent group-hover:border-light-primary"}`}>{selected ? <icons.check size={14} aria-hidden="true"/> : <span aria-hidden="true"/>}</button>
+            <div className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-light-secondary-container font-label text-label-md text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container md:hidden" aria-hidden="true">{avatarInitials(message.from.name, message.from.email)}</div>
             <div role="listitem" className="flex min-w-0 flex-1 cursor-pointer flex-col gap-gutter-xs" draggable={canWriteCurrentMailbox}
               onDragStart={(event) => { if (canWriteCurrentMailbox) event.dataTransfer.setData("text/plain", message.id); }}
               onClick={() => { if (suppressNextRowClick.current) { suppressNextRowClick.current = false; return; } setSelectedMessageId(message.id); setMobileReadingOpen(true); if (role === "drafts") { void hydrateMessageDetail(message).then(onEditDraft); return; } if (canWriteCurrentMailbox && message.isUnread) onMarkRead(message.id, true); }}

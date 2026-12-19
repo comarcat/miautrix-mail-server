@@ -40,6 +40,8 @@ export function Shell({
   unreadVirtualCount,
   flaggedVirtualCount,
   mobileMailOverlayOpen = false,
+  mobileInboxFilter = "all",
+  onMobileInboxFilterChange = () => {},
 }: {
   children: ReactNode;
   activeTab: ShellTab;
@@ -57,6 +59,8 @@ export function Shell({
   unreadVirtualCount: number;
   flaggedVirtualCount: number;
   mobileMailOverlayOpen?: boolean;
+  mobileInboxFilter?: "all" | "unread" | "attachments" | "flagged";
+  onMobileInboxFilterChange?: (filter: "all" | "unread" | "attachments" | "flagged") => void;
   pwa: PwaState;
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -118,6 +122,8 @@ export function Shell({
         searchQuery={searchQuery}
         onSearchQueryChange={onSearchQueryChange}
         pwa={pwa}
+        mobileInboxFilter={mobileInboxFilter}
+        onMobileInboxFilterChange={onMobileInboxFilterChange}
       />
       <div className="flex min-h-0 flex-1">
         {!isMobile && activeTab === "inbox" && (
