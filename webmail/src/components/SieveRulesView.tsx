@@ -49,15 +49,11 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
   onRulesChanged,
 }) => {
   const { language, setLanguage, theme, setTheme, t } = useI18n();
-  const mockScreen = import.meta.env.DEV && new URLSearchParams(window.location.search).get("mock") === "1"
-    ? window.localStorage.getItem("miautrix_webmail_visual_screen")
-    : null;
   const [activeSettingsSection, setActiveSettingsSection] = useState<string | null>(() => {
-    if (mockScreen === "20") return "signatures";
-    if (mockScreen === "25") return "folders";
+    const hashSection = window.location.hash.match(/^#settings-([\w-]+)$/)?.[1];
+    if (hashSection) return hashSection;
     return typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px)").matches ? null : "generalLanguage";
   });
-  const mobileSettingsMock = true;
   const [rules, setRules] = useState<SieveFilterRule[]>(initialRules);
   const [newRuleName, setNewRuleName] = useState("");
   const [newRuleField, setNewRuleField] = useState<
@@ -92,13 +88,13 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
   );
   const [isSavingFlagAlerts, setIsSavingFlagAlerts] = useState(false);
   const [signatures, setSignatures] = useState<MailSignature[]>([]);
-  const [signatureName, setSignatureName] = useState(() => mockScreen === "20" ? "Corporativa Miautrix" : "");
-  const [signatureContent, setSignatureContent] = useState(() => mockScreen === "20" ? "Elena Vargas\nArquitectura de Plataformas · Miautrix Secure Mail\n+34 612 340 891" : "");
-  const [signatureHtml, setSignatureHtml] = useState(() => mockScreen === "20" ? "<p><strong>Elena Vargas</strong><br>Arquitectura de Plataformas · Miautrix Secure Mail<br>+34 612 340 891</p>" : "");
+  const [signatureName, setSignatureName] = useState("");
+  const [signatureContent, setSignatureContent] = useState("");
+  const [signatureHtml, setSignatureHtml] = useState("");
   const [editingSignatureId, setEditingSignatureId] = useState<string | null>(
     null,
   );
-  const [signatureDefault, setSignatureDefault] = useState(() => mockScreen === "20");
+  const [signatureDefault, setSignatureDefault] = useState(false);
   const [ruleError, setRuleError] = useState("");
   const [folderOptions, setFolderOptions] = useState<Mailbox[]>([]);
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
@@ -312,22 +308,23 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
       
       <main className="min-w-0 bg-light-surface-container-lowest px-gutter-lg py-gutter-xl dark:bg-dark-surface-container-lowest md:px-gutter-xl">
         <div className="mx-auto flex max-w-7xl flex-col gap-gutter-xl">
-          <header className={`${mobileSettingsMock ? "hidden md:flex" : "flex"} flex-col gap-gutter-xs`}>
+          <header className="hidden flex-col gap-gutter-xs md:flex">
             <h1 className="font-headline text-headline-lg text-light-primary dark:text-dark-primary">{t("settings.title")}</h1>
             <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("settings.description")}</p>
           </header>
           <div className="grid min-w-0 gap-gutter-xl lg:grid-cols-[260px_minmax(0,1fr)]">
             <aside className={`settings-section-list rounded-md border border-light-outline-variant bg-light-surface-container-low p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low ${activeSettingsSection ? "hidden md:block" : "block"}`} aria-label={t("settings.preferences")}>
-              {mobileSettingsMock && <div className="mb-gutter-lg rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest md:hidden">
+              <div className="mb-gutter-lg rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest md:hidden">
                 <h2 className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("settings.preferences")}</h2>
                 <div className="mt-gutter-md flex items-center justify-between gap-gutter-sm"><label htmlFor="mobile-language" className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">{t("language")}</label><Select id="mobile-language" className="max-w-40" value={language} onChange={(event) => setLanguage(event.target.value as "es" | "en")}><option value="es">{t("language.es")}</option><option value="en">{t("language.en")}</option></Select></div>
                 <div className="mt-gutter-md flex items-center justify-between gap-gutter-sm"><span className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">{t("nav.theme")}</span><div className="flex overflow-hidden rounded-full border border-light-outline-variant dark:border-dark-outline-variant">{(["light", "dark"] as const).map((option) => <button key={option} type="button" aria-pressed={theme === option} onClick={() => setTheme(option)} className={`min-h-9 px-gutter-md font-label text-label-sm ${theme === option ? "bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary" : "text-light-on-surface-variant dark:text-dark-on-surface-variant"}`}>{t(`theme.${option}` as "theme.light" | "theme.dark")}</button>)}</div></div>
                 <div className="mt-gutter-md flex items-center justify-between gap-gutter-sm"><span className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">{t("settings.pwaNotifications")}</span><Chip className="rounded-full bg-light-secondary-container px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container">{t("settings.notificationsActive")}</Chip></div>
-              </div>}
-              <span className="px-gutter-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t(mobileSettingsMock ? "settings.accountSecurity" : "settings.preferences")}</span>
+              </div>
+              <span className="hidden px-gutter-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant md:block">{t("settings.preferences")}</span><span className="px-gutter-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant md:hidden">{t("settings.accountSecurity")}</span>
               <nav className="mt-gutter-sm flex flex-col gap-gutter-xs" aria-label={t("settings.preferences")}>
-                {settingsSections.filter(([key]) => !mobileSettingsMock || ["security", "devices", "rules", "signatures"].includes(key)).map(([key, Icon]) => <a key={key} href={`#settings-${key}`} aria-current={activeSettingsSection === key ? "page" : undefined} onClick={() => setActiveSettingsSection(key)} className={`flex min-h-11 items-center gap-gutter-sm rounded px-gutter-md py-gutter-sm font-body text-body-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container ${activeSettingsSection === key ? "bg-light-surface-container-high text-light-primary dark:bg-dark-surface-container-high dark:text-dark-primary" : "text-light-on-surface-variant dark:text-dark-on-surface-variant"}`}><Icon className="size-5 shrink-0" aria-hidden="true" /><span>{t(`settings.${key}` as "settings.generalLanguage" | "settings.folders" | "settings.security" | "settings.devices" | "settings.rules" | "settings.signatures" | "settings.flagAlerts")}</span></a>)}
+                {settingsSections.map(([key, Icon]) => <a key={key} href={`#settings-${key}`} aria-current={activeSettingsSection === key ? "page" : undefined} onClick={() => setActiveSettingsSection(key)} className={`${["generalLanguage", "folders", "flagAlerts"].includes(key) ? "hidden md:flex" : "flex"} min-h-11 items-center gap-gutter-sm rounded px-gutter-md py-gutter-sm font-body text-body-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container ${activeSettingsSection === key ? "bg-light-surface-container-high text-light-primary dark:bg-dark-surface-container-high dark:text-dark-primary" : "text-light-on-surface-variant dark:text-dark-on-surface-variant"}`}><Icon className="size-5 shrink-0" aria-hidden="true" /><span>{t(`settings.${key}` as "settings.generalLanguage" | "settings.folders" | "settings.security" | "settings.devices" | "settings.rules" | "settings.signatures" | "settings.flagAlerts")}</span></a>)}
               </nav>
+              <button type="button" className="mt-gutter-lg flex min-h-11 w-full items-center rounded px-gutter-md font-label text-label-md text-light-error dark:text-dark-error md:hidden" onClick={() => void webmailClient.logout().finally(() => window.location.reload())}>{t("nav.signOut")}</button>
               
             </aside>
             <div className={`settings-section-content min-w-0 flex-col gap-gutter-xl ${activeSettingsSection ? "flex" : "hidden md:flex"}`}>
@@ -349,7 +346,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
           </details>
 
           <section id="settings-generalLanguage" className={`${activeSettingsSection === "generalLanguage" ? "flex" : "hidden"} min-w-0 flex-col gap-gutter-md rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest`} aria-labelledby="preferences-heading">
-            <GeneralSettings email={currentUserEmail} language={language} setLanguage={setLanguage} theme={theme} setTheme={setTheme} refreshInterval={refreshInterval} setRefreshInterval={handleRefreshIntervalChange} rule={rules[0]} openSection={setActiveSettingsSection} />
+            <GeneralSettings language={language} setLanguage={setLanguage} theme={theme} setTheme={setTheme} refreshInterval={refreshInterval} setRefreshInterval={handleRefreshIntervalChange} rule={rules[0]} openSection={setActiveSettingsSection} />
             <div className="hidden">
             <div><h2 id="preferences-heading" className="font-headline text-title-lg text-light-primary dark:text-dark-primary">{t("settings.generalLanguage")}</h2><p className="mt-gutter-xs font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("settings.generalDescription")}</p></div>
             <div className="grid gap-gutter-md border-t border-light-outline-variant pt-gutter-md dark:border-dark-outline-variant sm:grid-cols-[minmax(0,1fr)_240px] sm:items-center"><div><label htmlFor="settings-language" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{t("settings.interfaceLanguage")}</label><p className="mt-gutter-xs font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("settings.interfaceLanguageDescription")}</p></div><Select id="settings-language" aria-label={t("language")} value={language} onChange={(event) => setLanguage(event.target.value as "es" | "en")}><option value="es">{t("language.es")}</option><option value="en">{t("language.en")}</option></Select></div>
@@ -820,5 +817,6 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
     </div>
   );
 };
+
 
 

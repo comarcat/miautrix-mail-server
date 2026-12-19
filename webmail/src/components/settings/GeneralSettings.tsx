@@ -3,7 +3,6 @@ import { shellIcons } from "../ui/icons";
 import type { SieveFilterRule } from "../../types";
 
 type Props = {
-  email: string;
   language: string;
   setLanguage: (language: "es" | "en") => void;
   theme: string;
@@ -20,13 +19,10 @@ export function SettingsLayout({ section, children }: { section: string; childre
 }
 
 /** Stitch 11/12 settings content, rendered inside the production App/Shell. */
-export function GeneralSettings({ email, language, setLanguage, theme, setTheme, refreshInterval, setRefreshInterval, rule, openSection }: Props) {
-  const isMobile = window.localStorage.getItem("miautrix_webmail_visual_screen") === "12";
-  if (isMobile) return <>
-    <header className="sticky top-0 z-20 bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-lg py-gutter-md flex items-center justify-between md:hidden">
-      <h1 className="font-headline text-title-md text-light-primary">Ajustes</h1><span className="font-mono text-mono-sm text-light-on-surface-variant">{email}</span>
-    </header>
-    <main className="flex-1 px-gutter-lg py-gutter-md flex flex-col gap-gutter-lg md:hidden">
+export function GeneralSettings({ language, setLanguage, theme, setTheme, refreshInterval, setRefreshInterval, rule, openSection }: Props) {
+  return <>
+    <div className="flex-1 px-gutter-lg py-gutter-md flex flex-col gap-gutter-lg md:hidden">
+      <h1 className="font-headline text-title-md text-light-primary">Ajustes</h1>
       <section className="flex flex-col gap-gutter-sm">
         <span className="font-label text-label-md text-light-on-surface-variant">Preferencias</span>
         <div className="rounded-md border border-light-outline-variant bg-light-surface-container-lowest divide-y divide-light-outline-variant">
@@ -42,10 +38,8 @@ export function GeneralSettings({ email, language, setLanguage, theme, setTheme,
         </div>
       </section>
       <button type="button" onClick={() => void import("../WebmailApiClient").then(({ webmailClient }) => webmailClient.logout().finally(() => window.location.reload()))} className="w-full py-gutter-md rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-error font-label text-label-lg">Cerrar sesión</button>
-    </main>
-  </>;
-
-  return <main className="p-gutter-xl bg-light-surface-container-lowest">
+    </div>
+    <main className="hidden md:block p-gutter-xl bg-light-surface-container-lowest">
     <div className="max-w-3xl flex flex-col gap-gutter-xl">
       <section className="flex flex-col gap-gutter-md">
         <div><h1 className="font-headline text-headline-md text-light-primary">General e idioma</h1><p className="font-body text-body-md text-light-on-surface-variant">Personaliza el idioma, apariencia, densidad de lectura y sincronización del servidor.</p></div>
@@ -60,6 +54,7 @@ export function GeneralSettings({ email, language, setLanguage, theme, setTheme,
         <div className="rounded-md border border-light-outline-variant bg-light-surface-container-low divide-y divide-light-outline-variant"><div className="p-gutter-md flex items-center justify-between gap-gutter-md"><div className="flex items-center gap-gutter-md"><span className="material-symbols-outlined text-title-md text-light-on-surface-variant" aria-hidden="true">drag_indicator</span><div className="flex flex-col"><span className="font-body text-title-sm text-light-on-surface">{rule?.name ?? "Mover contratos a Contratos 2026"}</span><span className="font-mono text-mono-sm text-light-on-surface-variant">Si Asunto contiene “Contrato” → Carpeta: Clientes/Contratos 2026</span></div></div><div className="flex items-center gap-gutter-sm"><button type="button" onClick={() => openSection("rules")} aria-label="Editar regla" className="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm">Editar</button><button type="button" aria-label="Eliminar regla" className="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-error font-label text-label-sm">Eliminar</button></div></div></div>
       </section>
     </div>
-  </main>;
+    </main>
+  </>;
 }
 

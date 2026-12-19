@@ -101,10 +101,8 @@ export async function installMockApi() {
     mockScripts,
     mockSignatures,
     mockUser,
-    visualScreens,
   } = await import("./fixtures");
   const screenId = query.get("screen") ?? "01";
-  const screenState = visualScreens.find((screen) => screen.id === screenId);
   const { settingsScreenFixtures } = await import("./fixtures/settingsScreens");
   const settingsFixture = settingsScreenFixtures[screenId as keyof typeof settingsScreenFixtures];
   const screenUser = screenId === "26" ? { ...mockUser, email: "ana@empresa.com", name: "Ana Pérez" } : mockUser;
@@ -119,8 +117,9 @@ export async function installMockApi() {
   localStorage.setItem("miautrix_webmail_tenant_id", screenUser.tenantId);
   localStorage.setItem("miautrix_webmail_user_id", screenUser.id);
   localStorage.setItem("miautrix_webmail_refresh_interval", screenId === "11" ? "5m" : "1m");
-  localStorage.setItem("miautrix_webmail_visual_screen", screenState?.id ?? "01");
-  if (settingsFixture) localStorage.setItem("miautrix_webmail_settings_fixture", JSON.stringify(settingsFixture));
+  if (screenId === "20") window.location.hash = "#settings-signatures";
+  else if (screenId === "25") window.location.hash = "#settings-folders";
+  if (settingsFixture) window.history.replaceState({ ...window.history.state, settingsFixture }, "");
   const { webmailClient } = await import("../components/WebmailApiClient");
   webmailClient.setToken("e1-mock-session-token");
   webmailClient.setTenantId(screenUser.tenantId);
@@ -294,3 +293,4 @@ export async function installMockApi() {
     return json({ data: true });
   };
 }
+
