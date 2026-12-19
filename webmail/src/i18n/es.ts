@@ -269,7 +269,6 @@ export const es = {
   "notices.maintenance": "Mantenimiento programado. Algunas funciones podrían no estar disponibles.",
   "pwa.offlineMessage": "No tienes conexión. Algunas acciones del correo no estarán disponibles hasta que vuelvas a conectarte.",
   "pwa.referenceOfflineMessage": "Sin conexión. Mostrando correo guardado; lo que envíes saldrá al reconectar.",
-  "pwa.retrying": "Reintentando…",
   "pwa.onlineStatus": "En línea",
   "pwa.offlineStatus": "Sin conexión",
   "pwa.installedStatus": "Aplicación instalada",

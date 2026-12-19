@@ -6,6 +6,7 @@ import { useI18n } from "../i18n";
 import { PwaSessionExpiredNotice } from "./pwa/PwaSessionExpiredNotice";
 import { Select } from "./ui/Select";
 import { shellIcons } from "./ui/icons";
+import { usePwaRuntime } from "../pwa/usePwaRuntime";
 
 interface LoginViewProps {
   onLoginSuccess: (user: any) => Promise<void> | void;
@@ -14,6 +15,7 @@ interface LoginViewProps {
 
 export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, sessionExpired = false }) => {
   const { t, language, setLanguage, theme, setTheme } = useI18n();
+  const pwa = usePwaRuntime();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
@@ -82,14 +84,14 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, sessionExp
           <span className="font-label text-label-sm sm:hidden text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("login.mobileStatus")}</span>
           <span className="hidden font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant sm:inline">{t("login.serverStatus")}</span>
         </div>
-        <div className="flex items-center gap-gutter-sm">
-          <button type="button" className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:bg-light-surface-container-low font-label text-label-sm sm:text-label-md dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" onClick={() => document.querySelector<HTMLButtonElement>("[data-pwa-install]")?.click()}>
+        <div className="flex items-center gap-gutter-xs sm:gap-gutter-sm">
+          {pwa.canInstall && <button type="button" className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:bg-light-surface-container-low font-label text-label-sm sm:text-label-md dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" onClick={() => void pwa.promptInstall()}>
             <Add className="sm:hidden" size={16} aria-hidden="true" /><Install className="hidden sm:block" size={16} aria-hidden="true" /><span className="sm:hidden">{t("login.installPwaMobile")}</span><span className="hidden sm:inline">{t("login.installPwa")}</span>
-          </button>
-          <Select aria-label={t("language")} className="hidden w-auto min-h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-label text-label-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest sm:block" value={language} onChange={(event) => setLanguage(event.target.value as "es" | "en")}>
+          </button>}
+          <Select aria-label={t("language")} className="w-auto min-h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-label text-label-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" value={language} onChange={(event) => setLanguage(event.target.value as "es" | "en")}>
             <option value="es">ES</option><option value="en">EN</option>
           </Select>
-          <Select aria-label={t("nav.theme")} className="hidden w-auto min-h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-label text-label-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest sm:block" value={theme} onChange={(event) => setTheme(event.target.value as "system" | "light" | "dark")}>
+          <Select aria-label={t("nav.theme")} className="w-auto min-h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-label text-label-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" value={theme} onChange={(event) => setTheme(event.target.value as "system" | "light" | "dark")}>
             <option value="system">{t("theme.system")}</option><option value="light">{t("theme.light")}</option><option value="dark">{t("theme.dark")}</option>
           </Select>
         </div>

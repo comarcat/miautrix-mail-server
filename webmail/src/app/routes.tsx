@@ -22,6 +22,7 @@ import { ViewLoadBoundary } from "../components/ViewLoadBoundary";
 import { usePwaRuntime } from "../pwa/usePwaRuntime";
 import { PwaInstallPrompt } from "../components/pwa/PwaInstallPrompt";
 import { PwaOfflineNotice } from "../components/pwa/PwaOfflineNotice";
+import { SystemNotices } from "../components/SystemNotices";
 import { useSession } from "./useSession";
 
 const InboxView = React.lazy(() =>
@@ -1131,12 +1132,7 @@ const AppContent: React.FC = () => {
     >
       <PwaOfflineNotice online={pwa.isOnline} />
       {(newVersionAvailable || pwa.updateWaiting) && (
-        <div className="sanitization-banner" role="status">
-          <span>{t("nav.updateAvailable")}</span>
-          <button type="button" onClick={pwa.updateWaiting ? pwa.activateWaitingWorker : () => window.location.reload()}>
-            {t("nav.reload")}
-          </button>
-        </div>
+        <SystemNotices updateAvailable onReload={pwa.updateWaiting ? pwa.activateWaitingWorker : () => window.location.reload()} />
       )}
       {showDeviceNotice && (
         <div className="sanitization-banner" role="status">

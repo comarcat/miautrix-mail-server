@@ -269,7 +269,6 @@ export const en = {
   "notices.maintenance": "Scheduled maintenance. Some features may be unavailable.",
   "pwa.offlineMessage": "You're offline. Some mail actions are unavailable until you reconnect.",
   "pwa.referenceOfflineMessage": "You're offline. Showing saved mail; sent messages will go out when you reconnect.",
-  "pwa.retrying": "Retrying…",
   "pwa.onlineStatus": "Online",
   "pwa.offlineStatus": "Offline",
   "pwa.installedStatus": "App installed",

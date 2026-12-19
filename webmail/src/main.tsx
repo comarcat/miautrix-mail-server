@@ -26,16 +26,22 @@ async function startWebmail() {
         localStorage.setItem("miautrix.lang", language);
       if (theme === "light" || theme === "dark")
         localStorage.setItem("miautrix.theme", theme);
-      if (screen !== "27") localStorage.setItem("miautrix.pwa.install-dismissed", "1");
+      if (screen === "27") localStorage.removeItem("miautrix.pwa.install-dismissed");
+      else localStorage.setItem("miautrix.pwa.install-dismissed", "1");
       const { freezeReferenceTime } = await import("./dev/fixtures");
       freezeReferenceTime();
-      const { installMockApi } = await import("./dev/mockApi");
-      await installMockApi();
-      if (["03", "04", "27", "28"].includes(screen ?? "")) {
-        const { R6Screen } = await import("./dev/screens/R6Screens");
-        createRoot(document.getElementById("root")!).render(<R6Screen screen={screen!} />);
-        return;
+      if (["27", "28"].includes(screen ?? "")) {
+        const { installMockApi } = await import("./dev/mockApi");
+        await installMockApi();
       }
+      if (["03", "04", "27"].includes(screen ?? "")) {
+        const installEvent = Object.assign(new Event("beforeinstallprompt"), {
+          prompt: async () => undefined,
+          userChoice: Promise.resolve({ outcome: "accepted", platform: "web" }),
+        });
+        window.setTimeout(() => window.dispatchEvent(installEvent), 0);
+      }
+      if (screen === "28") Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
     }
   }
   createRoot(document.getElementById("root")!).render(<App />);

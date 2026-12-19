@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { brand } from "../../brand";
 import { PwaInstallPrompt } from "../../components/pwa/PwaInstallPrompt";
+import { PwaNotificationPrompt } from "../../components/pwa/PwaNotificationPrompt";
 import { shellIcons as icons } from "../../components/ui/icons";
 import { useI18n } from "../../i18n";
 import type { BeforeInstallPromptEvent } from "../../pwa/types";
@@ -100,7 +101,8 @@ export function TopBar(props: TopBarProps) {
     pwa,
   } = props;
   const { t, theme, setTheme } = useI18n();
-  const [menuOpen, setMenuOpen] = useState<"none" | "account" | "pwa">("none");
+  const [menuOpen, setMenuOpen] = useState<"none" | "account" | "pwa">(() => import.meta.env.DEV && new URLSearchParams(window.location.search).get("screen") === "27" ? "pwa" : "none");
+  const [notificationPromptOpen, setNotificationPromptOpen] = useState(() => import.meta.env.DEV && new URLSearchParams(window.location.search).get("screen") === "27");
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const active = (tab: ShellTab) =>
     activeTab === tab || (tab === "inbox" && activeTab === "compose");
@@ -279,6 +281,22 @@ export function TopBar(props: TopBarProps) {
               <icons.search size={20} />
             </button>
             <div className="relative">
+              <button
+                type="button"
+                aria-label={pwa.show ? t("pwa.installTitle") : statusLabel}
+                onClick={() => setMenuOpen(menuOpen === "pwa" ? "none" : "pwa")}
+                className="inline-flex h-9 w-9 items-center justify-center rounded hover:bg-light-surface-container-low"
+              >
+                <icons.install_desktop size={19} />
+              </button>
+              {menuOpen === "pwa" && (
+                <div className="absolute right-0 top-10 z-50 w-[min(20rem,calc(100vw-1rem))] rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-3 shadow-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest">
+                  {notificationPromptOpen && <PwaNotificationPrompt onDismiss={() => setNotificationPromptOpen(false)} />}
+                  {pwa.show ? <PwaInstallPrompt installPrompt={pwa.prompt} ios={pwa.ios} onInstall={pwa.install} onDismiss={pwa.dismiss} /> : <p role="status">{statusLabel}</p>}
+                </div>
+              )}
+            </div>
+            <div className="relative md:hidden">
               <button
                 type="button"
                 aria-label={t("nav.account")}

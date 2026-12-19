@@ -28,8 +28,7 @@ export function PwaInstallPrompt({
 
   return (
     <>
-      <Dialog open title={t("pwa.installTitle")} ariaLabel={t("pwa.installTitle")} hideHeader onClose={onDismiss} className="ui-bottom-sheet-dialog max-sm:-translate-y-[10px]" backdropClassName="max-sm:bg-transparent max-sm:before:absolute max-sm:before:inset-x-0 max-sm:before:bottom-[274px] max-sm:before:h-10 max-sm:before:bg-light-primary/40 max-sm:before:content-['']" initialFocus="first-control">
-        <div className="flex flex-col gap-gutter-lg px-gutter-sm pb-12">
+      <section aria-label={t("pwa.installTitle")} className="flex flex-col gap-gutter-lg rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md text-light-on-surface shadow-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface">
           <div className="mx-auto h-1 w-10 rounded-full bg-light-outline-variant" />
           <div className="flex items-center gap-gutter-md">
             <div className="flex size-14 shrink-0 items-center justify-center rounded-md bg-light-primary-container text-light-on-primary"><Verified size={30} className="text-dark-secondary" aria-hidden="true" /></div>
@@ -48,8 +47,7 @@ export function PwaInstallPrompt({
           )}
           <Button variant="secondary" className="h-9 min-h-9 py-0" onClick={onDismiss}>{t("pwa.notNow")}</Button>
           </div>
-        </div>
-      </Dialog>
+      </section>
 
       <Dialog
         open={instructionsOpen}

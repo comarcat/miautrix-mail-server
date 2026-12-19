@@ -62,13 +62,20 @@ describe('Webmail SPA UI Flow', () => {
     render(<App />);
     await screen.findByLabelText(/email address/i);
 
-    window.dispatchEvent(new Event('beforeinstallprompt', { cancelable: true }));
+    const prompt = vi.fn();
+    const installEvent = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+      prompt,
+      userChoice: Promise.resolve({ outcome: 'accepted' as const, platform: 'web' }),
+    });
+    window.dispatchEvent(installEvent);
 
-    const installPrompt = await screen.findByRole('dialog', { name: 'Install Miautrix Webmail' });
+    const installPrompt = await screen.findByRole('region', { name: 'Install Miautrix Webmail' });
     expect(installPrompt).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
     expect(localStorage.getItem('miautrix.pwa.install-dismissed')).toBe('1');
-    expect(screen.queryByRole('dialog', { name: 'Install Miautrix Webmail' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Install Miautrix Webmail' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Install PWA/ }));
+    expect(prompt).toHaveBeenCalledOnce();
   });
 
   it('renders change password form when must_change_password is true after login', async () => {
