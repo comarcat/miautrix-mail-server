@@ -124,7 +124,11 @@ const AppContent: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<
     "inbox" | "compose" | "contacts" | "calendar" | "rules"
-  >(() => import.meta.env.DEV && new URLSearchParams(window.location.search).get("view") === "settings" ? "rules" : "inbox");
+  >(() => {
+    if (!import.meta.env.DEV) return "inbox";
+    const query = new URLSearchParams(window.location.search);
+    return query.get("view") === "settings" ? "rules" : query.get("screen") === "26" ? "compose" : "inbox";
+  });
   const [searchQuery, setSearchQuery] = useState("");
   const [messageFilter, setMessageFilter] = useState<"unread" | "flagged" | null>(null);
   const [messages, setMessages] = useState<EmailMessage[]>([]);
@@ -144,8 +148,10 @@ const AppContent: React.FC = () => {
     useState<string>("");
   const [activeFolderId, setActiveFolderId] = useState<string>("");
   const [folderError, setFolderError] = useState<string | null>(null);
-  const [composeInitialState, setComposeInitialState] =
-    useState<ComposeInitialState>({ mode: "new" });
+  const [composeInitialState, setComposeInitialState] = useState<ComposeInitialState>(() => {
+    const screen26 = import.meta.env.DEV && new URLSearchParams(window.location.search).get("screen") === "26";
+    return screen26 ? { mode: "new", to: "comercial@acme.es", subject: "Re: Propuesta comercial Q2", body: "Hola equipo de Acme, adjuntamos la propuesta actualizada para el segundo trimestre.", fromAddress: "ana@empresa.com" } : { mode: "new" };
+  });
   const refreshTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const canEditCompanyDirectory =
     currentUserRoles.includes("owner") || currentUserRoles.includes("admin");

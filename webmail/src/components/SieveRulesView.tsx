@@ -13,6 +13,8 @@ import { sanitizeSignatureHtml } from "./settings/signaturePreview";
 import { Chip, Select, Switch } from "./ui";
 import { ChangePasswordView } from "./ChangePasswordView";
 import { ConfirmDialog } from "./ui";
+import { StitchSettingsContent, StitchSettingsLayout } from "./settings/StitchSettingsContent";
+import { StitchSignaturePanel } from "./settings/StitchSignaturePanel";
 import type { Mailbox } from "../types";
 import { Flag, Folder, ListFilter, PenLine, Settings2, ShieldCheck, Smartphone } from "lucide-react";
 
@@ -305,6 +307,11 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
     ["devices", Smartphone], ["rules", ListFilter], ["signatures", PenLine], ["flagAlerts", Flag],
   ] as const;
 
+  if (mockScreen === "11") return <StitchSettingsLayout section="generalLanguage"><StitchSettingsContent email={currentUserEmail} language={language} setLanguage={setLanguage} theme={theme} setTheme={setTheme} refreshInterval={refreshInterval} setRefreshInterval={handleRefreshIntervalChange} rule={rules[0]} openSection={setActiveSettingsSection} /></StitchSettingsLayout>;
+  if (mockScreen === "12") return <div className="settings-page min-h-full bg-light-surface text-light-on-surface"><StitchSettingsContent email={currentUserEmail} language={language} setLanguage={setLanguage} theme={theme} setTheme={setTheme} refreshInterval={refreshInterval} setRefreshInterval={handleRefreshIntervalChange} rule={rules[0]} openSection={setActiveSettingsSection} /></div>;
+  if (mockScreen === "25") return <StitchSettingsLayout section="folders"><FolderSettings mailboxId={mailboxId} /></StitchSettingsLayout>;
+  if (mockScreen === "20") return <StitchSettingsLayout section="signatures"><div className="p-gutter-xl bg-light-surface-container-lowest"><StitchSignaturePanel signatures={signatures} name={signatureName} content={signatureContent} html={signatureHtml} isDefault={signatureDefault} editingId={editingSignatureId} onName={setSignatureName} onContent={setSignatureContent} onHtml={setSignatureHtml} onDefault={setSignatureDefault} onSave={(event) => void handleSaveSignature(event)} onNew={resetSignatureForm} onEdit={handleEditSignature} onDelete={setDeleteSignatureId} /><OutOfOfficeSettings mailboxId={mailboxId} /><ConfirmDialog open={!!deleteSignatureId} title={t("signature.deleteTitle")} message={t("signature.deleteConfirm")} tone="danger" onCancel={() => setDeleteSignatureId(null)} onConfirm={() => { if (deleteSignatureId) void webmailClient.deleteSignature(deleteSignatureId).then(loadSignatures); setDeleteSignatureId(null); }} /></div></StitchSettingsLayout>;
+
   return (
     <div className="settings-page min-h-full bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface" data-active-section={activeSettingsSection ?? ""}>
       {mobileSettingsMock && <header className="sticky top-0 z-20 flex min-h-14 items-center justify-between gap-gutter-md border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-lg py-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest md:hidden"><h1 className="font-headline text-title-md text-light-primary dark:text-dark-primary">{t("settings.title")}</h1><span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{currentUserEmail}</span></header>}
@@ -329,6 +336,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
               {mobileSettingsMock && <button type="button" className="mt-gutter-lg flex min-h-11 w-full items-center rounded px-gutter-md font-label text-label-md text-light-error dark:text-dark-error md:hidden" onClick={() => void webmailClient.logout().finally(() => window.location.reload())}>{t("nav.signOut")}</button>}
             </aside>
             <div className={`settings-section-content min-w-0 flex-col gap-gutter-xl ${activeSettingsSection ? "flex" : "hidden md:flex"}`}>
+          <>
           <button type="button" className="settings-back inline-flex min-h-11 items-center gap-gutter-sm self-start rounded border border-light-outline-variant px-gutter-md font-label text-label-md dark:border-dark-outline-variant md:hidden" onClick={() => setActiveSettingsSection(null)}>{t("settings.backToSections")}</button>
           <section id="settings-security" className={activeSettingsSection === "security" ? "" : "hidden"} aria-label={t("settings.security")}>
             <ChangePasswordView required={false} onChanged={async () => undefined} />
@@ -803,6 +811,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
           <ConfirmDialog open={!!deleteRuleId} title={t("rules.deleteTitle")} message={t("rules.deleteConfirm")} tone="danger" onCancel={() => setDeleteRuleId(null)} onConfirm={() => { if (deleteRuleId) void deleteRule(deleteRuleId); setDeleteRuleId(null); }} />
           <ConfirmDialog open={!!deleteSignatureId} title={t("signature.deleteTitle")} message={t("signature.deleteConfirm")} tone="danger" onCancel={() => setDeleteSignatureId(null)} onConfirm={() => { if (deleteSignatureId) void webmailClient.deleteSignature(deleteSignatureId).then(loadSignatures); setDeleteSignatureId(null); }} />
           </section>
+          </>
             </div>
           </div>
         </div>

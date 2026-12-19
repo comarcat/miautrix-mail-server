@@ -105,16 +105,20 @@
       "id": "11",
       "state": "reachable",
       "route": "settings",
-      "ssim": 0.5661594554140664,
-      "diffPercent": 8.863715277777779,
+      "ssim": 0.7988646684133859,
+      "diffPercent": 4.897641782407407,
+      "croppedSsim": 0.7799997726644083,
+      "croppedDiffPercent": 5.720225127087873,
       "result": "FAIL"
     },
     {
       "id": "12",
       "state": "reachable",
       "route": "settings",
-      "ssim": 0.5770140662251351,
-      "diffPercent": 10.933983060679893,
+      "ssim": 0.590503964894466,
+      "diffPercent": 10.2404571295974,
+      "croppedSsim": null,
+      "croppedDiffPercent": null,
       "result": "FAIL"
     },
     {
@@ -151,11 +155,11 @@
     },
     {
       "id": "17",
-      "state": "pending",
-      "route": "event-create",
+      "state": "reachable",
+      "route": "calendar",
       "ssim": null,
       "diffPercent": null,
-      "result": "PENDING"
+      "result": "MISSING"
     },
     {
       "id": "18",
@@ -177,8 +181,10 @@
       "id": "20",
       "state": "reachable",
       "route": "settings",
-      "ssim": 0.3951008565716421,
-      "diffPercent": 12.284143518518519,
+      "ssim": 0.5440797650367016,
+      "diffPercent": 8.152705439814815,
+      "croppedSsim": 0.46284831743864646,
+      "croppedDiffPercent": 10.207516339869281,
       "result": "FAIL"
     },
     {
@@ -217,16 +223,20 @@
       "id": "25",
       "state": "reachable",
       "route": "settings",
-      "ssim": 0.5491380293472037,
-      "diffPercent": 8.326171875,
+      "ssim": 0.6284032221761207,
+      "diffPercent": 6.906684027777778,
+      "croppedSsim": 0.588225890467692,
+      "croppedDiffPercent": 8.505537400145244,
       "result": "FAIL"
     },
     {
       "id": "26",
       "state": "reachable",
       "route": "compose",
-      "ssim": 0.5117972679569534,
-      "diffPercent": 11.091724537037036,
+      "ssim": 0.5457009668911343,
+      "diffPercent": 10.56712962962963,
+      "croppedSsim": 0.5846718494794215,
+      "croppedDiffPercent": 10.507897603485839,
       "result": "FAIL"
     },
     {
@@ -247,11 +257,11 @@
     },
     {
       "id": "29",
-      "state": "pending",
-      "route": "event-detail",
+      "state": "reachable",
+      "route": "calendar",
       "ssim": null,
       "diffPercent": null,
-      "result": "PENDING"
+      "result": "MISSING"
     },
     {
       "id": "31",

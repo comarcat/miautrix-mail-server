@@ -1212,6 +1212,7 @@ h3 {
 @media (min-width: 769px) {
   .compose-mobile-attach { display: none; }
   .compose-close-mobile { display: none; }
+}
 /* E6 settings page overrides legacy fixed-width webmail panels. */
 .webmail-layout.settings-layout { height: auto; min-height: 100vh; overflow: visible; }
 .webmail-layout.settings-layout .wm-body { display: block; min-width: 0; overflow: visible; }

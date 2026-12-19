@@ -107,6 +107,8 @@ export async function installMockApi() {
   const screenState = visualScreens.find((screen) => screen.id === screenId);
   const { settingsScreenFixtures } = await import("./fixtures/settingsScreens");
   const settingsFixture = settingsScreenFixtures[screenId as keyof typeof settingsScreenFixtures];
+  const screenUser = screenId === "26" ? { ...mockUser, email: "ana@empresa.com", name: "Ana Pérez" } : mockUser;
+  const screenMailboxes = screenId === "26" ? [{ id: "mb-ana", address: "ana@empresa.com", name: "Ana Pérez", kind: "user", access_level: "write", accessLevel: "write", quota_bytes: 10_737_418_240, used_bytes: 3_200_000_000 }] : mockAccounts;
   const mfaSetupPreview = new URLSearchParams(window.location.search).get("mfa") === "setup";
 
   localStorage.setItem("miautrix_webmail_token", "e1-mock-session-token");
@@ -114,15 +116,15 @@ export async function installMockApi() {
     "miautrix_webmail_refresh_token",
     "e1-mock-refresh-token",
   );
-  localStorage.setItem("miautrix_webmail_tenant_id", mockUser.tenantId);
-  localStorage.setItem("miautrix_webmail_user_id", mockUser.id);
-  localStorage.setItem("miautrix_webmail_refresh_interval", "1m");
+  localStorage.setItem("miautrix_webmail_tenant_id", screenUser.tenantId);
+  localStorage.setItem("miautrix_webmail_user_id", screenUser.id);
+  localStorage.setItem("miautrix_webmail_refresh_interval", screenId === "11" ? "5m" : "1m");
   localStorage.setItem("miautrix_webmail_visual_screen", screenState?.id ?? "01");
   if (settingsFixture) localStorage.setItem("miautrix_webmail_settings_fixture", JSON.stringify(settingsFixture));
   const { webmailClient } = await import("../components/WebmailApiClient");
   webmailClient.setToken("e1-mock-session-token");
-  webmailClient.setTenantId(mockUser.tenantId);
-  webmailClient.setUserId(mockUser.id);
+  webmailClient.setTenantId(screenUser.tenantId);
+  webmailClient.setUserId(screenUser.id);
 
   const originalFetch = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -138,7 +140,7 @@ export async function installMockApi() {
     const path = requestUrl.pathname.replace(/^\/api\/v1/, "");
     const method = (init?.method ?? "GET").toUpperCase();
 
-    if (path === "/auth/me") return json({ data: mockUser });
+    if (path === "/auth/me") return json({ data: screenUser });
     if (path === "/auth/logout") return json({ data: true });
     if (path === "/auth/mfa/status") return json({ data: mfaSetupPreview ? { enabled: false, enabledAt: null, recoveryCodesRemaining: 0 } : mockMfa });
     if (path.startsWith("/auth/mfa/"))
@@ -158,21 +160,26 @@ export async function installMockApi() {
           built_at_utc: referenceClock.toISOString(),
         },
       });
-    if (path === "/mailboxes") return json({ data: mockAccounts });
+    if (path === "/mailboxes") return json({ data: screenMailboxes });
 
     const folderMatch = path.match(/^\/mailboxes\/([^/]+)\/folders$/);
     if (folderMatch)
       return json({
-        data: screenId === "25" ? settingsScreenFixtures["25"].folders.map((folder) => ({ ...folder, totalEmails: folder.total_count })) : mockFolders[decodeURIComponent(folderMatch[1])] ?? [],
+        data: screenId === "25" ? settingsScreenFixtures["25"].folders.map((folder) => ({ ...folder, parentId: folder.parent_id, unreadEmails: folder.unread_count, totalEmails: folder.total_count, icon: folder.role })) : mockFolders[decodeURIComponent(folderMatch[1])] ?? [],
       });
 
     const identitiesMatch = path.match(
       /^\/mailboxes\/([^/]+)\/send-identities$/,
     );
     if (identitiesMatch) {
-      const account = mockAccounts.find(
+      const account = screenMailboxes.find(
         (item) => item.id === decodeURIComponent(identitiesMatch[1]),
       );
+      if (screenId === "26") return json({ data: [
+        { address: "ana@empresa.com", kind: "mailbox", display_name: "Ana Pérez" },
+        { address: "a.perez@empresa.com", kind: "alias", display_name: "Ana Pérez" },
+        { address: "ventas@empresa.com", kind: "shared", display_name: "Ventas" },
+      ] });
       return json({
         data:
           account?.accessLevel === "read"
@@ -256,7 +263,7 @@ export async function installMockApi() {
     if (path.startsWith("/mail/signatures/")) return json({ data: true });
     if (path === "/mail/rules") return json({ data: mockRules });
     if (path.startsWith("/mail/rules/")) return json({ data: true });
-    if (path === "/mail/sieve/scripts") return json({ data: mockScripts });
+    if (path === "/mail/sieve/scripts") return json({ data: mockScripts.map((script) => ({ ...script, is_active: script.active })) });
     if (path.startsWith("/mail/sieve/scripts/")) {
       const scriptId = path.split("/").at(-2);
       return json({

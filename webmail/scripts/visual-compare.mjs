@@ -23,6 +23,7 @@ const blur = (png, radius) => {
   return png;
 };
 const pairSheet = (a,b,d) => { const sheet=new PNG({width:a.width*3,height:a.height}); for(const [img,offset] of [[a,0],[b,a.width],[d,a.width*2]]) for(let y=0;y<img.height;y++) img.data.copy(sheet.data,y*sheet.width*4+offset*4,y*img.width*4,(y+1)*img.width*4); return PNG.sync.write(sheet); };
+const cropPng = (source, left) => { const image=new PNG({width:source.width-left,height:source.height}); for(let y=0;y<source.height;y++) source.data.copy(image.data,y*image.width*4,(y*source.width+left)*4,(y*source.width+source.width)*4); return image; };
 if (!['capture','compare'].includes(command)) throw new Error('Use capture or compare.');
 if (command === 'capture') {
   const selected=get('--screens','').split(',').filter(Boolean);
@@ -32,11 +33,11 @@ if (command === 'capture') {
     if(!refName) throw new Error(`Reference missing for ${id}`);
     const dims=PNG.sync.read(readFileSync(path.join(refDir,refName)));
     const theme=refName.includes('-dark')?'dark':'light';
-    const view=s.route==='compose'?'&mockComposer=1':s.route==='calendar'?'&e4-preview=1&e4-view=week':s.id==='13'?'&e5-preview=1&e5-screen=detail':s.route==='contacts'?'&e5-preview=1':s.route==='settings'?'&view=settings':'';
+    const view=['07','08'].includes(id)?'&mockComposer=1':s.route==='calendar'?'&e4-preview=1&e4-view=week':s.id==='13'?'&e5-preview=1&e5-screen=detail':s.route==='contacts'?'&e5-preview=1':s.route==='settings'?'&view=settings':s.id==='26'?'&view=compose':'';
     const query=`mock=1&screen=${id}${view}&theme=${theme}&lang=es`;
     const list=path.join(outDir,`capture-${id}.json`); mkdirSync(outDir,{recursive:true});
     const expectText=['01','02','05','06','13','14'].includes(id)?'Carlos Ruiz':['07','08','26'].includes(id)?'Enviar':['09','10'].includes(id)?'Revisión de despliegue v2.7':id==='17'?'Nuevo evento':id==='29'?'Revisión trimestral con Acme':id==='11'?'General e idioma':id==='12'?'Preferencias':id==='20'?'Firmas':id==='25'?'Carpetas':'Auditoría de seguridad Q4';
-    const readySelector=id==='15'?'.inbox-grid.is-mobile-reading #wm-print-email h1':['11','12','20','25'].includes(id)?'.settings-page':id==='26'?'.compose-identity-header':undefined;
+    const readySelector=id==='15'?'.inbox-grid.is-mobile-reading #wm-print-email h1':id==='11'?'.settings-page h1':id==='12'?'.settings-page h1':id==='20'?'#settings-ooo-title':id==='25'?'#delete-folder-title':id==='26'?'.compose-identity-header [role="listbox"]':undefined;
     writeFileSync(list,JSON.stringify([{name:id,query,width:dims.width,height:dims.height,language:'es',theme,expectText,...(readySelector?{readySelector}:{})}],null,2));
     const proc=await import('node:child_process'); const result=proc.spawnSync(process.execPath,[path.join(path.dirname(fileURLToPath(import.meta.url)),'capture.mjs'),'--list',list,'--out',outDir,...(get('--base','')?['--base',get('--base','')]:[])],{stdio:'inherit'}); if(result.status!==0) process.exit(result.status??1);
     rmSync(list,{force:true});
@@ -53,7 +54,17 @@ if (command === 'capture') {
     const mismatch=pixelmatch(a.data,b.data,diff.data,ref.width,ref.height,{threshold:config.pixelThreshold});
     const similarity=ssim({data:a.data,width:a.width,height:a.height},{data:b.data,width:b.width,height:b.height}).mssim;
     writeFileSync(path.join(outDir,`${s.id}-diff.png`),PNG.sync.write(diff)); writeFileSync(path.join(outDir,`sheet-${s.id}.png`),pairSheet(ref,build,diff));
-    report.push({...s,ssim:similarity,diffPercent:mismatch/(ref.width*ref.height)*100,result:similarity>=config.pass.ssim&&mismatch/(ref.width*ref.height)*100<=config.pass.maxDiffPercent?'PASS':'FAIL'});
+    const diffPercent=mismatch/(ref.width*ref.height)*100;
+    let croppedSsim=null,croppedDiffPercent=null;
+    if (['11','20','25','26'].includes(s.id) && ref.width>260) {
+      const refCrop=cropPng(ref,260), buildCrop=cropPng(build,260), cropDiff=new PNG({width:refCrop.width,height:refCrop.height});
+      const cropMismatch=pixelmatch(blur(refCrop,config.blurRadius).data,blur(buildCrop,config.blurRadius).data,cropDiff.data,refCrop.width,refCrop.height,{threshold:config.pixelThreshold});
+      croppedSsim=ssim({data:blur(refCrop,config.blurRadius).data,width:refCrop.width,height:refCrop.height},{data:blur(buildCrop,config.blurRadius).data,width:buildCrop.width,height:buildCrop.height}).mssim;
+      croppedDiffPercent=cropMismatch/(refCrop.width*refCrop.height)*100;
+      writeFileSync(path.join(outDir,`cropped-${s.id}-diff.png`),PNG.sync.write(cropDiff));
+      writeFileSync(path.join(outDir,`cropped-sheet-${s.id}.png`),pairSheet(refCrop,buildCrop,cropDiff));
+    }
+    report.push({...s,ssim:similarity,diffPercent,croppedSsim,croppedDiffPercent,result:similarity>=config.pass.ssim&&diffPercent<=config.pass.maxDiffPercent?'PASS':'FAIL'});
   }
   const refA=PNG.sync.read(readFileSync(path.join(refDir,(await import('node:fs')).readdirSync(refDir).find(f=>f.startsWith('01-')&&f.endsWith('.png')))));
   const refB=PNG.sync.read(readFileSync(path.join(refDir,(await import('node:fs')).readdirSync(refDir).find(f=>f.startsWith('05-')&&f.endsWith('.png')))));
@@ -67,7 +78,7 @@ if (command === 'capture') {
   const shift80Score=ssim({data:blur(PNG.sync.read(PNG.sync.write(refA)),config.blurRadius).data,width:refA.width,height:refA.height},{data:blur(PNG.sync.read(PNG.sync.write(shifted80)),config.blurRadius).data,width:refA.width,height:refA.height}).mssim;
   const calibration={selfShift1px:{ssim:ssim({data:blur(PNG.sync.read(PNG.sync.write(refA)),config.blurRadius).data,width:refA.width,height:refA.height},{data:blur(shifted,config.blurRadius).data,width:refA.width,height:refA.height}).mssim},columnShift80px:{ssim:shift80Score,diffPercent:shifted80Pixels/(refA.width*refA.height)*100},differentReference:{screens:['01','05'],ssim:ssim({data:blur(refA,config.blurRadius).data,width:refA.width,height:refA.height},{data:blur(refB,config.blurRadius).data,width:refB.width,height:refB.height}).mssim}};
   writeFileSync(path.join(outDir,'report.json'),JSON.stringify({run,thresholds:config.pass,calibration,results:report},null,2));
-  const rows=report.map(r=>`| ${r.id} | ${r.ssim===null?'—':r.ssim.toFixed(4)} | ${r.diffPercent===null?'—':r.diffPercent.toFixed(2)+'%'} | ${r.result==='PENDING'?'pending':r.state} | ${r.result} |`);
+  const rows=report.map(r=>`| ${r.id} | ${r.ssim==null?'—':r.ssim.toFixed(4)} | ${r.diffPercent==null?'—':r.diffPercent.toFixed(2)+'%'} | ${r.croppedSsim==null?'—':r.croppedSsim.toFixed(4)} | ${r.croppedDiffPercent==null?'—':r.croppedDiffPercent.toFixed(2)+'%'} | ${r.result==='PENDING'?'pending':r.state} | ${r.result} |`);
   const coverage={
     '01':'Desktop light inbox; reference sender/subject/snippet/time rows, folder counts and names; audit message selected in reading pane.',
     '02':'Mobile light inbox; same reference rows, unread count and selected audit row.',
@@ -86,12 +97,12 @@ if (command === 'capture') {
     '15':'Mobile reading pane; selected audit subject, SPF/DKIM/DMARC checks, attachment and Spanish body copy; the reference three-message thread is represented by its selected message only.',
     '20':'Desktop signatures and out-of-office settings; Spanish Corporativa Miautrix signature and frozen 24 Dec–4 Jan absence fixture.',
     '25':'Desktop folder management; four locked system folders and nested Clientes, Acme, Globex and Facturas folders.',
-    '26':'Desktop production compose view in App/Shell with mock mailbox identity controls; open identity picker is a known incomplete reference state.',
+    '26':'Desktop production compose view in App/Shell with mock mailbox identities and the identity picker open.',
     '17':'Production Shell and calendar view with the production SchedulingActivitiesDialog opened in its initial fixture state; event fields and API-backed invite/availability controls are live.',
     '29':'Production Shell and calendar view with the production event-detail dialog open on the Acme fixture; five attendees with response statuses, recurrence, location, description and RSVP actions.',
   };
   const coverageRows=config.screens.map(s=>`| ${s.id} | ${coverage[s.id]??'Pending state recorded for a later package.'} |`);
   const shift80Pass=calibration.columnShift80px.ssim>=config.pass.ssim&&calibration.columnShift80px.diffPercent<=config.pass.maxDiffPercent;
-  const md=`# Visual comparison: ${run}\n\nFrozen fixture clock: Monday 14 December 2026, 14:20 CET. Blur radius ${config.blurRadius}px; pixelmatch threshold ${config.pixelThreshold}; pass requires SSIM ≥ ${config.pass.ssim} and diff ≤ ${config.pass.maxDiffPercent}%.\n\nCalibration on reference 01: a synthetic 1px horizontal shift scored SSIM ${calibration.selfShift1px.ssim.toFixed(4)}; an 80px horizontal column shift scored SSIM ${calibration.columnShift80px.ssim.toFixed(4)} with ${calibration.columnShift80px.diffPercent.toFixed(2)}% differing pixels; reference 01 compared with different screen 05 scored SSIM ${calibration.differentReference.ssim.toFixed(4)}. The 1px shift is ${calibration.selfShift1px.ssim>=config.pass.ssim?'above':'below'} the SSIM gate, while the different screen is ${calibration.differentReference.ssim>=config.pass.ssim?'above':'below'} it. The 80px shift ${shift80Pass?'passes':'fails'} the combined gate. Recommendation: ${shift80Pass?'tighten the diff cap below '+calibration.columnShift80px.diffPercent.toFixed(1)+'% or raise SSIM until this material layout shift fails':'retain 0.85/12% as a sensible initial gate'}; validate again on post-rebuild captures.\n\n## Baseline results\n\n| Screen | SSIM | Diff | Reachability | Result |\n|---|---:|---:|---|---|\n${rows.join('\n')}\n\n## Fixture coverage\n\n| Screen | Fixture state |\n|---|---|\n${coverageRows.join('\n')}\n`;
+  const md=`# Visual comparison: ${run}\n\nFrozen fixture clock: Monday 14 December 2026, 14:20 CET. Blur radius ${config.blurRadius}px; pixelmatch threshold ${config.pixelThreshold}; pass requires full-frame SSIM ≥ ${config.pass.ssim} and diff ≤ ${config.pass.maxDiffPercent}%. Cropped columns show the score after removing the first 260 desktop pixels.\n\nCalibration on reference 01: a synthetic 1px horizontal shift scored SSIM ${calibration.selfShift1px.ssim.toFixed(4)}; an 80px horizontal column shift scored SSIM ${calibration.columnShift80px.ssim.toFixed(4)} with ${calibration.columnShift80px.diffPercent.toFixed(2)}% differing pixels; reference 01 compared with different screen 05 scored SSIM ${calibration.differentReference.ssim.toFixed(4)}. The 1px shift is ${calibration.selfShift1px.ssim>=config.pass.ssim?'above':'below'} the SSIM gate, while the different screen is ${calibration.differentReference.ssim>=config.pass.ssim?'above':'below'} it. The 80px shift ${shift80Pass?'passes':'fails'} the combined gate. Recommendation: ${shift80Pass?'tighten the diff cap below '+calibration.columnShift80px.diffPercent.toFixed(1)+'% or raise SSIM until this material layout shift fails':'retain 0.85/12% as a sensible initial gate'}; validate again on post-rebuild captures.\n\n## Screen results\n\n| Screen | Full SSIM | Full diff | Cropped SSIM | Cropped diff | Reachability | Result |\n|---|---:|---:|---:|---:|---|---|\n${rows.join('\n')}\n\n## Fixture coverage\n\n| Screen | Fixture state |\n|---|---|\n${coverageRows.join('\n')}\n`;
   writeFileSync(path.join(outDir,'report.md'),md); console.log(`Wrote ${path.join(outDir,'report.md')}`);
 }
