@@ -13,13 +13,14 @@ async function startWebmail() {
         "01": "inbox", "02": "inbox", "05": "inbox", "06": "inbox", "15": "inbox",
         "07": "compose", "08": "compose", "09": "calendar", "10": "calendar",
         "11": "settings", "12": "settings", "13": "contacts", "14": "contacts",
+        "16": "settings", "18": "settings", "21": "settings", "31": "settings",
       };
       if (screen && screenViews[screen]) {
         if (["07", "08"].includes(screen)) query.set("mockComposer", "1");
         if (["09", "10"].includes(screen)) { query.set("e4-preview", "1"); query.set("e4-view", "week"); }
         if (screen === "13") { query.set("e5-preview", "1"); query.set("e5-screen", "detail"); }
         if (screen === "14") query.set("e5-preview", "1");
-        if (["11", "12"].includes(screen)) query.set("view", "settings");
+        if (["11", "12", "16", "18", "21", "31"].includes(screen)) query.set("view", "settings");
         history.replaceState(null, "", `${location.pathname}?${query.toString()}`);
       }
       const language = query.get("lang");
@@ -34,7 +35,6 @@ async function startWebmail() {
       const { installMockApi } = await import("./dev/mockApi");
       await installMockApi();
       if (["16", "18", "21", "31"].includes(screen ?? "")) {
-        if (screen === "16") query.set("mfa", "setup");
         securityScreen = (await import("./dev/screens/security")).SecurityScreenshotScreen;
       }
     }

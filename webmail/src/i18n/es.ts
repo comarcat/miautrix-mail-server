@@ -400,6 +400,7 @@ export const es = {
   "password.sessionsTitle": "Cuenta — Contraseña y sesiones",
   "password.sessionsDescription": "Actualiza tu contraseña de acceso y revisa las sesiones activas en tus dispositivos.",
   "password.sessionsHeading": "Sesiones activas",
+  "password.sessionsCloseAllDisabled": "Cerrar todas las demás",
   "password.sessionsUnavailable": "No hay datos de sesiones disponibles.",
   "password.requiredDescription": "Debes cambiar la contraseña para continuar.",
   "password.description": "Actualiza la contraseña de tu cuenta.",

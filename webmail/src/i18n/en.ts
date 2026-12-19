@@ -399,6 +399,7 @@ export const en = {
   "password.sessionsTitle": "Account — Password and sessions",
   "password.sessionsDescription": "Update your sign-in password and review active sessions on your devices.",
   "password.sessionsHeading": "Active sessions",
+  "password.sessionsCloseAllDisabled": "Close all others",
   "password.sessionsUnavailable": "No session data is available.",
   "password.requiredDescription": "You must change your password before continuing.",
   "password.description": "Update your account password.",
