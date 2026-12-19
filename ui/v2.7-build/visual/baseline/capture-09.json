@@ -1,0 +1,10 @@
+[
+  {
+    "name": "09",
+    "query": "mock=1&screen=09&e4-preview=1&theme=light&lang=es",
+    "width": 1280,
+    "height": 1080,
+    "language": "es",
+    "theme": "light"
+  }
+]

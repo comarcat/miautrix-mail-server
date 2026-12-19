@@ -1,0 +1,10 @@
+[
+  {
+    "name": "08",
+    "query": "mock=1&screen=08&mockComposer=1&theme=light&lang=es",
+    "width": 390,
+    "height": 884,
+    "language": "es",
+    "theme": "light"
+  }
+]

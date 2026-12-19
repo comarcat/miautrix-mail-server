@@ -35,3 +35,19 @@ removed only after Edge exits and only when the resolved path is under that temp
 `theme`/`e1-theme`; they default to Spanish/light. The default list labels the five surfaces E2
 mail, E3 compose, E4 calendar, E5 contacts, and E6 settings across ES/EN, light/dark, and both
 viewports. Use `--base`, `--out`, `--list`, `--edge`, and `--timeout-ms` to run a focused matrix.
+
+## Reference visual gate
+
+Start Vite (`pnpm --filter webmail dev`) and from the repository root run:
+
+```powershell
+pnpm --filter webmail visual -- capture --screens 01,02,05,06,07,08,09,10,11,12,13,14 --run baseline
+pnpm --filter webmail visual -- compare --run baseline
+```
+
+Reachable fixture routes are captured at the PNG's exact dimensions; pending screens are reported
+and skipped. Outputs land in `ui/v2.7-build/visual/<run>/`: per-screen heatmaps, `sheet-NN.png`
+(reference | build | diff), `report.json`, and `report.md`. Adjust viewport-independent comparison
+settings and screen reachability in `visual-config.json`. The initial gate blurs both inputs by 2px,
+uses pixelmatch threshold 0.1, and passes at SSIM ≥ 0.85 with ≤ 12% differing pixels. Recalibrate
+these provisional limits against the rebuilt shell before treating them as final.

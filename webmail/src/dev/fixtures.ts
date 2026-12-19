@@ -7,6 +7,20 @@ import type {
   SieveFilterRule,
 } from "../types";
 
+/** Stitch v2.7 screens use a fixed design capture date (Tuesday, 12 January 2027). */
+export const referenceClock = new Date("2027-01-12T12:00:00.000Z");
+export const visualScreens = [
+  { id: "01", state: "reachable", view: "inbox" }, { id: "02", state: "reachable", view: "inbox" },
+  { id: "03", state: "pending", view: "login-mfa" }, { id: "04", state: "pending", view: "login-mfa" },
+  { id: "05", state: "reachable", view: "inbox" }, { id: "06", state: "reachable", view: "inbox" },
+  { id: "07", state: "reachable", view: "compose" }, { id: "08", state: "reachable", view: "compose" },
+  { id: "09", state: "reachable", view: "calendar" }, { id: "10", state: "reachable", view: "calendar" },
+  { id: "11", state: "reachable", view: "settings" }, { id: "12", state: "reachable", view: "settings" },
+  { id: "13", state: "reachable", view: "contacts" }, { id: "14", state: "reachable", view: "contacts" },
+  { id: "15", state: "reachable", view: "read" }, ...Array.from({ length: 14 }, (_, i) => ({ id: String(i + 16).padStart(2, "0"), state: "pending", view: "state-specific" })),
+  { id: "31", state: "pending", view: "password-sessions" },
+] as const;
+
 export const mockUser = {
   id: "user-elena-vargas",
   tenantId: "tenant-miautrix-demo",
@@ -200,7 +214,7 @@ const subjects = [
 ];
 
 const receivedAt = (daysAgo: number, hour: number) => {
-  const date = new Date();
+  const date = new Date(referenceClock);
   date.setDate(date.getDate() - daysAgo);
   date.setHours(hour, 12, 0, 0);
   return date.toISOString();
@@ -364,7 +378,7 @@ export const mockContacts: Contact[] = [
 ];
 
 const startOfWeek = () => {
-  const date = new Date();
+  const date = new Date(referenceClock);
   date.setHours(0, 0, 0, 0);
   date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
   return date;
