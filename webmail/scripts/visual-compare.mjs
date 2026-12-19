@@ -35,7 +35,7 @@ if (command === 'capture') {
     const view=s.route==='compose'?'&mockComposer=1':s.route==='calendar'?'&e4-preview=1&e4-view=week':s.id==='13'?'&e5-preview=1&e5-screen=detail':s.route==='contacts'?'&e5-preview=1':s.route==='settings'?'&view=settings':'';
     const query=`mock=1&screen=${id}${view}&theme=${theme}&lang=es`;
     const list=path.join(outDir,`capture-${id}.json`); mkdirSync(outDir,{recursive:true});
-    const expectText=['01','02','05','06'].includes(id)?'Carlos Ruiz':['07','08','26'].includes(id)?'Enviar':['09','10'].includes(id)?'Revisión de despliegue v2.7':id==='11'?'General e idioma':id==='12'?'Preferencias':id==='20'?'Firmas':id==='25'?'Carpetas':['13','14'].includes(id)?'Carlos Ruiz':'Auditoría de seguridad Q4';
+    const expectText=['01','02','05','06','13','14'].includes(id)?'Carlos Ruiz':['07','08','26'].includes(id)?'Enviar':['09','10'].includes(id)?'Revisión de despliegue v2.7':id==='17'?'Nuevo evento':id==='29'?'Revisión trimestral con Acme':id==='11'?'General e idioma':id==='12'?'Preferencias':id==='20'?'Firmas':id==='25'?'Carpetas':'Auditoría de seguridad Q4';
     const readySelector=id==='15'?'.inbox-grid.is-mobile-reading #wm-print-email h1':['11','12','20','25'].includes(id)?'.settings-page':id==='26'?'.compose-identity-header':undefined;
     writeFileSync(list,JSON.stringify([{name:id,query,width:dims.width,height:dims.height,language:'es',theme,expectText,...(readySelector?{readySelector}:{})}],null,2));
     const proc=await import('node:child_process'); const result=proc.spawnSync(process.execPath,[path.join(path.dirname(fileURLToPath(import.meta.url)),'capture.mjs'),'--list',list,'--out',outDir,...(get('--base','')?['--base',get('--base','')]:[])],{stdio:'inherit'}); if(result.status!==0) process.exit(result.status??1);
@@ -77,8 +77,8 @@ if (command === 'capture') {
     '06':'Mobile dark inbox; same reference rows.',
     '07':'Desktop compose; Elena sender, Carlos Ruiz and Sofía Navarro recipients, Spanish v2.7 checklist, signature and 640 KB PDF.',
     '08':'Mobile compose; Elena sender, Carlos Ruiz recipient, Spanish maintenance copy and 640 KB PDF.',
-    '09':'Desktop calendar week 14–20 Dec; reference deployment, security, PWA, weekly close and maintenance events.',
-    '10':'Mobile calendar week; deployment invitation, organizer, room and TLS audit events.',
+    '09':'Desktop calendar week 14–20 Dec; Monday–Friday time grid, all-day maintenance, pending deployment, colleague availability, PWA review, weekly close, today highlight and current-time line.',
+    '10':'Mobile week strip with selected-day agenda cards, long readable titles, calendar FAB and shell bottom navigation.',
     '11':'Desktop settings with Spanish general panel, light theme, one-minute refresh and Contratos 2026 rule.',
     '12':'Mobile settings with Spanish/light preferences, PWA notifications and account/security sections.',
     '13':'Desktop personal contacts (28); Carlos Ruiz selected with email, organization, department and phone.',
@@ -87,6 +87,8 @@ if (command === 'capture') {
     '20':'Desktop signatures and out-of-office settings; Spanish Corporativa Miautrix signature and frozen 24 Dec–4 Jan absence fixture.',
     '25':'Desktop folder management; four locked system folders and nested Clientes, Acme, Globex and Facturas folders.',
     '26':'Desktop production compose view in App/Shell with mock mailbox identity controls; open identity picker is a known incomplete reference state.',
+    '17':'Production Shell and calendar view with the production SchedulingActivitiesDialog opened in its initial fixture state; event fields and API-backed invite/availability controls are live.',
+    '29':'Production Shell and calendar view with the production event-detail dialog open on the Acme fixture; five attendees with response statuses, recurrence, location, description and RSVP actions.',
   };
   const coverageRows=config.screens.map(s=>`| ${s.id} | ${coverage[s.id]??'Pending state recorded for a later package.'} |`);
   const shift80Pass=calibration.columnShift80px.ssim>=config.pass.ssim&&calibration.columnShift80px.diffPercent<=config.pass.maxDiffPercent;

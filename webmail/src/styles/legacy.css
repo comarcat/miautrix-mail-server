@@ -860,154 +860,6 @@ h3 {
   overflow-y: auto;
 }
 
-/* Specific to the Webmail-Sample.jpg Composer Layout */
-.wm-compose-actions {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 24px;
-}
-
-.btn-send-split {
-  display: flex;
-  align-items: center;
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-button);
-}
-
-.btn-send-main {
-  background: var(--iris-violet);
-  color: var(--pure-white);
-  border: none;
-  padding: 10px 16px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 500;
-  border-radius: var(--radius-md) 0 0 var(--radius-md);
-  cursor: pointer;
-  transition: var(--transition-fast);
-}
-
-.btn-send-main:hover {
-  background: var(--iris-violet-hover);
-}
-
-.btn-send-main img {
-  width: 16px;
-  filter: brightness(0) invert(1);
-}
-
-.btn-send-drop {
-  background: var(--iris-violet);
-  color: var(--pure-white);
-  border: none;
-  border-left: 1px solid rgba(255, 255, 255, 0.2);
-  padding: 10px 12px;
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
-  cursor: pointer;
-  transition: var(--transition-fast);
-  display: flex;
-  align-items: center;
-}
-.btn-send-drop:hover {
-  background: var(--iris-violet-hover);
-}
-
-.from-selector {
-  color: var(--deep-navy);
-  font-weight: 400;
-  font-size: 15px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-}
-
-.compose-header {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin-bottom: 24px;
-}
-
-.compose-row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  border-bottom: 1px solid var(--neutral-border);
-  padding-bottom: 16px;
-}
-
-.pill-label {
-  background: var(--deep-navy);
-  color: var(--pure-white);
-  padding: 6px 16px;
-  border-radius: var(--radius-md);
-  font-weight: 400;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.compose-input {
-  border: 1px solid var(--neutral-border-hard);
-  border-radius: var(--radius-md);
-  padding: 8px 12px;
-  flex: 1;
-  font-family: var(--font-body);
-  font-weight: 300;
-  font-size: 15px;
-  color: var(--deep-navy);
-  background: var(--pure-white);
-  caret-color: var(--deep-navy);
-  outline: none;
-}
-.compose-input::placeholder {
-  color: var(--neutral-body);
-  opacity: 1;
-}
-.compose-input:focus {
-  border-color: var(--iris-violet);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--secondary) 15%, transparent);
-}
-
-.subject-input {
-  border: none;
-  border-radius: var(--radius-sm);
-  font-family: var(--font-body);
-  font-weight: 400;
-  font-size: 16px;
-  color: var(--deep-navy);
-  background: var(--pure-white);
-  caret-color: var(--deep-navy);
-  width: 100%;
-  outline: none;
-}
-.subject-input::placeholder {
-  color: var(--deep-navy);
-  opacity: 0.8;
-}
-
-.compose-body {
-  font-family: var(--font-body);
-  font-weight: 300;
-  font-size: 16px;
-  color: var(--neutral-body);
-  line-height: 1.6;
-  flex: 1;
-  outline: none;
-}
-.compose-body em,
-.compose-body i,
-.reading-body em,
-.reading-body i {
-  font-style: italic !important;
-}
-
-.compose-body p {
-  margin: 0 0 16px 0;
-}
-
 /* Folder Tree and Context Menu Styles */
 .wm-nav-item.drag-over {
   background: color-mix(in srgb, var(--secondary) 10%, transparent);
@@ -1360,6 +1212,17 @@ h3 {
 @media (min-width: 769px) {
   .compose-mobile-attach { display: none; }
   .compose-close-mobile { display: none; }
+/* E6 settings page overrides legacy fixed-width webmail panels. */
+.webmail-layout.settings-layout { height: auto; min-height: 100vh; overflow: visible; }
+.webmail-layout.settings-layout .wm-body { display: block; min-width: 0; overflow: visible; }
+.webmail-layout.settings-layout .wm-content { display: block; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; overflow: visible; }
+.webmail-layout.settings-layout h1, .webmail-layout.settings-layout h2, .webmail-layout.settings-layout h3, .webmail-layout.settings-layout label { color: var(--foreground); }
+@media (max-width: 768px) {
+  .webmail-layout.settings-layout, .webmail-layout.settings-layout .wm-body, .webmail-layout.settings-layout .wm-content { width: 100vw; max-width: 100vw; overflow-x: hidden; }
+  .webmail-layout.settings-layout .wm-content main { width: 100%; max-width: none !important; min-width: 0; margin: 0 !important; padding: 0 12px; }
+  .webmail-layout.settings-layout .wm-content main > * { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow-wrap: anywhere; }
+  .webmail-layout.settings-layout h1 { font-size: 26px; }
+  .webmail-layout.settings-layout h2 { font-size: 21px; }
 }
 
 }

@@ -2,6 +2,7 @@ import { Shell } from '../app/Shell';
 import { CalendarView } from '../components/CalendarView';
 import type { CalendarEvent, DirectoryParticipant, Subscription } from '../types';
 import { referenceClock } from './fixtures';
+import { referenceCalendarCreateInvitees, referenceCalendarDetailEvent } from './fixtures/calendar';
 
 // Development-only fixture used to review the E4 screens without a test account.
 // App.tsx only renders this component from import.meta.env.DEV.
@@ -28,7 +29,7 @@ const events: CalendarEvent[] = [
   },
   {
     id: 'carlos-busy', userId: 'carlos-ruiz', title: 'Carlos Ruiz: Ocupado',
-    startTime: at(0, 9), endTime: at(0, 10), organizer: 'carlos.ruiz@miautrix.com',
+    startTime: at(1, 9), endTime: at(1, 10), organizer: 'carlos.ruiz@miautrix.com',
     status: 'confirmed', visibility: 'private', showAs: 'busy', isOwn: false, canEdit: false,
   },
   {
@@ -43,24 +44,24 @@ const events: CalendarEvent[] = [
   },
   {
     id: 'security-sync', userId: 'security-team', title: 'Sincronización Seguridad',
-    startTime: at(0, 10), endTime: at(0, 11), location: 'Sala A', organizer: 'seguridad@miautrix.com',
+    startTime: at(2, 10), endTime: at(2, 11), location: 'Sala A', organizer: 'seguridad@miautrix.com',
     status: 'confirmed', visibility: 'public', showAs: 'busy', isOwn: false,
     attendees: [{ id: 'self', email: viewer.email, displayName: 'Elena Vargas', role: 'required', isExternal: false, responseStatus: 'accepted' }],
   },
   {
     id: 'pwa-review', userId: viewer.id, title: 'Revisión PWA Android/iOS',
-    startTime: at(1, 11), endTime: at(1, 12), location: 'Remoto', organizer: viewer.email,
+    startTime: at(3, 11), endTime: at(3, 12), location: 'Remoto', organizer: viewer.email,
     status: 'confirmed', visibility: 'public', showAs: 'busy', isOwn: true, canEdit: true,
   },
   {
     id: 'weekly-close', userId: viewer.id, title: 'Cierre semanal (Serie)',
-    startTime: at(3, 12), endTime: at(3, 12, 30), location: 'Remoto', organizer: viewer.email,
+    startTime: at(4, 12), endTime: at(4, 12, 30), location: 'Remoto', organizer: viewer.email,
     status: 'confirmed', visibility: 'private', showAs: 'busy', isOwn: true, canEdit: true,
     recurrenceFrequency: 'weekly', recurrenceInterval: 1,
   },
   {
     id: 'tls-audit', userId: 'security-team', title: 'Auditoría TLS y rotación DKIM',
-    startTime: at(1, 16), endTime: at(1, 16, 45), location: 'Remoto', organizer: 'seguridad@miautrix.com',
+    startTime: at(0, 16), endTime: at(0, 16, 45), location: 'Remoto', organizer: 'seguridad@miautrix.com',
     status: 'confirmed', visibility: 'public', showAs: 'busy', isOwn: false,
   },
 ];
@@ -77,8 +78,9 @@ const previewData = { directory, subscriptions };
 export function CalendarScreenshotMock() {
   const params = new URLSearchParams(window.location.search);
   const view = params.get('e4-view');
-  const initialView = view === 'week' || view === 'agenda' ? view : 'month';
+  const screen = params.get('screen') ?? '';
+  const initialView = view === 'month' || view === 'agenda' ? view : 'week';
   return <Shell activeTab="calendar" email={viewer.email} onNavigate={() => {}} onCompose={() => {}} onSignOut={() => {}} folders={{ mailboxes: [], sharedMailboxGroups: [], currentMailboxId: "", currentFolderId: "", canWriteCurrentMailbox: false, canManagePersonalFolders: false, onSelectFolder: () => {}, onMoveMessage: () => {}, onMoveFolder: async () => {}, onCreateFolder: async () => {}, onRenameFolder: async () => {}, onDeleteFolderWithConfirm: () => {} }} folderTitle="Calendario" unreadCount={0} searchQuery="" onSearchQueryChange={() => {}} messageFilter={null} onMessageFilterChange={() => {}} unreadVirtualCount={0} flaggedVirtualCount={0} pwa={{ show: false, prompt: null, ios: false, standalone: false, isOnline: true, install: () => {}, dismiss: () => {} }}>
-    <CalendarView events={events} onEventsChanged={() => {}} currentUserEmail={viewer.email} currentUserId={viewer.id} contacts={[]} initialView={initialView} previewData={previewData} />
+    <CalendarView events={screen === '29' ? [...events, referenceCalendarDetailEvent] : events} onEventsChanged={() => {}} currentUserEmail={viewer.email} currentUserId={viewer.id} contacts={[]} initialView={initialView} mockScreen={screen} mockCreateTitle="Revisión de despliegue v2.7" mockCreateInvitees={referenceCalendarCreateInvitees} previewData={previewData} />
   </Shell>;
 }
