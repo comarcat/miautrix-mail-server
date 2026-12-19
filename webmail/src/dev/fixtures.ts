@@ -36,7 +36,10 @@ export const visualScreens = [
   { id: "09", state: "reachable", view: "calendar" }, { id: "10", state: "reachable", view: "calendar" },
   { id: "11", state: "reachable", view: "settings" }, { id: "12", state: "reachable", view: "settings" },
   { id: "13", state: "reachable", view: "contacts" }, { id: "14", state: "reachable", view: "contacts" },
-  { id: "15", state: "reachable", view: "read" }, ...Array.from({ length: 14 }, (_, i) => ({ id: String(i + 16).padStart(2, "0"), state: "pending", view: "state-specific" })),
+  { id: "15", state: "reachable", view: "read" }, ...Array.from({ length: 14 }, (_, i) => {
+    const id = i + 16;
+    return { id: String(id).padStart(2, "0"), state: id === 17 || id === 29 ? "reachable" : "pending", view: id === 17 || id === 29 ? "calendar" : "state-specific" };
+  }),
   { id: "31", state: "pending", view: "password-sessions" },
 ] as const;
 
