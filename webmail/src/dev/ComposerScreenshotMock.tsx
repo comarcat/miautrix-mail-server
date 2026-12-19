@@ -13,7 +13,7 @@ const contacts: Contact[] = [
   { id: 'c-sofia', name: 'Sofía Navarro', email: 'sofia.navarro@miautrix.com', organization: 'Miautrix', department: 'Seguridad', book: 'personal' },
 ];
 const signatures: MailSignature[] = [
-  { id: 'sig-corporate', name: 'Corporativa Miautrix', contentText: 'Elena Vargas\nArquitectura de Plataformas · Miautrix Secure Mail\n+34 612 340 891', isDefault: true },
+  { id: 'sig-corporate', name: 'Corporativa Miautrix', contentText: 'Elena Vargas\nArquitectura de Plataformas · Miautrix Secure Mail', isDefault: true },
   { id: 'sig-compact', name: 'Compacta', contentText: 'Elena Vargas · Miautrix', isDefault: false },
   { id: 'sig-none', name: 'Sin firma', contentText: '', isDefault: false },
 ];
@@ -22,7 +22,7 @@ const identities: SendIdentity[] = [
   { address: 'soporte@miautrix.com', kind: 'alias', display_name: 'Soporte Miautrix' },
 ];
 
-const desktopBody = `<p>Hola Carlos y Sofía,</p><p>Comparto la lista final de comprobaciones antes del pase a producción de la v2.7:</p><ul><li>Validación de cabeceras SPF, DKIM y alertas de Spam Suspect desde Rspamd.</li><li>Pruebas de instalación PWA y notificaciones push en Android e iOS.</li><li>Verificación del modo oscuro en lectura y bandejas compartidas.</li></ul><p>Adjunto el calendario de ventanas de mantenimiento.</p>`;
+const desktopBody = `<p>Hola Carlos y Sofía,</p><p>Comparto la lista final de comprobaciones antes del pase a producción de la v2.7:</p><ul class="list-disc pl-gutter-xl flex flex-col gap-gutter-xs"><li>Validación de cabeceras SPF, DKIM y alertas de Spam Suspect desde Rspamd.</li><li>Pruebas de instalación PWA y notificaciones push en Android e iOS.</li><li>Verificación del modo oscuro en lectura y bandejas compartidas.</li></ul><p>Adjunto el calendario de ventanas de mantenimiento.</p>`;
 const mobileBody = `<p>Hola Carlos,</p><p>Te envío el calendario de ventanas de mantenimiento para la v2.7 y las pruebas de PWA en Android e iOS.</p>`;
 
 if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('mockComposer')) {
@@ -42,7 +42,7 @@ export function ComposerScreenshotMock() {
     accounts={accounts}
     defaultAccountId="mb-elena"
     contacts={contacts}
-    initialState={{ mode: 'new', to: mobile ? 'carlos.ruiz@miautrix.com' : 'carlos.ruiz@miautrix.com, sofia.navarro@miautrix.com', subject: mobile ? 'Planificación despliegue v2.7 y PWA' : 'Planificación despliegue Miautrix Webmail v2.7 y PWA', bodyHtml: mobile ? mobileBody : desktopBody, fromAddress: 'elena.vargas@miautrix.com', attachments: [{ id: 'att-maintenance-calendar', name: mobile ? 'Ventanas_v27.pdf' : 'Ventanas_Mantenimiento_v27.pdf', size: 655360, contentType: 'application/pdf', blobId: '/api/v1/webmail/attachments/att-maintenance-calendar' }] }}
+    initialState={{ mode: 'new', to: mobile ? 'carlos.ruiz@miautrix.com' : 'carlos.ruiz@miautrix.com, sofia.navarro@miautrix.com', subject: mobile ? 'Planificación despliegue v2.7 y PWA' : 'Planificación despliegue Miautrix Webmail v2.7 y PWA', bodyHtml: mobile ? mobileBody : desktopBody, fromAddress: 'elena.vargas@miautrix.com', initialAutosaveStatus: 'Borrador autoguardado hace 12 s', attachments: [{ id: 'att-maintenance-calendar', name: mobile ? 'Ventanas_v27.pdf' : 'Ventanas_Mantenimiento_v27.pdf', size: 655360, contentType: 'application/pdf', blobId: '/api/v1/webmail/attachments/att-maintenance-calendar' }] }}
     onDiscardClick={() => undefined}
     onSendClick={async () => undefined}
   />;

@@ -5,14 +5,13 @@ import { ContactPickerDialog } from './ContactPickerDialog';
 import { webmailClient } from './WebmailApiClient';
 import { ConfirmDialog } from './ui';
 import { useI18n } from '../i18n';
-import { ComposeFooter } from './compose/ComposeFooter';
 import { ComposeAttachments } from './compose/ComposeAttachments';
 import { ComposeRecipients } from './compose/ComposeRecipients';
 import { ComposeIdentityHeader } from './compose/ComposeIdentityHeader';
-import { ComposeToolbar } from './compose/ComposeToolbar';
 import { ComposeEditor } from './compose/ComposeEditor';
 import { ComposeImageTools } from './compose/ComposeImageTools';
 import { useComposerDraft } from './compose/useComposerDraft';
+import { composeIcons } from './ui/icons';
 
 interface ComposerAccount { id: string; mailboxId?: string; address: string; name?: string }
 export interface ComposeInitialState {
@@ -28,6 +27,8 @@ export interface ComposeInitialState {
   mailboxId?: string;
   fromAddress?: string;
   attachments?: import('../types').EmailAttachment[];
+  /** Optional frozen status label for visual fixtures. */
+  initialAutosaveStatus?: string;
 }
 interface ComposerViewProps {
   accounts: ComposerAccount[]; defaultAccountId: string; initialState?: ComposeInitialState; contacts?: Contact[];
@@ -44,7 +45,7 @@ const quoteSeparator = '<div data-miautrix-quote-separator="true"><br></div>';
 const signatureHtml = (signature?: MailSignature | null) => {
   if (!signature) return '';
   const content = DOMPurify.sanitize(signature.contentHtml?.trim() || textToHtml(signature.contentText.trim()));
-  return `<div data-miautrix-signature="true"><br></div><div data-miautrix-signature="true">-- </div><div data-miautrix-signature="true">${content}</div>`;
+  return `<div data-miautrix-signature="true" class="hidden md:block pt-gutter-md border-t border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-body text-body-sm">${content}</div>`;
 };
 const stripSignature = (html: string) => { const el = document.createElement('div'); el.innerHTML = html; el.querySelectorAll('[data-miautrix-signature="true"]').forEach((n) => n.remove()); return el.innerHTML; };
 const signatureBlocks = (html: string) => { const root = document.createElement('div'); root.innerHTML = html; return [...root.querySelectorAll('[data-miautrix-signature="true"]')].map((node) => node.outerHTML).join(''); };
@@ -58,6 +59,7 @@ const insertSignatureBeforeQuote = (html: string, signature?: MailSignature | nu
 
 export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAccountId, initialState, contacts = [], onDiscardClick, onSendClick, onSent }) => {
   const { t } = useI18n();
+  const [mobileViewport, setMobileViewport] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
   const initialFromId = initialState?.fromAddress
     ? accounts.find((account) => account.address.toLowerCase() === initialState.fromAddress?.toLowerCase())?.id
       ?? defaultAccountId
@@ -76,7 +78,7 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
   const draft = useComposerDraft(initialState);
   const { draftId, setDraftId, persistedAttachments, setPersistedAttachments, pendingAttachments, setPendingAttachments,
     pendingAttachmentsRef, isUploadingAttachments, setIsUploadingAttachments, uploadError, setUploadError, uploadGeneration, setUploadGeneration } = draft;
-  const [status, setStatus] = useState(initialState?.draftId ? t('compose.draftLoaded') : t('compose.draftNotSaved'));
+  const [status, setStatus] = useState(initialState?.initialAutosaveStatus ?? (initialState?.draftId ? t('compose.draftLoaded') : t('compose.draftNotSaved')));
   const [signatures, setSignatures] = useState<MailSignature[]>([]);
   const [signatureId, setSignatureId] = useState('');
   const [signatureByIdentity, setSignatureByIdentity] = useState<Record<string, string>>({});
@@ -98,6 +100,12 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
   const [contextMenu, setContextMenu] = useState<{ baseWidthPx: number } | null>(null);
   const [imageWidthPercentInput, setImageWidthPercentInput] = useState<string>('100');
   const [imageWidthPercentError, setImageWidthPercentError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const updateViewport = () => setMobileViewport(window.innerWidth < 768);
+    window.addEventListener('resize', updateViewport);
+    return () => window.removeEventListener('resize', updateViewport);
+  }, []);
 
   const selectedAccount = accounts.find((a) => a.id === fromMailboxId) ?? accounts[0];
   const identities = selectedAccount ? identityOptions[selectedAccount.mailboxId ?? selectedAccount.id] ?? [] : [];
@@ -389,108 +397,86 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
     if (!signatureEdited) setSignatureId(signatureByIdentity[address] ?? signatures.find((signature) => signature.isDefault)?.id ?? '');
   };
 
-  return <div
-    className={`webmail-layout compose-shell min-h-screen flex flex-col bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased ${draggingFiles ? 'compose-drop-active' : ''}`}
+  const dragClass = draggingFiles ? 'outline outline-2 outline-dashed outline-light-secondary outline-offset-[-8px]' : '';
+  const DeleteIcon = composeIcons.delete;
+  const SaveIcon = composeIcons.save;
+  const SendIcon = composeIcons.send;
+  const AttachIcon = composeIcons.attach_file;
+  const BackIcon = composeIcons.arrow_back;
+  const CloseIcon = composeIcons.close;
+  const NotesIcon = composeIcons.notes;
+  const formatting: { icon: keyof typeof composeIcons; label: string; command?: string; action?: () => void }[] = [
+    { icon: 'format_bold', label: t('compose.bold'), command: 'bold' },
+    { icon: 'format_italic', label: t('compose.italic'), action: toggleItalic },
+    { icon: 'format_underlined', label: t('compose.underline'), command: 'underline' },
+    { icon: 'format_list_bulleted', label: t('compose.bulletedList'), command: 'insertUnorderedList' },
+    { icon: 'format_list_numbered', label: t('compose.numberedList'), command: 'insertOrderedList' },
+    { icon: 'link', label: t('compose.link'), action: () => { setLinkUrl('https://'); setLinkDialogOpen(true); } },
+    { icon: 'image', label: t('compose.insertImage'), action: () => imageInputRef.current?.click() },
+    { icon: 'attach_file', label: t('compose.attach'), action: () => fileInputRef.current?.click() },
+  ] as const;
+  const renderFormatButton = (item: (typeof formatting)[number], mobile = false) => {
+    const Icon = composeIcons[item.icon];
+    return <button key={item.icon} type="button" aria-label={item.label} title={item.label} className={`${mobile ? 'w-9 h-9' : 'w-8 h-8'} inline-flex items-center justify-center rounded text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container`} onMouseDown={item.command ? (event) => { event.preventDefault(); command(item.command!); } : undefined} onClick={item.action}>
+      <Icon className={mobile ? 'w-5 h-5' : 'w-5 h-5'} aria-hidden="true" />
+    </button>;
+  };
+  const pickFiles = (files: FileList | null) => queueAttachments(Array.from(files ?? []));
+  const subjectField = (mobile = false) => <div className={`${mobile ? 'px-gutter-lg py-gutter-md' : 'px-gutter-lg py-gutter-md'} border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center gap-gutter-md`}>
+    {!mobile && <label htmlFor="subject-input" className="w-14 shrink-0 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('compose.subject')}:</label>}
+    <input id={mobile ? 'subject-input-mobile' : 'subject-input'} type="text" aria-label={t('compose.subject')} value={subject} placeholder={t('compose.subject')} className={`${mobile ? 'w-full' : 'flex-1'} bg-transparent border-none p-0 font-headline text-title-md font-semibold text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant focus:ring-0`} onChange={(event) => { dirtyRef.current = true; setSubject(event.target.value); }} />
+  </div>;
+  const attachmentProps = {
+    persisted: persistedAttachments, pending: pendingAttachments, error: uploadError, formatSize: formatAttachmentSize,
+    removeLabel: t('compose.removeAttachment'), errorLabel: t('compose.attachmentFailed'), attachmentsLabel: t('compose.attachments'),
+    removePersisted: (attachment: import('../types').EmailAttachment) => {
+      if (!selectedAccount || !draftId) return;
+      void webmailClient.deleteDraftAttachment(selectedAccount.mailboxId ?? selectedAccount.id, draftId, attachment.id)
+        .catch(() => undefined).finally(() => setPersistedAttachments((current) => current.filter((item) => item.id !== attachment.id)));
+    },
+    removePending: (index: number) => { pendingAttachmentsRef.current = pendingAttachmentsRef.current.filter((_, itemIndex) => itemIndex !== index); setPendingAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index)); },
+  };
+  const filesInput = <>
+    <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(event) => { pickFiles(event.currentTarget.files); event.currentTarget.value = ''; setUploadError(null); }} />
+    <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => command('insertImage', String(reader.result)); reader.readAsDataURL(file); }} />
+  </>;
+  return <div className={`min-h-screen flex flex-col bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased ${dragClass}`}
     onDragOver={(event) => { event.preventDefault(); setDraggingFiles(true); }}
     onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDraggingFiles(false); }}
-    onDrop={(event) => { event.preventDefault(); setDraggingFiles(false); queueAttachments(Array.from(event.dataTransfer.files)); }}
-  >
-    <ComposeFooter title={t('nav.newMessage')} sendLabel={t('compose.send')} discardLabel={t('compose.discard')} saveLabel={t('compose.saveDraft')} closeLabel={t('compose.close')} attachLabel={t('compose.attach')}
-      onSend={handleSend} onDiscard={() => setDiscardOpen(true)} onSave={() => void handleSaveDraftAndClose().catch((error) => setStatus(t('compose.draftSaveFailed', { error: error.message })))}
-      onClose={() => void handleSaveDraftAndClose().catch((error) => setStatus(t('compose.draftSaveFailed', { error: error.message })))} onAttach={() => fileInputRef.current?.click()} saving={isUploadingAttachments} />
-    <main className="compose-content flex-1 py-gutter-xl px-gutter-lg">
-      <div className="compose-card max-w-4xl mx-auto bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant rounded-lg overflow-hidden flex flex-col">
-        <div className="flex items-center justify-end px-gutter-lg py-gutter-xs"><span className="rounded-full bg-light-surface-container-low dark:bg-dark-surface-container px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{status}</span></div>
-        <ComposeIdentityHeader accounts={accounts} identities={identities} defaultAccountId={defaultAccountId} selectedAddress={fromAddress}
-          signatureId={signatureId} signatures={signatures} signatureByIdentity={signatureByIdentity} onIdentity={switchIdentity}
-          onSignature={(value) => { dirtyRef.current = true; setSignatureId(value); setSignatureByIdentity((current) => ({ ...current, [fromAddress]: value })); }} />
-        <ComposeRecipients contacts={contacts} to={to} cc={cc} bcc={bcc} showCc={showCc} showBcc={showBcc} subject={subject}
-          onTo={setTo} onCc={setCc} onBcc={setBcc} onSubject={setSubject} onCcToggle={() => setShowCc((value) => !value)}
-          onBccToggle={() => setShowBcc((value) => !value)} onContacts={setContactPickerTarget} markDirty={() => { dirtyRef.current = true; }}
-          labels={{ to: t('compose.recipientTo'), cc: t('compose.recipientCc'), bcc: t('compose.recipientBcc'), subject: t('compose.subject'), contacts: t('compose.contacts'), recipientsPlaceholder: t('compose.recipientsPlaceholder') }} />
-
-    {contactPickerTarget && (
-      <ContactPickerDialog
-        open={!!contactPickerTarget}
-        target={contactPickerTarget}
-        contacts={contacts}
-        contactFilter={(contact) => contact.kind !== 'service'}
-        currentValue={currentRecipientValue()}
-        onApply={applyContactSelection}
-        onClose={() => setContactPickerTarget(null)}
-      />
-    )}
-
-      <ComposeAttachments persisted={persistedAttachments} pending={pendingAttachments} error={uploadError} formatSize={formatAttachmentSize}
-        removeLabel={t('compose.removeAttachment')} errorLabel={t('compose.attachmentFailed')} attachmentsLabel={t('compose.attachments')}
-        removePersisted={(attachment) => {
-          if (!selectedAccount || !draftId) return;
-          void webmailClient.deleteDraftAttachment(selectedAccount.mailboxId ?? selectedAccount.id, draftId, attachment.id)
-            .catch(() => undefined).finally(() => setPersistedAttachments((current) => current.filter((item) => item.id !== attachment.id)));
-        }}
-        removePending={(index) => { pendingAttachmentsRef.current = pendingAttachmentsRef.current.filter((_, itemIndex) => itemIndex !== index); setPendingAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index)); }} />
-      <ComposeToolbar plainMode={plainMode} onTogglePlain={() => { setEditorHtml(textToHtml(htmlToText(currentHtml()))); setPlainMode((value) => !value); dirtyRef.current = true; }}
-        onCommand={(commandName) => command(commandName)} onItalic={toggleItalic}
-        onLink={() => { setLinkUrl('https://'); setLinkDialogOpen(true); }} onAttach={() => fileInputRef.current?.click()} onImage={() => imageInputRef.current?.click()} />
-      <input
-        ref={fileInputRef}
-        type="file"
-        multiple
-        className="compose-file-input"
-        onChange={(e) => {
-          const files = Array.from(e.target.files ?? []);
-          queueAttachments(files);
-          e.currentTarget.value = '';
-          setUploadError(null);
-        }}
-      />
-      <input ref={imageInputRef} type="file" accept="image/*" className="compose-file-input" onChange={(event) => {
-        const file = event.target.files?.[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => command('insertImage', String(reader.result));
-        reader.readAsDataURL(file);
-      }} />
-      <ComposeEditor editorRef={bodyRef} wrapRef={editorWrapRef} plainMode={plainMode} placeholder={t('compose.typeBody')}
-        initialHtml={DOMPurify.sanitize(initialState?.bodyHtml ?? textToHtml(initialState?.body ?? ''))}
-        onInput={() => {
-          dirtyRef.current = true;
-          setSignatureEdited(signatureBlocks(currentHtml()) !== signatureBlocks(signatureHtml(selectedSignature)));
-          setBodyHtml(currentHtml());
-        }}
-        onContextMenu={(event) => {
-          const image = event.target instanceof Element ? event.target.closest('img') as HTMLImageElement | null : null;
-          if (!image) return;
-          event.preventDefault();
-          const imageWidth = image.getBoundingClientRect().width;
-          contextMenuImageRef.current = image;
-          setContextMenu({ baseWidthPx: imageWidth });
-          const widthAttribute = image.getAttribute('width');
-          if (widthAttribute && imageWidth > 0) setImageWidthPercentInput(String(clampToPct(Math.round((Number.parseInt(widthAttribute, 10) / imageWidth) * 100))));
-          else setImageWidthPercentInput('100');
-        }}>
-
-      <ComposeImageTools open={!!contextMenu}
-          value={imageWidthPercentInput} error={imageWidthPercentError} onChange={(value) => {
-            setImageWidthPercentInput(value);
-            const percent = Number.parseFloat(value);
-            setImageWidthPercentError(!Number.isFinite(percent) || percent < 1 || percent > 100 ? t('compose.invalidPercent') : null);
-          }} onApply={applyContextMenuWidth} onAuto={() => {
-            const image = contextMenuImageRef.current;
-            if (!contextMenu || !image) return;
-            image.removeAttribute('width');
-            image.style.width = 'auto';
-            setContextMenu(null); setImageWidthPercentError(null); commitBodyHtml();
-          }} onClose={() => { setContextMenu(null); setImageWidthPercentError(null); }} />
-      </ComposeEditor>
-      <div className="compose-status" role="status">{t('compose.autosaveStatus', { status })}</div>
-      <ConfirmDialog open={linkDialogOpen} title={t('compose.insertLink')} message={t('compose.linkUrlPrompt')}
-        input={{ label: t('compose.linkUrl'), initialValue: linkUrl }} confirmLabel={t('compose.insert')}
-        onConfirm={(value) => { if (value) command('createLink', value); setLinkDialogOpen(false); }}
-        onCancel={() => setLinkDialogOpen(false)} />
-      <ConfirmDialog open={discardOpen} title={t('compose.discardTitle')} message={t('compose.discardMessage')}
-        confirmLabel={t('compose.discard')} tone="danger" onConfirm={() => { setDiscardOpen(false); void handleDiscard(); }} onCancel={() => setDiscardOpen(false)} />
+    onDrop={(event) => { event.preventDefault(); setDraggingFiles(false); pickFiles(event.dataTransfer.files); }}>
+    {!mobileViewport && <header className="h-14 shrink-0 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest px-gutter-lg flex items-center justify-between gap-gutter-lg z-20">
+      <div className="flex items-center gap-gutter-md"><button type="button" onClick={() => void handleSaveDraftAndClose()} aria-label={t('compose.close')} className="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant hover:bg-light-surface-container"><BackIcon className="w-5 h-5" aria-hidden="true" /></button><div className="flex items-center gap-gutter-sm"><h1 className="font-headline text-title-md text-light-primary dark:text-dark-primary">{t('nav.newMessage')}</h1><span role="status" className="font-label text-label-sm px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant">{status}</span></div></div>
+      <div className="flex items-center gap-gutter-sm">
+        <button type="button" aria-label={t('compose.discard')} onClick={() => setDiscardOpen(true)} className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-error font-label text-label-md hover:bg-light-error-container"><DeleteIcon className="w-4 h-4" aria-hidden="true" />{t('compose.discard')}</button>
+        <button type="button" aria-label={t('compose.saveDraft')} disabled={isUploadingAttachments} onClick={() => void handleSaveDraftAndClose().catch((error) => setStatus(t('compose.draftSaveFailed', { error: error.message })))} className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-md hover:bg-light-surface-container-low"><SaveIcon className="w-4 h-4" aria-hidden="true" />{t('compose.saveDraft')}</button>
+        <button type="button" aria-label={t('compose.sendMessage')} onClick={() => void handleSend()} className="inline-flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-secondary text-light-on-secondary font-label text-label-lg hover:opacity-90"><SendIcon className="w-5 h-5" aria-hidden="true" />{t('compose.sendMessage')}</button>
       </div>
-    </main>
+    </header>}
+    {mobileViewport && <header className="sticky top-0 z-20 h-14 px-gutter-md border-b border-light-outline-variant bg-light-surface-container-lowest flex items-center justify-between gap-gutter-sm">
+      <div className="flex items-center gap-gutter-sm"><button type="button" onClick={() => void handleSaveDraftAndClose()} aria-label={t('compose.close')} className="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface"><CloseIcon className="w-5 h-5" aria-hidden="true" /></button><h1 className="font-headline text-title-md text-light-primary">{t('nav.newMessage')}</h1></div>
+      <div className="flex items-center gap-gutter-xs"><button type="button" aria-label={t('compose.attach')} onClick={() => fileInputRef.current?.click()} className="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant"><AttachIcon className="w-5 h-5" aria-hidden="true" /></button><button type="button" aria-label={t('compose.saveDraft')} onClick={() => void handleSaveDraftAndClose()} className="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant"><SaveIcon className="w-5 h-5" aria-hidden="true" /></button><button type="button" aria-label={t('compose.send')} onClick={() => void handleSend()} className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-light-secondary text-light-on-secondary font-label text-label-md"><SendIcon className="w-4 h-4" aria-hidden="true" />{t('compose.send')}</button></div>
+    </header>}
+    {!mobileViewport && <main className="flex-1 py-gutter-xl px-gutter-lg flex justify-center min-h-0 overflow-auto">
+      <div className="w-full max-w-6xl md:max-w-[992px] mx-auto self-start md:-translate-x-12 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant rounded-lg overflow-hidden flex flex-col">
+        <ComposeIdentityHeader accounts={accounts} identities={identities} defaultAccountId={defaultAccountId} selectedAddress={fromAddress} signatureId={signatureId} signatures={signatures} signatureByIdentity={signatureByIdentity} onIdentity={switchIdentity} onSignature={(value) => { dirtyRef.current = true; setSignatureId(value); setSignatureByIdentity((current) => ({ ...current, [fromAddress]: value })); }} />
+        <ComposeRecipients contacts={contacts} to={to} cc={cc} bcc={bcc} showCc={showCc} showBcc={showBcc} onTo={setTo} onCc={setCc} onBcc={setBcc} onCcToggle={() => setShowCc((value) => !value)} onBccToggle={() => setShowBcc((value) => !value)} onContacts={setContactPickerTarget} markDirty={() => { dirtyRef.current = true; }} labels={{ to: t('compose.recipientTo'), cc: t('compose.recipientCc'), bcc: t('compose.recipientBcc'), subject: t('compose.subject'), contacts: t('compose.contacts'), recipientsPlaceholder: t('compose.recipientsPlaceholder') }} />
+        {subjectField()}
+        <div className="px-gutter-lg py-gutter-sm border-b border-light-outline-variant bg-light-surface-container-low flex items-center justify-between gap-gutter-md"><div className="flex items-center gap-gutter-xs">{formatting.map((item, i) => <React.Fragment key={item.icon}>{(i === 3 || i === 5) && <div className="h-4 w-px bg-light-outline-variant mx-gutter-xs" />}{renderFormatButton(item)}</React.Fragment>)}</div><button type="button" onClick={() => { setEditorHtml(textToHtml(htmlToText(currentHtml()))); setPlainMode((value) => !value); dirtyRef.current = true; }} className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm text-light-on-surface-variant"><NotesIcon className="w-4 h-4" aria-hidden="true" />{plainMode ? t('compose.richText') : t('compose.plainText')}</button></div>
+        <div className="min-h-[280px] flex flex-col justify-between"><ComposeEditor editorRef={bodyRef} wrapRef={editorWrapRef} plainMode={plainMode} placeholder={t('compose.typeBody')} initialHtml={DOMPurify.sanitize(initialState?.bodyHtml ?? textToHtml(initialState?.body ?? ''))} onInput={() => { dirtyRef.current = true; setSignatureEdited(signatureBlocks(currentHtml()) !== signatureBlocks(signatureHtml(selectedSignature))); setBodyHtml(currentHtml()); }} onContextMenu={(event) => { const image = event.target instanceof Element ? event.target.closest('img') as HTMLImageElement | null : null; if (!image) return; event.preventDefault(); const imageWidth = image.getBoundingClientRect().width; contextMenuImageRef.current = image; setContextMenu({ baseWidthPx: imageWidth }); setImageWidthPercentInput('100'); }}><ComposeImageTools open={!!contextMenu} value={imageWidthPercentInput} error={imageWidthPercentError} onChange={(value) => { setImageWidthPercentInput(value); const pct = Number.parseFloat(value); setImageWidthPercentError(!Number.isFinite(pct) || pct < 1 || pct > 100 ? t('compose.invalidPercent') : null); }} onApply={applyContextMenuWidth} onAuto={() => { const image = contextMenuImageRef.current; if (image) { image.removeAttribute('width'); image.style.width = 'auto'; } setContextMenu(null); commitBodyHtml(); }} onClose={() => setContextMenu(null)} /></ComposeEditor></div>
+        <ComposeAttachments {...attachmentProps} showDropzone dropzoneLabel={t('compose.dropFiles')} selectFilesLabel={t('compose.selectFiles')} limitLabel={t('compose.attachmentLimit')} onChooseFiles={() => fileInputRef.current?.click()} />
+        <div className="hidden" role="status">{t('compose.autosaveStatus', { status })}</div>
+      </div>
+    </main>}
+    {mobileViewport && <main className="flex-1 flex flex-col">
+      <div className="px-gutter-lg py-gutter-sm border-b border-light-outline-variant flex items-center gap-gutter-sm"><span className="w-12 font-label text-label-md text-light-on-surface-variant">{t('compose.from')}</span><span className="font-mono text-mono-sm text-light-on-surface truncate">{fromAddress}</span></div>
+      <ComposeRecipients mobile contacts={contacts} to={to} cc={cc} bcc={bcc} showCc={showCc} showBcc={showBcc} onTo={setTo} onCc={setCc} onBcc={setBcc} onCcToggle={() => setShowCc((value) => !value)} onBccToggle={() => setShowBcc((value) => !value)} onContacts={setContactPickerTarget} markDirty={() => { dirtyRef.current = true; }} labels={{ to: t('compose.recipientTo'), cc: t('compose.recipientCc'), bcc: t('compose.recipientBcc'), subject: t('compose.subject'), contacts: t('compose.contacts'), recipientsPlaceholder: t('compose.recipientsPlaceholder') }} />
+      {subjectField(true)}
+      <div className="flex-1 px-gutter-lg py-gutter-md flex flex-col gap-gutter-md"><ComposeEditor editorRef={bodyRef} wrapRef={editorWrapRef} plainMode={plainMode} placeholder={t('compose.typeBody')} initialHtml={DOMPurify.sanitize(initialState?.bodyHtml ?? textToHtml(initialState?.body ?? ''))} onInput={() => { dirtyRef.current = true; setSignatureEdited(signatureBlocks(currentHtml()) !== signatureBlocks(signatureHtml(selectedSignature))); setBodyHtml(currentHtml()); }} onContextMenu={(event) => { const image = event.target instanceof Element ? event.target.closest('img') as HTMLImageElement | null : null; if (!image) return; event.preventDefault(); contextMenuImageRef.current = image; setContextMenu({ baseWidthPx: image.getBoundingClientRect().width }); }}><ComposeImageTools open={!!contextMenu} value={imageWidthPercentInput} error={imageWidthPercentError} onChange={setImageWidthPercentInput} onApply={applyContextMenuWidth} onAuto={() => setContextMenu(null)} onClose={() => setContextMenu(null)} /></ComposeEditor><ComposeAttachments {...attachmentProps} /></div>
+    </main>}
+    {mobileViewport && <footer className="sticky bottom-0 px-gutter-md py-gutter-sm border-t border-light-outline-variant bg-light-surface-container-low flex items-center justify-between"><div className="flex items-center gap-gutter-xs">{[formatting[0], formatting[1], formatting[3], formatting[5], formatting[6]].map((item) => renderFormatButton(item, true))}</div><span role="status" className="font-label text-label-sm text-light-on-surface-variant">{t('compose.autosaved')}</span></footer>}
+    {filesInput}
+    {contactPickerTarget && <ContactPickerDialog open target={contactPickerTarget} contacts={contacts} contactFilter={(contact) => contact.kind !== 'service'} currentValue={currentRecipientValue()} onApply={applyContactSelection} onClose={() => setContactPickerTarget(null)} />}
+    <ConfirmDialog open={linkDialogOpen} title={t('compose.insertLink')} message={t('compose.linkUrlPrompt')} input={{ label: t('compose.linkUrl'), initialValue: linkUrl }} confirmLabel={t('compose.insert')} onConfirm={(value) => { if (value) command('createLink', value); setLinkDialogOpen(false); }} onCancel={() => setLinkDialogOpen(false)} />
+    <ConfirmDialog open={discardOpen} title={t('compose.discardTitle')} message={t('compose.discardMessage')} confirmLabel={t('compose.discard')} tone="danger" onConfirm={() => { setDiscardOpen(false); void handleDiscard(); }} onCancel={() => setDiscardOpen(false)} />
   </div>;
 };

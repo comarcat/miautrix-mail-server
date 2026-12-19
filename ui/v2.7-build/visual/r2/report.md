@@ -14,8 +14,8 @@ Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910
 | 04 | — | — | pending | PENDING |
 | 05 | — | — | reachable | MISSING |
 | 06 | — | — | reachable | MISSING |
-| 07 | 0.6007 | 7.70% | reachable | FAIL |
-| 08 | 0.4977 | 12.76% | reachable | FAIL |
+| 07 | 0.8009 | 4.20% | reachable | FAIL |
+| 08 | 0.8242 | 5.83% | reachable | FAIL |
 | 09 | — | — | reachable | MISSING |
 | 10 | — | — | reachable | MISSING |
 | 11 | — | — | reachable | MISSING |

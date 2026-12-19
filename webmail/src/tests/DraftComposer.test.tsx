@@ -47,7 +47,7 @@ describe('send identities', () => {
         onSendClick={async () => undefined}
       />,
     );
-    const from = container.querySelector('.compose-identity-field select') as HTMLSelectElement;
+    const from = container.querySelectorAll('select')[0] as HTMLSelectElement;
     expect(from.value).toBe('mailbox-1:sales');
     expect(from.options[from.selectedIndex].textContent).toContain('sales@example.test');
   });
@@ -79,17 +79,17 @@ describe('composer identity signature and reply-all entry point', () => {
       { id: 'mailbox-1:sales', address: 'sales@example.test', mailboxId: 'mailbox-1' },
     ]} defaultAccountId="mailbox-1" initialState={{ mode: 'replyAll', to: 'one@example.test', cc: 'two@example.test', subject: 'Re: Topic', body: 'Quoted message' }}
       onDiscardClick={() => undefined} onSendClick={async () => undefined} />);
-    const from = container.querySelector('.compose-identity-field select') as HTMLSelectElement;
-    const signature = container.querySelectorAll('.compose-identity-field select')[1] as HTMLSelectElement;
+    const from = container.querySelectorAll('select')[0] as HTMLSelectElement;
+    const signature = container.querySelectorAll('select')[1] as HTMLSelectElement;
     await waitFor(() => expect(signature.options.length).toBe(3));
     fireEvent.change(signature, { target: { value: 'sales' } });
-    expect(container.querySelector('.compose-body')?.textContent).toContain('Sales team');
+    expect(container.querySelector('[contenteditable="true"]')?.textContent).toContain('Sales team');
     fireEvent.change(from, { target: { value: 'mailbox-1:sales' } });
     expect(signature.value).toBe('default');
     expect(screen.getByText('one@example.test')).toBeInTheDocument();
     expect(screen.getByText('two@example.test')).toBeInTheDocument();
-    expect(container.querySelector('.compose-subject-row input')).toHaveValue('Re: Topic');
-    expect(container.querySelector('.compose-body')?.textContent).toContain('Quoted message');
+    expect(container.querySelector('input[aria-label="Subject"]')).toHaveValue('Re: Topic');
+    expect(container.querySelector('[contenteditable="true"]')?.textContent).toContain('Quoted message');
   });
 });
 
