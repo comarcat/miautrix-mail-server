@@ -25,7 +25,7 @@ export function ComposeIdentityHeader({ accounts, identities, selectedAddress, s
         ))}
       </Select>
     </label>
-    <label className="hidden md:flex items-center gap-gutter-sm"><span className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('compose.signature')}:</span>
+    <label className="flex items-center gap-gutter-sm"><span className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('compose.signature')}:</span>
       <Select className="h-8 min-h-0 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container px-gutter-md py-0 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface focus:border-light-primary dark:focus:border-dark-primary" aria-label={t('compose.signature')} value={signatureId} onChange={(event) => onSignature(event.target.value)}>
         <option value="">{t('compose.noSignature')}</option>
         {signatures.map((signature) => <option key={signature.id} value={signature.id}>{signature.name}</option>)}

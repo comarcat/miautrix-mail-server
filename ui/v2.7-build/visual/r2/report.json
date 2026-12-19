@@ -73,16 +73,16 @@
       "id": "07",
       "state": "reachable",
       "route": "compose",
-      "ssim": 0.8009298468383865,
-      "diffPercent": 4.200303819444445,
+      "ssim": 0.786714447229828,
+      "diffPercent": 4.341362847222222,
       "result": "FAIL"
     },
     {
       "id": "08",
       "state": "reachable",
       "route": "compose",
-      "ssim": 0.824154431778922,
-      "diffPercent": 5.826081912054763,
+      "ssim": 0.7465278466841268,
+      "diffPercent": 7.52465483234714,
       "result": "FAIL"
     },
     {

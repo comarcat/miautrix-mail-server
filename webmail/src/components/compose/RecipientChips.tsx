@@ -36,13 +36,13 @@ export function RecipientChips({ label, value, contacts, onChange, onContacts, o
   return <div className="flex items-center gap-gutter-sm w-full min-h-7">
     <span className="w-14 shrink-0 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{label}</span>
     <div className="relative flex flex-1 items-center flex-wrap gap-gutter-sm min-h-7">
-      {chips.map((email, chipIndex) => {
+      {chips.map((email) => {
         const contact = contacts.find((item) => item.email.toLowerCase() === email.toLowerCase());
         const name = contact?.name || email;
         const initials = name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase();
         return <span className={`inline-flex items-center gap-gutter-xs px-gutter-sm py-0 rounded-full ${isValidAddress(email) ? 'bg-light-surface-container dark:bg-dark-surface-container-high' : 'bg-light-error-container text-light-error'} text-light-on-surface dark:text-dark-on-surface font-body text-body-sm`} key={email}>
         <span className="w-5 h-5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container inline-flex items-center justify-center font-label text-label-sm">{initials}</span>
-        {contact?.name && <span>{contact.name}</span>}{chipIndex === 0 && <span className="hidden md:inline font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{email}</span>}<button type="button" className="w-4 h-4 inline-flex items-center justify-center rounded-full text-light-on-surface-variant hover:text-light-error" aria-label={`${t('compose.removeRecipient')}: ${email}`} onClick={() => { onDirty(); onChange(chips.filter((item) => item !== email).join(', ')); }}>×</button>
+        {contact?.name ? <span>{contact.name}</span> : <span className="font-mono text-mono-sm">{email}</span>}<span className="hidden md:inline font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{contact ? email : ''}</span><button type="button" className="w-4 h-4 inline-flex items-center justify-center rounded-full text-light-on-surface-variant hover:text-light-error" aria-label={`${t('compose.removeRecipient')}: ${email}`} onClick={() => { onDirty(); onChange(chips.filter((item) => item !== email).join(', ')); }}>×</button>
       </span>; })}
       <input
         className="flex-1 min-w-20 bg-transparent border-none p-0 font-body text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant focus:ring-0"

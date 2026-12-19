@@ -22,7 +22,7 @@ export function ComposeAttachments({ persisted, pending, error, formatSize, remo
       </span>)}
     </div>}
     {error && <p role="alert" className="text-light-error">{errorLabel}: {error}</p>}
-    {showDropzone && <div className="p-gutter-md rounded border border-dashed border-light-outline dark:border-dark-outline bg-light-surface-container-lowest/60 dark:bg-dark-surface-container/60 flex items-center justify-between gap-gutter-md">
+    {showDropzone && <div className="hidden md:flex p-gutter-md rounded border border-dashed border-light-outline dark:border-dark-outline bg-light-surface-container-lowest/60 dark:bg-dark-surface-container/60 items-center justify-between gap-gutter-md">
       <div className="flex items-center gap-gutter-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"><UploadIcon className="w-6 h-6" aria-hidden="true" /><span className="font-body text-body-sm">{dropzoneLabel}</span><button type="button" className="font-label text-label-sm text-light-secondary dark:text-dark-secondary hover:underline" onClick={onChooseFiles}>{selectFilesLabel}</button></div>
       <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">{limitLabel}</span>
     </div>}

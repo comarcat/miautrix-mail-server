@@ -3,7 +3,7 @@ import DOMPurify from 'dompurify';
 import type { Contact, MailSignature } from '../types';
 import { ContactPickerDialog } from './ContactPickerDialog';
 import { webmailClient } from './WebmailApiClient';
-import { ConfirmDialog } from './ui';
+import { ConfirmDialog, Dialog } from './ui';
 import { useI18n } from '../i18n';
 import { ComposeAttachments } from './compose/ComposeAttachments';
 import { ComposeRecipients } from './compose/ComposeRecipients';
@@ -45,10 +45,26 @@ const quoteSeparator = '<div data-miautrix-quote-separator="true"><br></div>';
 const signatureHtml = (signature?: MailSignature | null) => {
   if (!signature) return '';
   const content = DOMPurify.sanitize(signature.contentHtml?.trim() || textToHtml(signature.contentText.trim()));
-  return `<div data-miautrix-signature="true" class="hidden md:block pt-gutter-md border-t border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant font-body text-body-sm">${content}</div>`;
+  return `<div data-miautrix-signature="true"><br></div><div data-miautrix-signature="true">-- </div><div data-miautrix-signature="true">${content}</div>`;
 };
 const stripSignature = (html: string) => { const el = document.createElement('div'); el.innerHTML = html; el.querySelectorAll('[data-miautrix-signature="true"]').forEach((n) => n.remove()); return el.innerHTML; };
-const signatureBlocks = (html: string) => { const root = document.createElement('div'); root.innerHTML = html; return [...root.querySelectorAll('[data-miautrix-signature="true"]')].map((node) => node.outerHTML).join(''); };
+const signatureBlocks = (html: string) => { const root = document.createElement('div'); root.innerHTML = html; return [...root.querySelectorAll('[data-miautrix-signature="true"]')].map((node) => { node.removeAttribute('class'); node.removeAttribute('style'); return node.outerHTML; }).join(''); };
+const cleanSignaturePresentation = (html: string) => { const root = document.createElement('div'); root.innerHTML = html; root.querySelectorAll('[data-miautrix-signature="true"]').forEach((node) => { node.removeAttribute('class'); node.removeAttribute('style'); }); return root.innerHTML; };
+const styleSignatureInEditor = (editor: HTMLDivElement | null) => {
+  if (!editor) return;
+  const blocks = [...editor.querySelectorAll<HTMLElement>('[data-miautrix-signature="true"]')];
+  blocks.forEach((block, index) => {
+    const isMobile = window.matchMedia?.('(max-width: 767px)').matches ?? window.innerWidth < 768;
+    block.style.display = index < blocks.length - 1 || isMobile ? 'none' : '';
+    if (index === blocks.length - 1) {
+      block.style.borderTop = '1px solid var(--outline-variant, #c4c6ce)';
+      block.style.paddingTop = '12px';
+      block.style.marginTop = '12px';
+      block.style.color = 'var(--neutral-body, #74777e)';
+      block.style.fontSize = '12px';
+    }
+  });
+};
 const insertSignatureBeforeQuote = (html: string, signature?: MailSignature | null) => {
   const sig = signatureHtml(signature);
   const clean = stripSignature(html);
@@ -59,7 +75,6 @@ const insertSignatureBeforeQuote = (html: string, signature?: MailSignature | nu
 
 export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAccountId, initialState, contacts = [], onDiscardClick, onSendClick, onSent }) => {
   const { t } = useI18n();
-  const [mobileViewport, setMobileViewport] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
   const initialFromId = initialState?.fromAddress
     ? accounts.find((account) => account.address.toLowerCase() === initialState.fromAddress?.toLowerCase())?.id
       ?? defaultAccountId
@@ -84,6 +99,7 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
   const [signatureByIdentity, setSignatureByIdentity] = useState<Record<string, string>>({});
   const [signatureEdited, setSignatureEdited] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
+  const [identityDialogOpen, setIdentityDialogOpen] = useState(false);
   const [draggingFiles, setDraggingFiles] = useState(false);
   const [identityOptions, setIdentityOptions] = useState<Record<string, import('../types').SendIdentity[]>>({});
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
@@ -101,18 +117,19 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
   const [imageWidthPercentInput, setImageWidthPercentInput] = useState<string>('100');
   const [imageWidthPercentError, setImageWidthPercentError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const updateViewport = () => setMobileViewport(window.innerWidth < 768);
-    window.addEventListener('resize', updateViewport);
-    return () => window.removeEventListener('resize', updateViewport);
-  }, []);
-
   const selectedAccount = accounts.find((a) => a.id === fromMailboxId) ?? accounts[0];
   const identities = selectedAccount ? identityOptions[selectedAccount.mailboxId ?? selectedAccount.id] ?? [] : [];
   const selectedSignature = signatures.find((s) => s.id === signatureId) ?? null;
   const currentHtml = useCallback(() => bodyRef.current?.innerHTML ?? '', []);
-  const setEditorHtml = useCallback((html: string) => { const safeHtml = DOMPurify.sanitize(html); setBodyHtml(safeHtml); if (bodyRef.current) bodyRef.current.innerHTML = safeHtml; }, []);
-  const finalHtml = useCallback(() => insertSignatureBeforeQuote(currentHtml(), selectedSignature), [currentHtml, selectedSignature]);
+  const setEditorHtml = useCallback((html: string) => {
+    const safeHtml = DOMPurify.sanitize(html);
+    setBodyHtml(safeHtml);
+    if (bodyRef.current) {
+      bodyRef.current.innerHTML = safeHtml;
+      styleSignatureInEditor(bodyRef.current);
+    }
+  }, []);
+  const finalHtml = useCallback(() => cleanSignaturePresentation(insertSignatureBeforeQuote(currentHtml(), selectedSignature)), [currentHtml, selectedSignature]);
   const currentRecipientValue = () => contactPickerTarget === 'cc' ? cc : contactPickerTarget === 'bcc' ? bcc : to;
   const applyContactSelection = (emails: string[]) => {
     const unique = new Set(currentRecipientValue().split(',').map((value) => value.trim()).filter(Boolean));
@@ -149,6 +166,12 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
     // oxlint-disable-next-line react/set-state-in-effect -- Refresh generated signature only when its dependencies change.
     setEditorHtml(insertSignatureBeforeQuote(cleanBody, selectedSignature));
   }, [signatureEdited, currentHtml, selectedSignature, signatureId, signatures.length, selectedAccount?.id, fromAddress, setEditorHtml]);
+  useEffect(() => {
+    const updateSignaturePresentation = () => styleSignatureInEditor(bodyRef.current);
+    updateSignaturePresentation();
+    window.addEventListener('resize', updateSignaturePresentation);
+    return () => window.removeEventListener('resize', updateSignaturePresentation);
+  }, [bodyHtml]);
 
   const saveDraft = useCallback(async () => {
     if (!selectedAccount) return null;
@@ -422,10 +445,6 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
     </button>;
   };
   const pickFiles = (files: FileList | null) => queueAttachments(Array.from(files ?? []));
-  const subjectField = (mobile = false) => <div className={`${mobile ? 'px-gutter-lg py-gutter-md' : 'px-gutter-lg py-gutter-md'} border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center gap-gutter-md`}>
-    {!mobile && <label htmlFor="subject-input" className="w-14 shrink-0 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('compose.subject')}:</label>}
-    <input id={mobile ? 'subject-input-mobile' : 'subject-input'} type="text" aria-label={t('compose.subject')} value={subject} placeholder={t('compose.subject')} className={`${mobile ? 'w-full' : 'flex-1'} bg-transparent border-none p-0 font-headline text-title-md font-semibold text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant focus:ring-0`} onChange={(event) => { dirtyRef.current = true; setSubject(event.target.value); }} />
-  </div>;
   const attachmentProps = {
     persisted: persistedAttachments, pending: pendingAttachments, error: uploadError, formatSize: formatAttachmentSize,
     removeLabel: t('compose.removeAttachment'), errorLabel: t('compose.attachmentFailed'), attachmentsLabel: t('compose.attachments'),
@@ -440,41 +459,77 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
     <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(event) => { pickFiles(event.currentTarget.files); event.currentTarget.value = ''; setUploadError(null); }} />
     <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => command('insertImage', String(reader.result)); reader.readAsDataURL(file); }} />
   </>;
-  return <div className={`min-h-screen flex flex-col bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased ${dragClass}`}
+  const handleEditorContextMenu = (event: React.MouseEvent<HTMLDivElement>) => {
+    const image = event.target instanceof Element ? event.target.closest('img') as HTMLImageElement | null : null;
+    if (!image) return;
+    event.preventDefault();
+    const renderedWidth = image.getBoundingClientRect().width;
+    const widthAttribute = Number.parseFloat(image.getAttribute('width') ?? '');
+    contextMenuImageRef.current = image;
+    setContextMenu({ baseWidthPx: renderedWidth || widthAttribute || image.naturalWidth || 1 });
+    setImageWidthPercentInput(widthAttribute && renderedWidth ? String(clampToPct(Math.round(widthAttribute / renderedWidth * 100))) : '100');
+    setImageWidthPercentError(null);
+  };
+  const handleImagePercentChange = (value: string) => {
+    setImageWidthPercentInput(value);
+    const percent = Number.parseFloat(value);
+    setImageWidthPercentError(!Number.isFinite(percent) || percent < 1 || percent > 100 ? t('compose.invalidPercent') : null);
+  };
+  const resetImageWidth = () => {
+    const image = contextMenuImageRef.current;
+    if (image) {
+      image.removeAttribute('width');
+      image.style.width = 'auto';
+      image.style.height = 'auto';
+    }
+    setContextMenu(null);
+    setImageWidthPercentError(null);
+    commitBodyHtml();
+  };
+  const subjectField = <div className="px-gutter-lg py-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center gap-gutter-md">
+    <label htmlFor="subject-input" className="hidden md:block w-14 shrink-0 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('compose.subject')}:</label>
+    <input id="subject-input" type="text" aria-label={t('compose.subject')} value={subject} placeholder={t('compose.subject')} className="w-full bg-transparent border-none p-0 font-headline text-title-md font-semibold text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant focus:ring-0" onChange={(event) => { dirtyRef.current = true; setSubject(event.target.value); }} />
+  </div>;
+  return <div className={`h-dvh md:h-auto min-h-dvh md:min-h-screen overflow-hidden flex flex-col bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased ${dragClass}`}
     onDragOver={(event) => { event.preventDefault(); setDraggingFiles(true); }}
     onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDraggingFiles(false); }}
     onDrop={(event) => { event.preventDefault(); setDraggingFiles(false); pickFiles(event.dataTransfer.files); }}>
-    {!mobileViewport && <header className="h-14 shrink-0 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest px-gutter-lg flex items-center justify-between gap-gutter-lg z-20">
-      <div className="flex items-center gap-gutter-md"><button type="button" onClick={() => void handleSaveDraftAndClose()} aria-label={t('compose.close')} className="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant hover:bg-light-surface-container"><BackIcon className="w-5 h-5" aria-hidden="true" /></button><div className="flex items-center gap-gutter-sm"><h1 className="font-headline text-title-md text-light-primary dark:text-dark-primary">{t('nav.newMessage')}</h1><span role="status" className="font-label text-label-sm px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant">{status}</span></div></div>
-      <div className="flex items-center gap-gutter-sm">
-        <button type="button" aria-label={t('compose.discard')} onClick={() => setDiscardOpen(true)} className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-error font-label text-label-md hover:bg-light-error-container"><DeleteIcon className="w-4 h-4" aria-hidden="true" />{t('compose.discard')}</button>
-        <button type="button" aria-label={t('compose.saveDraft')} disabled={isUploadingAttachments} onClick={() => void handleSaveDraftAndClose().catch((error) => setStatus(t('compose.draftSaveFailed', { error: error.message })))} className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-md hover:bg-light-surface-container-low"><SaveIcon className="w-4 h-4" aria-hidden="true" />{t('compose.saveDraft')}</button>
-        <button type="button" aria-label={t('compose.sendMessage')} onClick={() => void handleSend()} className="inline-flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-secondary text-light-on-secondary font-label text-label-lg hover:opacity-90"><SendIcon className="w-5 h-5" aria-hidden="true" />{t('compose.sendMessage')}</button>
+    <header className="sticky top-0 z-20 h-14 shrink-0 px-gutter-md md:px-gutter-lg border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest flex items-center justify-between gap-gutter-sm md:gap-gutter-lg">
+      <div className="flex items-center gap-gutter-sm md:gap-gutter-md">
+        <button type="button" onClick={() => void handleSaveDraftAndClose()} aria-label={t('compose.close')} className="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant hover:bg-light-surface-container"><BackIcon className="hidden md:block w-5 h-5" aria-hidden="true" /><CloseIcon className="md:hidden w-5 h-5" aria-hidden="true" /></button>
+        <div className="flex items-center gap-gutter-sm"><h1 className="font-headline text-title-md text-light-primary dark:text-dark-primary whitespace-nowrap">{t('nav.newMessage')}</h1><span role="status" className="hidden md:inline-flex font-label text-label-sm px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant">{status}</span></div>
       </div>
-    </header>}
-    {mobileViewport && <header className="sticky top-0 z-20 h-14 px-gutter-md border-b border-light-outline-variant bg-light-surface-container-lowest flex items-center justify-between gap-gutter-sm">
-      <div className="flex items-center gap-gutter-sm"><button type="button" onClick={() => void handleSaveDraftAndClose()} aria-label={t('compose.close')} className="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface"><CloseIcon className="w-5 h-5" aria-hidden="true" /></button><h1 className="font-headline text-title-md text-light-primary">{t('nav.newMessage')}</h1></div>
-      <div className="flex items-center gap-gutter-xs"><button type="button" aria-label={t('compose.attach')} onClick={() => fileInputRef.current?.click()} className="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant"><AttachIcon className="w-5 h-5" aria-hidden="true" /></button><button type="button" aria-label={t('compose.saveDraft')} onClick={() => void handleSaveDraftAndClose()} className="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant"><SaveIcon className="w-5 h-5" aria-hidden="true" /></button><button type="button" aria-label={t('compose.send')} onClick={() => void handleSend()} className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-light-secondary text-light-on-secondary font-label text-label-md"><SendIcon className="w-4 h-4" aria-hidden="true" />{t('compose.send')}</button></div>
-    </header>}
-    {!mobileViewport && <main className="flex-1 py-gutter-xl px-gutter-lg flex justify-center min-h-0 overflow-auto">
-      <div className="w-full max-w-6xl md:max-w-[992px] mx-auto self-start md:-translate-x-12 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant rounded-lg overflow-hidden flex flex-col">
-        <ComposeIdentityHeader accounts={accounts} identities={identities} defaultAccountId={defaultAccountId} selectedAddress={fromAddress} signatureId={signatureId} signatures={signatures} signatureByIdentity={signatureByIdentity} onIdentity={switchIdentity} onSignature={(value) => { dirtyRef.current = true; setSignatureId(value); setSignatureByIdentity((current) => ({ ...current, [fromAddress]: value })); }} />
-        <ComposeRecipients contacts={contacts} to={to} cc={cc} bcc={bcc} showCc={showCc} showBcc={showBcc} onTo={setTo} onCc={setCc} onBcc={setBcc} onCcToggle={() => setShowCc((value) => !value)} onBccToggle={() => setShowBcc((value) => !value)} onContacts={setContactPickerTarget} markDirty={() => { dirtyRef.current = true; }} labels={{ to: t('compose.recipientTo'), cc: t('compose.recipientCc'), bcc: t('compose.recipientBcc'), subject: t('compose.subject'), contacts: t('compose.contacts'), recipientsPlaceholder: t('compose.recipientsPlaceholder') }} />
-        {subjectField()}
-        <div className="px-gutter-lg py-gutter-sm border-b border-light-outline-variant bg-light-surface-container-low flex items-center justify-between gap-gutter-md"><div className="flex items-center gap-gutter-xs">{formatting.map((item, i) => <React.Fragment key={item.icon}>{(i === 3 || i === 5) && <div className="h-4 w-px bg-light-outline-variant mx-gutter-xs" />}{renderFormatButton(item)}</React.Fragment>)}</div><button type="button" onClick={() => { setEditorHtml(textToHtml(htmlToText(currentHtml()))); setPlainMode((value) => !value); dirtyRef.current = true; }} className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm text-light-on-surface-variant"><NotesIcon className="w-4 h-4" aria-hidden="true" />{plainMode ? t('compose.richText') : t('compose.plainText')}</button></div>
-        <div className="min-h-[280px] flex flex-col justify-between"><ComposeEditor editorRef={bodyRef} wrapRef={editorWrapRef} plainMode={plainMode} placeholder={t('compose.typeBody')} initialHtml={DOMPurify.sanitize(initialState?.bodyHtml ?? textToHtml(initialState?.body ?? ''))} onInput={() => { dirtyRef.current = true; setSignatureEdited(signatureBlocks(currentHtml()) !== signatureBlocks(signatureHtml(selectedSignature))); setBodyHtml(currentHtml()); }} onContextMenu={(event) => { const image = event.target instanceof Element ? event.target.closest('img') as HTMLImageElement | null : null; if (!image) return; event.preventDefault(); const imageWidth = image.getBoundingClientRect().width; contextMenuImageRef.current = image; setContextMenu({ baseWidthPx: imageWidth }); setImageWidthPercentInput('100'); }}><ComposeImageTools open={!!contextMenu} value={imageWidthPercentInput} error={imageWidthPercentError} onChange={(value) => { setImageWidthPercentInput(value); const pct = Number.parseFloat(value); setImageWidthPercentError(!Number.isFinite(pct) || pct < 1 || pct > 100 ? t('compose.invalidPercent') : null); }} onApply={applyContextMenuWidth} onAuto={() => { const image = contextMenuImageRef.current; if (image) { image.removeAttribute('width'); image.style.width = 'auto'; } setContextMenu(null); commitBodyHtml(); }} onClose={() => setContextMenu(null)} /></ComposeEditor></div>
+      <div className="flex items-center gap-gutter-xs md:gap-gutter-sm">
+        <button type="button" aria-label={t('compose.discard')} title={t('compose.discard')} onClick={() => setDiscardOpen(true)} className="inline-flex items-center justify-center w-9 h-9 md:w-auto md:h-auto md:gap-gutter-xs md:px-gutter-md md:py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-error font-label text-label-md hover:bg-light-error-container"><DeleteIcon className="w-4 h-4" aria-hidden="true" /><span className="hidden md:inline">{t('compose.discard')}</span></button>
+        <button type="button" aria-label={t('compose.saveDraft')} title={t('compose.saveDraft')} disabled={isUploadingAttachments} onClick={() => void handleSaveDraftAndClose().catch((error) => setStatus(t('compose.draftSaveFailed', { error: error.message })))} className="inline-flex items-center justify-center w-9 h-9 md:w-auto md:h-auto md:gap-gutter-xs md:px-gutter-md md:py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-md hover:bg-light-surface-container-low"><SaveIcon className="w-4 h-4" aria-hidden="true" /><span className="hidden md:inline">{t('compose.saveDraft')}</span></button>
+        <button type="button" aria-label={t('compose.attach')} title={t('compose.attach')} onClick={() => fileInputRef.current?.click()} className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant"><AttachIcon className="w-5 h-5" aria-hidden="true" /></button>
+        <button type="button" aria-label={t('compose.sendMessage')} onClick={() => void handleSend()} className="inline-flex items-center gap-gutter-xs md:gap-gutter-sm px-gutter-md md:px-gutter-lg py-gutter-xs md:py-gutter-sm rounded bg-light-secondary text-light-on-secondary font-label text-label-md md:text-label-lg hover:opacity-90"><SendIcon className="w-4 h-4 md:w-5 md:h-5" aria-hidden="true" /><span className="md:hidden">{t('compose.send')}</span><span className="hidden md:inline">{t('compose.sendMessage')}</span></button>
+      </div>
+    </header>
+    <main className="flex-1 py-0 md:py-gutter-xl px-0 md:px-gutter-lg flex flex-col md:flex-row md:justify-center min-h-0 overflow-auto">
+      <div className="w-full flex-1 md:flex-initial md:max-w-[992px] mx-auto self-stretch md:self-start md:-translate-x-12 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border-0 md:border border-light-outline-variant dark:border-dark-outline-variant rounded-none md:rounded-lg overflow-hidden flex flex-col">
+        <div className="hidden md:block"><ComposeIdentityHeader accounts={accounts} identities={identities} defaultAccountId={defaultAccountId} selectedAddress={fromAddress} signatureId={signatureId} signatures={signatures} signatureByIdentity={signatureByIdentity} onIdentity={switchIdentity} onSignature={(value) => { dirtyRef.current = true; setSignatureId(value); setSignatureByIdentity((current) => ({ ...current, [fromAddress]: value })); }} /></div>
+        <button type="button" className="md:hidden px-gutter-lg py-gutter-xs border-b border-light-outline-variant flex items-center gap-gutter-sm text-left" onClick={() => setIdentityDialogOpen(true)}><span className="w-12 font-label text-label-md text-light-on-surface-variant">{t('compose.from')}</span><span className="flex-1 font-mono text-mono-sm text-light-on-surface truncate">{fromAddress}</span><span className="text-light-on-surface-variant" aria-hidden="true">⌄</span></button>
+        <ComposeRecipients contacts={contacts} to={to} cc={cc} bcc={bcc} showCc={showCc} showBcc={showBcc} onTo={setTo} onCc={setCc} onBcc={setBcc} onCcToggle={() => setShowCc((value) => !value)} onBccToggle={() => setShowBcc((value) => !value)} onContacts={setContactPickerTarget} markDirty={() => { dirtyRef.current = true; }} labels={{ to: t('compose.recipientTo'), cc: t('compose.recipientCc'), bcc: t('compose.recipientBcc'), subject: t('compose.subject'), contacts: t('compose.contacts'), recipientsPlaceholder: t('compose.recipientsPlaceholder'), ccBcc: t('compose.ccBcc'), hideCc: t('compose.hideCc'), hideBcc: t('compose.hideBcc') }} />
+        {subjectField}
+        <div className="hidden md:flex px-gutter-lg py-gutter-sm border-b border-light-outline-variant bg-light-surface-container-low items-center justify-between gap-gutter-md"><div className="flex items-center gap-gutter-xs">{formatting.map((item, i) => <React.Fragment key={item.icon}>{(i === 3 || i === 5) && <div className="h-4 w-px bg-light-outline-variant mx-gutter-xs" />}{renderFormatButton(item)}</React.Fragment>)}</div><button type="button" aria-pressed={plainMode} onClick={() => { setEditorHtml(textToHtml(htmlToText(currentHtml()))); setPlainMode((value) => !value); dirtyRef.current = true; }} className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm text-light-on-surface-variant"><NotesIcon className="w-4 h-4" aria-hidden="true" />{plainMode ? t('compose.richText') : t('compose.plainText')}</button></div>
+        <div className="flex-1 min-h-[240px] md:min-h-[280px] flex flex-col justify-between">
+          <ComposeEditor editorRef={bodyRef} wrapRef={editorWrapRef} plainMode={plainMode} placeholder={t('compose.typeBody')} initialHtml={DOMPurify.sanitize(initialState?.bodyHtml ?? textToHtml(initialState?.body ?? ''))} onInput={() => { dirtyRef.current = true; setSignatureEdited(signatureBlocks(currentHtml()) !== signatureBlocks(signatureHtml(selectedSignature))); setBodyHtml(currentHtml()); }} onContextMenu={handleEditorContextMenu}>
+            <ComposeImageTools open={!!contextMenu} value={imageWidthPercentInput} error={imageWidthPercentError} onChange={handleImagePercentChange} onApply={applyContextMenuWidth} onAuto={resetImageWidth} onClose={() => setContextMenu(null)} />
+          </ComposeEditor>
+        </div>
         <ComposeAttachments {...attachmentProps} showDropzone dropzoneLabel={t('compose.dropFiles')} selectFilesLabel={t('compose.selectFiles')} limitLabel={t('compose.attachmentLimit')} onChooseFiles={() => fileInputRef.current?.click()} />
-        <div className="hidden" role="status">{t('compose.autosaveStatus', { status })}</div>
       </div>
-    </main>}
-    {mobileViewport && <main className="flex-1 flex flex-col">
-      <div className="px-gutter-lg py-gutter-sm border-b border-light-outline-variant flex items-center gap-gutter-sm"><span className="w-12 font-label text-label-md text-light-on-surface-variant">{t('compose.from')}</span><span className="font-mono text-mono-sm text-light-on-surface truncate">{fromAddress}</span></div>
-      <ComposeRecipients mobile contacts={contacts} to={to} cc={cc} bcc={bcc} showCc={showCc} showBcc={showBcc} onTo={setTo} onCc={setCc} onBcc={setBcc} onCcToggle={() => setShowCc((value) => !value)} onBccToggle={() => setShowBcc((value) => !value)} onContacts={setContactPickerTarget} markDirty={() => { dirtyRef.current = true; }} labels={{ to: t('compose.recipientTo'), cc: t('compose.recipientCc'), bcc: t('compose.recipientBcc'), subject: t('compose.subject'), contacts: t('compose.contacts'), recipientsPlaceholder: t('compose.recipientsPlaceholder') }} />
-      {subjectField(true)}
-      <div className="flex-1 px-gutter-lg py-gutter-md flex flex-col gap-gutter-md"><ComposeEditor editorRef={bodyRef} wrapRef={editorWrapRef} plainMode={plainMode} placeholder={t('compose.typeBody')} initialHtml={DOMPurify.sanitize(initialState?.bodyHtml ?? textToHtml(initialState?.body ?? ''))} onInput={() => { dirtyRef.current = true; setSignatureEdited(signatureBlocks(currentHtml()) !== signatureBlocks(signatureHtml(selectedSignature))); setBodyHtml(currentHtml()); }} onContextMenu={(event) => { const image = event.target instanceof Element ? event.target.closest('img') as HTMLImageElement | null : null; if (!image) return; event.preventDefault(); contextMenuImageRef.current = image; setContextMenu({ baseWidthPx: image.getBoundingClientRect().width }); }}><ComposeImageTools open={!!contextMenu} value={imageWidthPercentInput} error={imageWidthPercentError} onChange={setImageWidthPercentInput} onApply={applyContextMenuWidth} onAuto={() => setContextMenu(null)} onClose={() => setContextMenu(null)} /></ComposeEditor><ComposeAttachments {...attachmentProps} /></div>
-    </main>}
-    {mobileViewport && <footer className="sticky bottom-0 px-gutter-md py-gutter-sm border-t border-light-outline-variant bg-light-surface-container-low flex items-center justify-between"><div className="flex items-center gap-gutter-xs">{[formatting[0], formatting[1], formatting[3], formatting[5], formatting[6]].map((item) => renderFormatButton(item, true))}</div><span role="status" className="font-label text-label-sm text-light-on-surface-variant">{t('compose.autosaved')}</span></footer>}
+    </main>
+    <footer className="md:hidden sticky bottom-0 px-gutter-md py-gutter-sm border-t border-light-outline-variant bg-light-surface-container-low flex items-center justify-between gap-gutter-sm">
+      <div className="flex items-center gap-gutter-xs">{[formatting[0], formatting[1], formatting[3], formatting[5], formatting[6]].map((item) => renderFormatButton(item, true))}</div>
+      <button type="button" aria-pressed={plainMode} aria-label={plainMode ? t('compose.richText') : t('compose.plainText')} title={plainMode ? t('compose.richText') : t('compose.plainText')} onClick={() => { setEditorHtml(textToHtml(htmlToText(currentHtml()))); setPlainMode((value) => !value); dirtyRef.current = true; }} className="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface"><NotesIcon className="w-5 h-5" aria-hidden="true" /></button>
+      <span role="status" className="max-w-32 truncate font-label text-label-sm text-light-on-surface-variant">{status}</span>
+    </footer>
     {filesInput}
+    <Dialog open={identityDialogOpen} title={t('compose.from')} onClose={() => setIdentityDialogOpen(false)} initialFocus="first-control">
+      <ComposeIdentityHeader accounts={accounts} identities={identities} defaultAccountId={defaultAccountId} selectedAddress={fromAddress} signatureId={signatureId} signatures={signatures} signatureByIdentity={signatureByIdentity} onIdentity={(value) => { switchIdentity(value); }} onSignature={(value) => { dirtyRef.current = true; setSignatureId(value); setSignatureByIdentity((current) => ({ ...current, [fromAddress]: value })); }} />
+    </Dialog>
     {contactPickerTarget && <ContactPickerDialog open target={contactPickerTarget} contacts={contacts} contactFilter={(contact) => contact.kind !== 'service'} currentValue={currentRecipientValue()} onApply={applyContactSelection} onClose={() => setContactPickerTarget(null)} />}
     <ConfirmDialog open={linkDialogOpen} title={t('compose.insertLink')} message={t('compose.linkUrlPrompt')} input={{ label: t('compose.linkUrl'), initialValue: linkUrl }} confirmLabel={t('compose.insert')} onConfirm={(value) => { if (value) command('createLink', value); setLinkDialogOpen(false); }} onCancel={() => setLinkDialogOpen(false)} />
     <ConfirmDialog open={discardOpen} title={t('compose.discardTitle')} message={t('compose.discardMessage')} confirmLabel={t('compose.discard')} tone="danger" onConfirm={() => { setDiscardOpen(false); void handleDiscard(); }} onCancel={() => setDiscardOpen(false)} />

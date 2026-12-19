@@ -32,6 +32,48 @@ describe('externally-created draft hydration', () => {
   });
 });
 
+describe('responsive composer editor', () => {
+  it('keeps the same editor node and typed body when the viewport crosses the mobile breakpoint', async () => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 390 });
+    vi.spyOn(webmailClient, 'getSignatures').mockResolvedValue({ data: [] });
+    try {
+      const { container } = render(<ComposerView accounts={[{ id: 'mailbox-1', address: 'owner@example.test' }]} defaultAccountId="mailbox-1"
+        initialState={{ mode: 'draft', bodyHtml: '<p>Starting body</p>' }} onDiscardClick={() => undefined} onSendClick={async () => undefined} />);
+      const editor = container.querySelector('[contenteditable="true"]') as HTMLDivElement;
+      await waitFor(() => expect(editor.textContent).toContain('Starting body'));
+      editor.innerHTML = '<p>Typed before resizing</p>';
+      fireEvent.input(editor);
+      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1280 });
+      fireEvent.resize(window);
+      expect(container.querySelector('[contenteditable="true"]')).toBe(editor);
+      expect(editor.textContent).toContain('Typed before resizing');
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: originalWidth });
+      fireEvent.resize(window);
+    }
+  });
+});
+
+describe('signature serialization', () => {
+  it('keeps the delimiter in saved HTML without editor presentation attributes', async () => {
+    vi.spyOn(webmailClient, 'getSignatures').mockResolvedValue({ data: [
+      { id: 'default', name: 'Default signature', contentText: 'Elena Vargas\nPlatform team', isDefault: true },
+    ] });
+    const save = vi.spyOn(webmailClient, 'upsertDraft').mockResolvedValue({ data: { draftId: 'draft-signature', success: true, message: 'saved' } });
+    render(<ComposerView accounts={[{ id: 'mailbox-1', address: 'owner@example.test' }]} defaultAccountId="mailbox-1"
+      initialState={{ mode: 'draft', bodyHtml: '<p>Message body</p>' }} onDiscardClick={() => undefined} onSendClick={async () => undefined} />);
+    await screen.findByText('Platform team');
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    const savedHtml = save.mock.calls[0][1].bodyHtml ?? '';
+    expect(savedHtml).toContain('-- ');
+    expect(savedHtml).toContain('<div data-miautrix-signature="true"><br></div>');
+    expect(savedHtml).not.toContain('class=');
+    expect(savedHtml).not.toContain('style=');
+  });
+});
+
 describe('send identities', () => {
   it('selects the addressed alias as the reply From identity', () => {
     vi.spyOn(webmailClient, 'getSignatures').mockResolvedValue({ data: [] });
