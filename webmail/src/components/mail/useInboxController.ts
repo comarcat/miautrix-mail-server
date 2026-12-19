@@ -13,6 +13,8 @@ export function useInboxController(props: InboxViewProps) {
     currentFolderId, currentMailboxId, onDeleteMessage, onDeleteFolder,
     canManagePersonalFolders, getFolderMessageCount, onMarkReadMany,
     onMoveMessages, onDeleteMessages, onFlagMessage, canWriteCurrentMailbox,
+    searchQuery: externalSearchQuery, onSearchQueryChange,
+    messageFilter, onMessageFilterChange,
   } = props;
   const { t, language } = useI18n();
   const flagTranslationKeys: Record<FlagColor, "mail.flagColor.red" | "mail.flagColor.blue" | "mail.flagColor.green" | "mail.flagColor.orange" | "mail.flagColor.purple"> = {
@@ -23,12 +25,18 @@ export function useInboxController(props: InboxViewProps) {
     purple: "mail.flagColor.purple",
   };
   const flagLabel = (color: FlagColor) => t(flagTranslationKeys[color]);
-  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [localSearchQuery, setLocalSearchQuery] = useState("");
+  const searchQuery = externalSearchQuery ?? localSearchQuery;
+  const setSearchQuery = onSearchQueryChange ?? setLocalSearchQuery;
   const [folderDrawerOpen, setFolderDrawerOpen] = useState(false);
   const [mobileReadingOpen, setMobileReadingOpen] = useState(false);
   const [bulkMoveOpen, setBulkMoveOpen] = useState(false);
   const page = useMessagePages(currentMailboxId, currentFolderId, messages, searchQuery.trim());
-  const listMessages = page.messages;
+  const listMessages = page.messages.filter((message) => {
+    if (messageFilter === "unread") return message.isUnread;
+    if (messageFilter === "flagged") return Boolean(message.flagColor);
+    return true;
+  });
   const [selectedMessageId, setSelectedMessageId] = useState<string>(messages[0]?.id || "");
 
   // Multi-select: ids currently ticked, plus the anchor row for shift-click ranges.
@@ -295,6 +303,8 @@ export function useInboxController(props: InboxViewProps) {
   };
 
   const changeFolder = (mailboxId: string, folderId: string) => {
+    setSearchQuery("");
+    onMessageFilterChange?.(null);
     setFolderDrawerOpen(false);
     setMobileReadingOpen(false);
     setSelectedMessageId("");
