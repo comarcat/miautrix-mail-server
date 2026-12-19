@@ -11,6 +11,7 @@ async function startWebmail() {
         "01": "inbox", "02": "inbox", "05": "inbox", "06": "inbox", "15": "inbox",
         "07": "compose", "08": "compose", "09": "calendar", "10": "calendar",
         "11": "settings", "12": "settings", "13": "contacts", "14": "contacts",
+        "20": "settings", "25": "settings", "26": "compose",
       };
       if (screen && screenViews[screen]) {
         if (["07", "08"].includes(screen)) query.set("mockComposer", "1");
@@ -18,6 +19,8 @@ async function startWebmail() {
         if (screen === "13") { query.set("e5-preview", "1"); query.set("e5-screen", "detail"); }
         if (screen === "14") query.set("e5-preview", "1");
         if (["11", "12"].includes(screen)) query.set("view", "settings");
+        if (["20", "25"].includes(screen)) query.set("view", "settings");
+        if (screen === "26") query.set("view", "compose");
         history.replaceState(null, "", `${location.pathname}?${query.toString()}`);
       }
       const language = query.get("lang");

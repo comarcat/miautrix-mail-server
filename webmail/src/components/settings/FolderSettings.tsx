@@ -49,7 +49,7 @@ export function FolderSettings({ mailboxId }: Props) {
             <button className="inline-flex min-h-11 items-center gap-1 rounded border border-light-outline-variant px-gutter-md text-label-sm dark:border-dark-outline-variant" type="button" onClick={() => setEditingId(null)}><X className="size-4" />{t("settings.cancel")}</button>
           </form> : <><span className="truncate font-body text-body-md text-light-on-surface dark:text-dark-on-surface">{folder.name}</span><span className="font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">{folder.totalEmails}</span></>}
         </div>
-        {editingId !== folder.id && <div className="flex shrink-0 items-center gap-gutter-xs opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+        {editingId !== folder.id && <div className="flex shrink-0 items-center gap-gutter-xs opacity-100">
           <button aria-label={`${t("settings.rename")} ${folder.name}`} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded px-gutter-sm text-light-on-surface-variant hover:bg-light-surface-container-low dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-low" type="button" onClick={() => { setEditingId(folder.id); setEditingName(folder.name); }}><Pencil className="size-4" /></button>
           <label className="sr-only" htmlFor={`parent-${folder.id}`}>{t("settings.moveFolder", { name: folder.name })}</label>
           <Select id={`parent-${folder.id}`} aria-label={t("settings.moveFolder", { name: folder.name })} className="max-w-36" value={folder.parentId ?? ""} onChange={event => void act(() => webmailClient.updateFolderParent(mailboxId, folder.id, event.target.value || null))}>

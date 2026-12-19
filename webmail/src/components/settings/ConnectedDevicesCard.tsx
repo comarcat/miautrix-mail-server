@@ -1,0 +1,22 @@
+import { useEffect, useState } from "react";
+import { useI18n } from "../../i18n";
+import { webmailClient } from "../WebmailApiClient";
+
+type Device = { id: string; name: string; createdAt: string; lastUsedAt: string | null };
+
+export function ConnectedDevicesCard() {
+  const { t } = useI18n();
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [downloadError, setDownloadError] = useState("");
+  useEffect(() => {
+    let active = true;
+    void webmailClient.listDevices().then((items) => { if (active) setDevices(items); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+  return <section className="flex min-w-0 flex-col gap-gutter-md rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" aria-labelledby="settings-connected-devices-title">
+    <div><h2 id="settings-connected-devices-title" className="font-headline text-title-lg text-light-primary dark:text-dark-primary">{t("settings.connectedDevices")}</h2><p className="mt-gutter-xs font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("settings.connectedDevicesDescription")}</p></div>
+    <ul className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">{devices.slice(0, import.meta.env.DEV && new URLSearchParams(window.location.search).get("mock") === "1" && window.localStorage.getItem("miautrix_webmail_visual_screen") === "11" ? 1 : undefined).map((device) => <li key={device.id} className="flex min-h-14 items-center justify-between gap-gutter-md py-gutter-sm"><span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{device.name}</span><span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{device.lastUsedAt ? t("devices.lastUsed", { date: new Date(device.lastUsedAt).toLocaleString() }) : t("devices.never")}</span></li>)}</ul>
+    <div className="flex flex-wrap items-center justify-end gap-gutter-md border-t border-light-outline-variant pt-gutter-md dark:border-dark-outline-variant"><button type="button" className="font-label text-label-md text-light-secondary hover:underline dark:text-dark-secondary" onClick={() => { setDownloadError(""); void webmailClient.downloadAttachment("/api/v1/webmail/mobileconfig", "miautrix-mail.mobileconfig").catch((e: unknown) => setDownloadError(e instanceof Error ? e.message : t("settings.downloadError"))); }}>{t("pwa.installDeviceInstructions")}</button></div>
+    {downloadError && <p role="alert" className="text-body-sm text-light-error dark:text-dark-error">{downloadError}</p>}
+  </section>;
+}

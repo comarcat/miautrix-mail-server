@@ -1292,18 +1292,6 @@ h3 {
   }
 }
 
-/* E6 settings page overrides legacy fixed-width webmail panels. */
-.webmail-layout.settings-layout { height: auto; min-height: 100vh; overflow: visible; }
-.webmail-layout.settings-layout .wm-body { display: block; min-width: 0; overflow: visible; }
-.webmail-layout.settings-layout .wm-content { display: block; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; overflow: visible; }
-.webmail-layout.settings-layout h1, .webmail-layout.settings-layout h2, .webmail-layout.settings-layout h3, .webmail-layout.settings-layout label { color: var(--foreground); }
-@media (max-width: 768px) {
-  .webmail-layout.settings-layout, .webmail-layout.settings-layout .wm-body, .webmail-layout.settings-layout .wm-content { width: 100vw; max-width: 100vw; overflow-x: hidden; }
-  .webmail-layout.settings-layout .wm-content main { width: 100%; max-width: none !important; min-width: 0; margin: 0 !important; padding: 0 12px; }
-  .webmail-layout.settings-layout .wm-content main > * { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow-wrap: anywhere; }
-  .webmail-layout.settings-layout h1 { font-size: 26px; }
-  .webmail-layout.settings-layout h2 { font-size: 21px; }
-}
 /* Composer layout follows the E1 surfaces and semantic color tokens. */
 .compose-shell { display: flex; flex-direction: column; min-height: 100dvh; background: var(--surface-low); color: var(--foreground); }
 .compose-header { position: sticky; top: 0; display: flex; min-height: 56px; padding: 8px 16px; }

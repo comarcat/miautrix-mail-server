@@ -15,10 +15,10 @@
     {"id":"13","state":"reachable","route":"contacts"}, {"id":"14","state":"reachable","route":"contacts"},
     {"id":"15","state":"reachable","route":"read-selected-message"}, {"id":"16","state":"pending","route":"mfa-enroll"},
     {"id":"17","state":"pending","route":"event-create"}, {"id":"18","state":"pending","route":"device-token"},
-    {"id":"19","state":"pending","route":"states"}, {"id":"20","state":"pending","route":"signatures-ooo"},
+    {"id":"19","state":"pending","route":"states"}, {"id":"20","state":"reachable","route":"settings"},
     {"id":"21","state":"pending","route":"rules-editor"}, {"id":"22","state":"pending","route":"search"},
     {"id":"23","state":"pending","route":"attachment-viewer"}, {"id":"24","state":"pending","route":"multiselect-move"},
-    {"id":"25","state":"pending","route":"folders"}, {"id":"26","state":"pending","route":"mailbox-identity"},
+    {"id":"25","state":"reachable","route":"settings"}, {"id":"26","state":"reachable","route":"compose"},
     {"id":"27","state":"pending","route":"install-notifications"}, {"id":"28","state":"pending","route":"system-notices"},
     {"id":"29","state":"pending","route":"event-detail"}, {"id":"31","state":"pending","route":"password-sessions"}
   ]

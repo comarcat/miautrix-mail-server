@@ -119,9 +119,6 @@ const AppContent: React.FC = () => {
   const { t } = useI18n();
   const pwa = usePwaRuntime();
   const { sessionExpired, setSessionExpired, isAuthenticated, setIsAuthenticated, isInitializing, setIsInitializing, currentUserEmail, setCurrentUserEmail, currentUserId, setCurrentUserId, currentUserRoles, setCurrentUserRoles, mustChangePassword, setMustChangePassword } = useSession();
-  const [mobileConfigDownloadError, setMobileConfigDownloadError] = useState<
-    string | null
-  >(null);
   const [newVersionAvailable, setNewVersionAvailable] = useState(false);
   const [showDeviceNotice, setShowDeviceNotice] = useState(false);
 
@@ -152,21 +149,6 @@ const AppContent: React.FC = () => {
   const refreshTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const canEditCompanyDirectory =
     currentUserRoles.includes("owner") || currentUserRoles.includes("admin");
-  const downloadMobileConfig = async () => {
-    setMobileConfigDownloadError(null);
-    try {
-      await webmailClient.downloadAttachment(
-        "/api/v1/webmail/mobileconfig",
-        "miautrix-mail.mobileconfig",
-      );
-    } catch (error) {
-      setMobileConfigDownloadError(
-        error instanceof Error
-          ? error.message
-          : "Could not download the profile.",
-      );
-    }
-  };
 
   useEffect(() => {
     const username = currentUserEmail?.trim();
@@ -1252,14 +1234,6 @@ const AppContent: React.FC = () => {
       )}
       {activeTab === "rules" && (
         <>
-          <div style={{ padding: "12px 20px" }}>
-            <button type="button" onClick={() => void downloadMobileConfig()}>
-              {t("pwa.installDeviceInstructions")}
-            </button>
-            {mobileConfigDownloadError && (
-              <p role="alert">{mobileConfigDownloadError}</p>
-            )}
-          </div>
           <SieveRulesView
             initialRules={rules}
             mailboxId={selectedMailboxAccount}

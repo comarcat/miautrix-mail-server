@@ -35,8 +35,9 @@ if (command === 'capture') {
     const view=s.route==='compose'?'&mockComposer=1':s.route==='calendar'?'&e4-preview=1&e4-view=week':s.id==='13'?'&e5-preview=1&e5-screen=detail':s.route==='contacts'?'&e5-preview=1':s.route==='settings'?'&view=settings':'';
     const query=`mock=1&screen=${id}${view}&theme=${theme}&lang=es`;
     const list=path.join(outDir,`capture-${id}.json`); mkdirSync(outDir,{recursive:true});
-    const expectText=['01','02','05','06'].includes(id)?'Carlos Ruiz':['07','08'].includes(id)?'Enviar':['09','10'].includes(id)?'Revisión de despliegue v2.7':id==='11'?'General e idioma':id==='12'?'Preferencias':['13','14'].includes(id)?'Carlos Ruiz':'Auditoría de seguridad Q4';
-    writeFileSync(list,JSON.stringify([{name:id,query,width:dims.width,height:dims.height,language:'es',theme,expectText,...(id==='15'?{readySelector:'.inbox-grid.is-mobile-reading #wm-print-email h1'}:{})}],null,2));
+    const expectText=['01','02','05','06'].includes(id)?'Carlos Ruiz':['07','08','26'].includes(id)?'Enviar':['09','10'].includes(id)?'Revisión de despliegue v2.7':id==='11'?'General e idioma':id==='12'?'Preferencias':id==='20'?'Firmas':id==='25'?'Carpetas':['13','14'].includes(id)?'Carlos Ruiz':'Auditoría de seguridad Q4';
+    const readySelector=id==='15'?'.inbox-grid.is-mobile-reading #wm-print-email h1':['11','12','20','25'].includes(id)?'.settings-page':id==='26'?'.compose-identity-header':undefined;
+    writeFileSync(list,JSON.stringify([{name:id,query,width:dims.width,height:dims.height,language:'es',theme,expectText,...(readySelector?{readySelector}:{})}],null,2));
     const proc=await import('node:child_process'); const result=proc.spawnSync(process.execPath,[path.join(path.dirname(fileURLToPath(import.meta.url)),'capture.mjs'),'--list',list,'--out',outDir,...(get('--base','')?['--base',get('--base','')]:[])],{stdio:'inherit'}); if(result.status!==0) process.exit(result.status??1);
     rmSync(list,{force:true});
     const captured=path.join(outDir,`${id}.png`); const canonical=path.join(outDir,`${id}.png`); if(captured!==canonical) throw new Error('Capture output missing');
@@ -83,6 +84,9 @@ if (command === 'capture') {
     '13':'Desktop personal contacts (28); Carlos Ruiz selected with email, organization, department and phone.',
     '14':'Mobile contacts with 28 personal and 142 company-directory contacts; reference first three rows.',
     '15':'Mobile reading pane; selected audit subject, SPF/DKIM/DMARC checks, attachment and Spanish body copy; the reference three-message thread is represented by its selected message only.',
+    '20':'Desktop signatures and out-of-office settings; Spanish Corporativa Miautrix signature and frozen 24 Dec–4 Jan absence fixture.',
+    '25':'Desktop folder management; four locked system folders and nested Clientes, Acme, Globex and Facturas folders.',
+    '26':'Desktop production compose view in App/Shell with mock mailbox identity controls; open identity picker is a known incomplete reference state.',
   };
   const coverageRows=config.screens.map(s=>`| ${s.id} | ${coverage[s.id]??'Pending state recorded for a later package.'} |`);
   const shift80Pass=calibration.columnShift80px.ssim>=config.pass.ssim&&calibration.columnShift80px.diffPercent<=config.pass.maxDiffPercent;
