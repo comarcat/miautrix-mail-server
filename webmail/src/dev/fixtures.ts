@@ -30,18 +30,21 @@ export function freezeReferenceTime() {
 }
 export const visualScreens = [
   { id: "01", state: "reachable", view: "inbox" }, { id: "02", state: "reachable", view: "inbox" },
-  { id: "03", state: "pending", view: "login-mfa" }, { id: "04", state: "pending", view: "login-mfa" },
+  { id: "03", state: "reachable", view: "login-mfa" }, { id: "04", state: "reachable", view: "login-mfa" },
   { id: "05", state: "reachable", view: "inbox" }, { id: "06", state: "reachable", view: "inbox" },
   { id: "07", state: "reachable", view: "compose" }, { id: "08", state: "reachable", view: "compose" },
   { id: "09", state: "reachable", view: "calendar" }, { id: "10", state: "reachable", view: "calendar" },
   { id: "11", state: "reachable", view: "settings" }, { id: "12", state: "reachable", view: "settings" },
   { id: "13", state: "reachable", view: "contacts" }, { id: "14", state: "reachable", view: "contacts" },
-  { id: "15", state: "reachable", view: "read" }, { id: "19", state: "reachable", view: "empty-inbox" },
-  { id: "22", state: "reachable", view: "search" }, { id: "23", state: "reachable", view: "attachment" }, { id: "24", state: "reachable", view: "multiselect" },
+  { id: "15", state: "reachable", view: "read" },
   { id: "16", state: "pending", view: "state-specific" }, { id: "17", state: "reachable", view: "calendar" },
-  { id: "18", state: "pending", view: "state-specific" },
-  ...Array.from({ length: 4 }, (_, i) => ({ id: String(i + 25).padStart(2, "0"), state: "pending", view: "state-specific" })),
-  { id: "29", state: "reachable", view: "calendar" },
+  { id: "18", state: "pending", view: "state-specific" }, { id: "19", state: "reachable", view: "empty-inbox" },
+  { id: "20", state: "reachable", view: "settings-signatures" }, { id: "21", state: "pending", view: "state-specific" },
+  { id: "22", state: "reachable", view: "search" }, { id: "23", state: "reachable", view: "attachment" },
+  { id: "24", state: "reachable", view: "multiselect" }, { id: "25", state: "reachable", view: "settings-folders" },
+  { id: "26", state: "reachable", view: "compose-identity" }, { id: "27", state: "reachable", view: "install-notifications" },
+  { id: "28", state: "reachable", view: "system-notices" }, { id: "29", state: "reachable", view: "calendar" },
+  { id: "31", state: "pending", view: "password-sessions" },
   { id: "31", state: "pending", view: "password-sessions" },
 ] as const;
 

@@ -27,13 +27,7 @@ const messageDto = (message: EmailMessage) => ({
   date: message.receivedAt,
   is_read: !message.isUnread,
   flag_color: message.flagColor ?? null,
-  security_checks: message.securityChecks ? {
-    spf_pass: message.securityChecks.spfPass,
-    dkim_pass: message.securityChecks.dkimPass,
-    dmarc_pass: message.securityChecks.dmarcPass,
-    spam_score: message.securityChecks.spamScore,
-    tls_version: message.securityChecks.tlsVersion,
-  } : undefined,
+  security_checks: message.securityChecks ? { spf_pass: message.securityChecks.spfPass, dkim_pass: message.securityChecks.dkimPass, dmarc_pass: message.securityChecks.dmarcPass, spam_score: message.securityChecks.spamScore, tls_version: message.securityChecks.tlsVersion } : undefined,
   attachments: message.attachments.map((attachment) => ({
     id: attachment.id,
     file_name: attachment.name,
@@ -77,20 +71,14 @@ function attachmentResponse(id: string) {
     "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Miautrix//Webmail//ES\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:review-trimestral-2027@miautrix.com\r\nDTSTAMP:20270112T120000Z\r\nDTSTART:20270115T103000Z\r\nDTEND:20270115T113000Z\r\nSUMMARY:Revisión trimestral del equipo\r\nORGANIZER:mailto:elena.vargas@miautrix.com\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
   const pngBase64 =
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9ioAAAAASUVORK5CYII=";
-  const pdfPreviewSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="740" viewBox="0 0 1000 740"><rect width="1000" height="740" fill="#fff"/><text x="48" y="58" font-family="Arial,sans-serif" font-size="22" font-weight="700" fill="#26364b">MIAUTRIX ENTERPRISE</text><rect x="335" y="32" width="158" height="34" rx="17" fill="#86efac"/><text x="351" y="54" font-family="Arial,sans-serif" font-size="14" fill="#14532d">ANEXO TÉCNICO</text><text x="784" y="56" font-family="monospace" font-size="14" fill="#40536b">Ref. CTR-2027-019</text><path d="M48 80h904" stroke="#d4dae3"/><text x="48" y="132" font-family="Arial,sans-serif" font-size="26" font-weight="700" fill="#26364b">2. Niveles de servicio (SLA) y disponibilidad</text><text x="48" y="179" font-family="Arial,sans-serif" font-size="19" fill="#40536b">El proveedor garantiza una disponibilidad mensual mínima del 99,95 % para los servicios de</text><text x="48" y="208" font-family="Arial,sans-serif" font-size="19" fill="#40536b">correo IMAP/SMTP, calendario CalDAV y acceso webmail PWA, excluyendo ventanas de</text><text x="48" y="237" font-family="Arial,sans-serif" font-size="19" fill="#40536b">mantenimiento programadas notificadas con 72 horas de antelación.</text><rect x="48" y="270" width="904" height="54" fill="#f0f4fb"/><path d="M48 324h904M48 376h904M48 428h904M48 480h904M48 270v210M300 270v210M594 270v210M952 270v210" stroke="#cbd5e1"/><text x="68" y="304" font-family="Arial,sans-serif" font-size="17" font-weight="700" fill="#26364b">Prioridad</text><text x="320" y="304" font-family="Arial,sans-serif" font-size="17" font-weight="700" fill="#26364b">Tiempo de respuesta</text><text x="614" y="304" font-family="Arial,sans-serif" font-size="17" font-weight="700" fill="#26364b">Cobertura</text><text x="68" y="359" font-family="Arial,sans-serif" font-size="17" fill="#dc2626">P1 — Crítica</text><text x="320" y="359" font-family="monospace" font-size="16" fill="#26364b">15 minutos</text><text x="614" y="359" font-family="Arial,sans-serif" font-size="17" fill="#26364b">24/7/365</text><text x="68" y="411" font-family="Arial,sans-serif" font-size="17" fill="#d97706">P2 — Alta</text><text x="320" y="411" font-family="monospace" font-size="16" fill="#26364b">2 horas</text><text x="614" y="411" font-family="Arial,sans-serif" font-size="17" fill="#26364b">Lunes a domingo</text><text x="68" y="463" font-family="Arial,sans-serif" font-size="17" fill="#26364b">P3 — Normal</text><text x="320" y="463" font-family="monospace" font-size="16" fill="#26364b">1 día hábil</text><text x="614" y="463" font-family="Arial,sans-serif" font-size="17" fill="#26364b">Horario laboral</text><text x="48" y="526" font-family="Arial,sans-serif" font-size="20" font-weight="700" fill="#26364b">3. Cifrado y retención de copias</text><text x="48" y="562" font-family="Arial,sans-serif" font-size="18" fill="#40536b">Todas las comunicaciones entre cliente y servidor utilizan TLS 1.3. Las copias de seguridad</text><text x="48" y="589" font-family="Arial,sans-serif" font-size="18" fill="#40536b">diarias se almacenan cifradas con rotación de 30 días en infraestructura dedicada.</text><path d="M48 660h904" stroke="#d4dae3"/><text x="48" y="694" font-family="monospace" font-size="14" fill="#69788d">Confidencial · Cliente Corporativo</text><text x="870" y="694" font-family="monospace" font-size="14" fill="#69788d">2 / 8</text></svg>`;
-  const isContractPreview = id === "contrato-pdf";
-  const bytes = isContractPreview
-    ? new TextEncoder().encode(pdfPreviewSvg)
-    : isPdf
+  const bytes = isPdf
     ? new TextEncoder().encode(pdf)
     : isCalendarInvite
       ? new TextEncoder().encode(calendarInvite)
       : Uint8Array.from(atob(pngBase64), (char) => char.charCodeAt(0));
   return new Response(bytes, {
     headers: {
-      "Content-Type": isContractPreview
-        ? "image/svg+xml"
-        : isPdf
+      "Content-Type": isPdf
         ? "application/pdf"
         : isCalendarInvite
           ? "text/calendar; method=REQUEST"
@@ -119,37 +107,36 @@ export async function installMockApi() {
     mockScripts,
     mockSignatures,
     mockUser,
-    visualScreens,
   } = await import("./fixtures");
   const screenId = query.get("screen") ?? "01";
-  const screenState = visualScreens.find((screen) => screen.id === screenId);
+  const { settingsScreenFixtures } = await import("./fixtures/settingsScreens");
+  const settingsFixture = settingsScreenFixtures[screenId as keyof typeof settingsScreenFixtures];
+  const screenUser = screenId === "26" ? { ...mockUser, email: "ana@empresa.com", name: "Ana Pérez" } : mockUser;
+  const screenMailboxes = screenId === "26" ? [{ id: "mb-ana", address: "ana@empresa.com", name: "Ana Pérez", kind: "user", access_level: "write", accessLevel: "write", quota_bytes: 10_737_418_240, used_bytes: 3_200_000_000 }] : mockAccounts;
+  const screenDevices = screenId === "11" ? [mockDevices[0]] : mockDevices;
+  const screenSignatures = screenId === "26" ? mockSignatures.map((signature) => ({ ...signature, name: "Corporativa" })) : mockSignatures;
   const mfaSetupPreview = new URLSearchParams(window.location.search).get("mfa") === "setup";
   const mockState = query.get("mockState");
-  if (screenId === "19" && mockState === "offline") {
-    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
-  }
+  if (screenId === "19" && mockState === "offline") Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
 
   localStorage.setItem("miautrix_webmail_token", "e1-mock-session-token");
   localStorage.setItem(
     "miautrix_webmail_refresh_token",
     "e1-mock-refresh-token",
   );
-  localStorage.setItem("miautrix_webmail_tenant_id", mockUser.tenantId);
-  localStorage.setItem("miautrix_webmail_user_id", mockUser.id);
-  localStorage.setItem("miautrix_webmail_refresh_interval", "1m");
-  localStorage.setItem("miautrix_webmail_visual_screen", screenState?.id ?? "01");
+  localStorage.setItem("miautrix_webmail_tenant_id", screenUser.tenantId);
+  localStorage.setItem("miautrix_webmail_user_id", screenUser.id);
+  localStorage.setItem("miautrix_webmail_refresh_interval", "5m");
+  localStorage.setItem("miautrix_webmail_visual_screen", screenId);
+  if (screenId === "20") window.location.hash = "#settings-signatures";
+  else if (screenId === "25") window.location.hash = "#settings-folders";
+  if (settingsFixture) window.history.replaceState({ ...window.history.state, settingsFixture }, "");
   const { initializeMailScreen } = await import("./mailScreenInitializer");
-  initializeMailScreen({
-    searchQuery: screenId === "22" ? "factura marzo" : "",
-    selectedIds: screenId === "24" ? ["message-security-audit", "message-deploy-invite", "message-contract-norte"] : [],
-    readerOpen: screenId === "15",
-    bulkMoveOpen: screenId === "24",
-    attachmentId: screenId === "23" ? "att-contract-viewer" : null,
-  });
+  initializeMailScreen({ searchQuery: screenId === "22" ? "factura marzo" : "", selectedIds: screenId === "24" ? ["message-security-audit", "message-deploy-invite", "message-contract-norte"] : [], readerOpen: screenId === "15", bulkMoveOpen: screenId === "24", attachmentId: screenId === "23" ? "att-contract-viewer" : null });
   const { webmailClient } = await import("../components/WebmailApiClient");
   webmailClient.setToken("e1-mock-session-token");
-  webmailClient.setTenantId(mockUser.tenantId);
-  webmailClient.setUserId(mockUser.id);
+  webmailClient.setTenantId(screenUser.tenantId);
+  webmailClient.setUserId(screenUser.id);
 
   const originalFetch = window.fetch.bind(window);
   const searchMessages = [
@@ -179,12 +166,10 @@ export async function installMockApi() {
     if (screenId === "19" && method === "GET" && /\/mailboxes\/[^/]+\/messages$/.test(requestUrl.pathname)) {
       if (mockState === "loading") return new Promise<Response>(() => {});
       if (mockState === "error") return json({ error: "Fixture inbox request failed" }, 503);
-      if (mockState === "offline") {
-        throw new TypeError("Fixture inbox is offline");
-      }
+      if (mockState === "offline") throw new TypeError("Fixture inbox is offline");
     }
 
-    if (path === "/auth/me") return json({ data: mockUser });
+    if (path === "/auth/me") return json({ data: screenUser });
     if (path === "/auth/logout") return json({ data: true });
     if (path === "/auth/mfa/status") return json({ data: mfaSetupPreview ? { enabled: false, enabledAt: null, recoveryCodesRemaining: 0 } : mockMfa });
     if (path.startsWith("/auth/mfa/"))
@@ -204,27 +189,33 @@ export async function installMockApi() {
           built_at_utc: referenceClock.toISOString(),
         },
       });
-    if (path === "/mailboxes") return json({ data: mockAccounts });
+    if (path === "/mailboxes") return json({ data: ["27", "28"].includes(screenId) ? mockAccounts.slice(0, 1) : screenMailboxes });
 
     const folderMatch = path.match(/^\/mailboxes\/([^/]+)\/folders$/);
     if (folderMatch) {
       const requestedMailbox = decodeURIComponent(folderMatch[1]);
-      let folderData = mockFolders[requestedMailbox] ?? [];
-      if (["01", "02", "05", "06", "15", "19", "22", "23", "24"].includes(screenId) && ["mb-sales", "mb-support"].includes(requestedMailbox)) folderData = [];
+      let folders = screenId === "25" ? settingsScreenFixtures["25"].folders.map((folder) => ({ ...folder, parentId: folder.parent_id, unreadEmails: folder.unread_count, totalEmails: folder.total_count, icon: folder.role })) : (mockFolders[requestedMailbox] ?? []);
+      if (["01", "02", "05", "06", "15", "19", "22", "23", "24"].includes(screenId) && ["mb-sales", "mb-support"].includes(requestedMailbox)) folders = [];
       if (screenId === "24" && requestedMailbox === "mb-elena") {
         const moveFolderIds = new Set(["folder-inbox", "folder-archive", "folder-clients", "folder-contracts-2026", "folder-infrastructure", "folder-junk", "folder-trash"]);
-        folderData = folderData.filter((folder) => moveFolderIds.has(folder.id)).map((folder) => folder.id === "folder-junk" ? { ...folder, name: "Spam" } : folder);
+        folders = folders.filter((folder) => moveFolderIds.has(folder.id)).map((folder) => folder.id === "folder-junk" ? { ...folder, name: "Spam" } : folder);
       }
-      return json({ data: folderData });
+      if (["27", "28"].includes(screenId)) folders = folders.filter((folder) => ["inbox", "drafts", "sent"].includes(folder.role));
+      return json({ data: folders });
     }
 
     const identitiesMatch = path.match(
       /^\/mailboxes\/([^/]+)\/send-identities$/,
     );
     if (identitiesMatch) {
-      const account = mockAccounts.find(
+      const account = screenMailboxes.find(
         (item) => item.id === decodeURIComponent(identitiesMatch[1]),
       );
+      if (screenId === "26") return json({ data: [
+        { address: "ana@empresa.com", kind: "mailbox", display_name: "Ana Pérez" },
+        { address: "a.perez@empresa.com", kind: "alias", display_name: "Ana Pérez" },
+        { address: "ventas@empresa.com", kind: "shared", display_name: "Ventas" },
+      ] });
       return json({
         data:
           account?.accessLevel === "read"
@@ -250,7 +241,7 @@ export async function installMockApi() {
 
     const messagesMatch = path.match(/^\/mailboxes\/([^/]+)\/messages$/);
     if (messagesMatch) {
-      if (method !== "GET") return json({ data: messageDto(screenMessages[0]) });
+      if (method !== "GET") return json({ data: messageDto(screenMessages[0] ?? mockMessages[0]) });
       const mailboxId = decodeURIComponent(messagesMatch[1]);
       const folderId =
         requestUrl.searchParams.get("folder_id") ?? "folder-inbox";
@@ -265,7 +256,7 @@ export async function installMockApi() {
             !requestUrl.searchParams.has("search") ||
             requestUrl.searchParams.get("search")!.toLowerCase().split(/\s+/).every((term) => `${message.subject} ${message.snippet}`.toLowerCase().includes(term)),
         );
-      return json({ data: filtered.map(messageDto) });
+      return json({ data: (["27", "28"].includes(screenId) ? filtered.slice(0, 2) : filtered).map(messageDto) });
     }
 
     if (/^\/mailboxes\/[^/]+\/messages\/[^/]+$/.test(path)) {
@@ -295,7 +286,7 @@ export async function installMockApi() {
     }
     if (path === "/mail/signatures")
       return json({
-        data: mockSignatures.map((signature) => ({
+        data: screenSignatures.map((signature) => ({
           id: signature.id,
           name: signature.name,
           content_text: signature.contentText,
@@ -306,7 +297,7 @@ export async function installMockApi() {
     if (path.startsWith("/mail/signatures/")) return json({ data: true });
     if (path === "/mail/rules") return json({ data: mockRules });
     if (path.startsWith("/mail/rules/")) return json({ data: true });
-    if (path === "/mail/sieve/scripts") return json({ data: mockScripts });
+    if (path === "/mail/sieve/scripts") return json({ data: mockScripts.map((script) => ({ ...script, name: screenId === "20" ? "Fuera de oficina" : script.name, is_active: script.active })) });
     if (path.startsWith("/mail/sieve/scripts/")) {
       const scriptId = path.split("/").at(-2);
       return json({
@@ -319,7 +310,7 @@ export async function installMockApi() {
       return json({ data: { show: false } });
     if (path === "/webmail/devices" && method === "POST")
       return json({ data: { id: "device-mock-new", token: "dev-only-one-time-token" } });
-    if (path === "/webmail/devices") return json({ data: mockDevices });
+    if (path === "/webmail/devices") return json({ data: screenDevices });
     if (path.startsWith("/webmail/devices/")) return json({ data: true });
     if (path === "/webmail/mobileconfig/device")
       return new Response("MOCK MOBILE CONFIG");
@@ -337,3 +328,4 @@ export async function installMockApi() {
     return json({ data: true });
   };
 }
+

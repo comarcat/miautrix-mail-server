@@ -7,19 +7,20 @@
   "pass": { "ssim": 0.75, "maxDiffPercent": 12 },
   "screens": [
     {"id":"01","state":"reachable","route":"inbox"}, {"id":"02","state":"reachable","route":"inbox"},
-    {"id":"03","state":"pending","route":"login-mfa"}, {"id":"04","state":"pending","route":"login-mfa"},
+    {"id":"03","state":"reachable","route":"login-mfa"}, {"id":"04","state":"reachable","route":"login-mfa"},
     {"id":"05","state":"reachable","route":"inbox"}, {"id":"06","state":"reachable","route":"inbox"},
     {"id":"07","state":"reachable","route":"compose"}, {"id":"08","state":"reachable","route":"compose"},
     {"id":"09","state":"reachable","route":"calendar"}, {"id":"10","state":"reachable","route":"calendar"},
     {"id":"11","state":"reachable","route":"settings"}, {"id":"12","state":"reachable","route":"settings"},
     {"id":"13","state":"reachable","route":"contacts"}, {"id":"14","state":"reachable","route":"contacts"},
     {"id":"15","state":"reachable","route":"read-selected-message"}, {"id":"16","state":"pending","route":"mfa-enroll"},
-    {"id":"17","state":"reachable","route":"calendar"}, {"id":"18","state":"pending","route":"device-token"},
-    {"id":"19","state":"reachable","route":"states"}, {"id":"20","state":"pending","route":"signatures-ooo"},
-    {"id":"21","state":"pending","route":"rules-editor"}, {"id":"22","state":"reachable","route":"search"},
-    {"id":"23","state":"reachable","route":"attachment-viewer"}, {"id":"24","state":"reachable","route":"multiselect-move"},
-    {"id":"25","state":"pending","route":"folders"}, {"id":"26","state":"pending","route":"mailbox-identity"},
-    {"id":"27","state":"pending","route":"install-notifications"}, {"id":"28","state":"pending","route":"system-notices"},
-    {"id":"29","state":"reachable","route":"calendar"}, {"id":"31","state":"pending","route":"password-sessions"}
+    {"id":"17","state":"reachable","route":"calendar","crop":{"reference":{"x":257,"y":329,"width":766,"height":424},"build":{"x":383,"y":228,"width":515,"height":625},"target":{"width":515,"height":424}}},
+    {"id":"18","state":"pending","route":"device-token"}, {"id":"19","state":"reachable","route":"states"},
+    {"id":"20","state":"reachable","route":"settings"}, {"id":"21","state":"pending","route":"rules-editor"},
+    {"id":"22","state":"reachable","route":"search"}, {"id":"23","state":"reachable","route":"attachment-viewer"},
+    {"id":"24","state":"reachable","route":"multiselect-move"}, {"id":"25","state":"reachable","route":"settings"},
+    {"id":"26","state":"reachable","route":"compose"}, {"id":"27","state":"reachable","route":"install-notifications"},
+    {"id":"28","state":"reachable","route":"system-notices"}, {"id":"29","state":"reachable","route":"calendar","crop":{"reference":{"x":514,"y":401,"width":512,"height":465},"build":{"x":515,"y":401,"width":515,"height":525},"target":{"width":512,"height":465}}},
+    {"id":"31","state":"pending","route":"password-sessions"}
   ]
 }

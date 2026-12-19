@@ -20,7 +20,7 @@ describe('LoginView MFA step', () => {
     expect(await screen.findByLabelText('Authenticator code')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Use a recovery code' })).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Authenticator code'), { target: { value: '123456' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Verify and sign in' }));
     await waitFor(() => expect(login).toHaveBeenLastCalledWith('person@example.test', 'password', '123456'));
     await waitFor(() => expect(onLoginSuccess).toHaveBeenCalled());
   });

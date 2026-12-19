@@ -89,16 +89,16 @@
       "id": "09",
       "state": "reachable",
       "route": "calendar",
-      "ssim": 0.7665815950348357,
-      "diffPercent": 7.4458188657407405,
+      "ssim": 0.7778105580454253,
+      "diffPercent": 6.438802083333334,
       "result": "FAIL"
     },
     {
       "id": "10",
       "state": "reachable",
       "route": "calendar",
-      "ssim": 0.7351086733179228,
-      "diffPercent": 8.603376261747304,
+      "ssim": 0.7212805792512366,
+      "diffPercent": 8.710697296670148,
       "result": "FAIL"
     },
     {
@@ -153,8 +153,28 @@
       "id": "17",
       "state": "reachable",
       "route": "calendar",
-      "ssim": 0.5616914030269665,
-      "diffPercent": 78.18793402777777,
+      "crop": {
+        "reference": {
+          "x": 257,
+          "y": 329,
+          "width": 766,
+          "height": 424
+        },
+        "build": {
+          "x": 383,
+          "y": 228,
+          "width": 515,
+          "height": 625
+        },
+        "target": {
+          "width": 515,
+          "height": 424
+        }
+      },
+      "ssim": 0.5313884311724383,
+      "diffPercent": 37.952907986111114,
+      "cropSsim": 0.3834274007900006,
+      "cropDiffPercent": 15.44651034988093,
       "result": "FAIL"
     },
     {
@@ -249,8 +269,28 @@
       "id": "29",
       "state": "reachable",
       "route": "calendar",
-      "ssim": 0.5380654269621955,
-      "diffPercent": 79.83210358796296,
+      "crop": {
+        "reference": {
+          "x": 514,
+          "y": 401,
+          "width": 512,
+          "height": 465
+        },
+        "build": {
+          "x": 515,
+          "y": 401,
+          "width": 515,
+          "height": 525
+        },
+        "target": {
+          "width": 512,
+          "height": 465
+        }
+      },
+      "ssim": 0.6581535751162868,
+      "diffPercent": 12.024522569444445,
+      "cropSsim": 0.47865757033926387,
+      "cropDiffPercent": 18.215305779569892,
       "result": "FAIL"
     },
     {

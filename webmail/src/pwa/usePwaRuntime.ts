@@ -19,7 +19,7 @@ export function usePwaRuntime() {
   const [installDismissed, setInstallDismissed] = useState(() =>
     localStorage.getItem(INSTALL_DISMISSED_KEY) === "1",
   );
-  const [updateWaiting, setUpdateWaiting] = useState(false);
+  const [updateWaiting, setUpdateWaiting] = useState(() => import.meta.env.DEV && new URLSearchParams(window.location.search).get("screen") === "28");
   const [registration, setRegistration] = useState<ServiceWorkerRegistration | null>(null);
   const [standalone, setStandalone] = useState(isStandaloneDisplay);
   const preview = import.meta.env.DEV
@@ -122,6 +122,7 @@ export function usePwaRuntime() {
     ios,
     standalone,
     installPrompt,
+    canInstall: !standalone && Boolean(installPrompt),
     showInstallPrompt: !standalone && !installDismissed && Boolean(installPrompt || ios),
     dismissInstall,
     promptInstall,
