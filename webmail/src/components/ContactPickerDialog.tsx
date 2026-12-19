@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { Contact } from '../types';
 import { useI18n } from '../i18n';
-import { Button, Dialog } from './ui';
+import { Button, Checkbox, Dialog, TextField } from './ui';
 
 type RecipientField = 'to' | 'cc' | 'bcc';
 
@@ -81,25 +81,27 @@ export const ContactPickerDialog: React.FC<ContactPickerDialogProps> = ({
   const selectedCount = selected.size;
 
   return <Dialog open={open} title={title ?? t('contacts.selectFor', { field: fieldLabel })} ariaLabel={t('contacts.selectField', { field: fieldLabel })}
-    onClose={onClose} className="contact-picker-dialog" initialFocus="first-control">
-    <p>{description ?? t('contacts.chooseDirectory')}</p>
-    <input className="ui-field contact-picker-search" type="text" placeholder={t('contacts.search')} value={search} onChange={(event) => setSearch(event.target.value)} />
-    <div className="contact-picker-list">
-      {filteredContacts.length === 0 && <div className="contact-picker-empty">{t('contacts.empty')}</div>}
+    onClose={onClose} className="w-full max-w-xl" initialFocus="first-control">
+    <div className="p-gutter-lg">
+    <p className="mb-gutter-md font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{description ?? t('contacts.chooseDirectory')}</p>
+    <TextField className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" type="search" aria-label={t('contacts.search')} placeholder={t('contacts.search')} value={search} onChange={(event) => setSearch(event.target.value)} />
+    <div className="mt-gutter-md max-h-[50vh] overflow-y-auto">
+      {filteredContacts.length === 0 && <div className="p-gutter-md font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('contacts.empty')}</div>}
       {filteredContacts.map((contact) => {
         const email = contact.email.trim().toLowerCase();
         const checked = selected.has(email);
-        return <label key={email} className={`contact-picker-row ${checked ? 'selected' : ''}`}>
-          <input type="checkbox" checked={checked} onChange={() => toggle(email)} />
-          <div className="contact-picker-main"><div className="contact-picker-name">{contact.name || contact.email}</div>
-            <div className="contact-picker-email">{contact.email}</div>
-            {(contact.organization || contact.department) && <div className="contact-picker-meta">{[contact.organization, contact.department].filter(Boolean).join(' · ')}</div>}
+        return <label key={email} className={`flex cursor-pointer items-center gap-gutter-md border-b border-light-outline-variant p-gutter-md dark:border-dark-outline-variant ${checked ? 'bg-light-surface-container-low dark:bg-dark-surface-container-low' : ''}`}>
+          <Checkbox checked={checked} onChange={() => toggle(email)} />
+          <div className="min-w-0 flex-1"><div className="truncate font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{contact.name || contact.email}</div>
+            <div className="truncate font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{contact.email}</div>
+            {(contact.organization || contact.department) && <div className="truncate font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{[contact.organization, contact.department].filter(Boolean).join(' · ')}</div>}
           </div>
-          <div className="contact-picker-badges"><span className="contact-picker-badge">{contact.book}</span>{contact.kind && <span className="contact-picker-badge muted">{contact.kind}</span>}</div>
+          <div className="flex flex-wrap justify-end gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"><span>{contact.book}</span>{contact.kind && <span>{contact.kind}</span>}</div>
         </label>;
       })}
     </div>
-    <div className="ui-dialog-actions contact-picker-actions"><span>{t('contacts.selected', { count: selectedCount })}</span>
+    </div>
+    <div className="flex items-center justify-end gap-gutter-sm border-t border-light-outline-variant p-gutter-lg dark:border-dark-outline-variant"><span className="mr-auto font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('contacts.selected', { count: selectedCount })}</span>
       <Button type="button" variant="secondary" onClick={onClose}>{t('contacts.cancel')}</Button>
       <Button type="button" onClick={() => onApply([...selected])}>{t('contacts.addSelected')}</Button>
     </div>

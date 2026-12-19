@@ -17,7 +17,7 @@ async function startWebmail() {
         if (["07", "08"].includes(screen)) query.set("mockComposer", "1");
         if (["09", "10", "17", "29"].includes(screen)) query.set("e4-preview", "1");
         if (["09", "10"].includes(screen)) query.set("e4-view", "week");
-        if (screen === "13") { query.set("e5-preview", "1"); query.set("e5-screen", "detail"); }
+        if (screen === "13") query.set("e5-preview", "1");
         if (screen === "14") query.set("e5-preview", "1");
         if (["11", "12"].includes(screen)) query.set("view", "settings");
         if (["20", "25"].includes(screen)) query.set("view", "settings");
@@ -30,11 +30,25 @@ async function startWebmail() {
         localStorage.setItem("miautrix.lang", language);
       if (theme === "light" || theme === "dark")
         localStorage.setItem("miautrix.theme", theme);
-      if (screen !== "27") localStorage.setItem("miautrix.pwa.install-dismissed", "1");
+      if (screen === "27") localStorage.removeItem("miautrix.pwa.install-dismissed");
+      else localStorage.setItem("miautrix.pwa.install-dismissed", "1");
+      if (screen === "28") localStorage.setItem("miautrix.pwa.notifications-dismissed", "1");
+      else if (screen !== "27") localStorage.setItem("miautrix.pwa.notifications-dismissed", "1");
+      if (screen === "27") localStorage.removeItem("miautrix.pwa.notifications-dismissed");
       const { freezeReferenceTime } = await import("./dev/fixtures");
       freezeReferenceTime();
-      const { installMockApi } = await import("./dev/mockApi");
-      await installMockApi();
+      if (["11", "12", "20", "25", "26", "27", "28"].includes(screen ?? "")) {
+        const { installMockApi } = await import("./dev/mockApi");
+        await installMockApi();
+      }
+      if (["03", "04", "27"].includes(screen ?? "")) {
+        const installEvent = Object.assign(new Event("beforeinstallprompt"), {
+          prompt: async () => undefined,
+          userChoice: Promise.resolve({ outcome: "accepted", platform: "web" }),
+        });
+        window.setTimeout(() => window.dispatchEvent(installEvent), 0);
+      }
+      if (screen === "28") Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
     }
   }
   createRoot(document.getElementById("root")!).render(<App />);

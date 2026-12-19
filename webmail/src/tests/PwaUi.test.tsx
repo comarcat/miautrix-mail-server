@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n";
 import { PwaInstallPrompt } from "../components/pwa/PwaInstallPrompt";
-import { PwaOfflineNotice } from "../components/pwa/PwaOfflineNotice";
+import { PwaNotificationPrompt } from "../components/pwa/PwaNotificationPrompt";
+import { SystemNotices } from "../components/SystemNotices";
 import { isIosDevice, usePwaRuntime } from "../pwa/usePwaRuntime";
 import { act, renderHook } from "@testing-library/react";
 
@@ -50,12 +51,34 @@ describe("PWA UI states", () => {
     expect(screen.queryByRole("region", { name: /install miautrix webmail/i })).not.toBeInTheDocument();
   });
 
-  it("shows an offline status without suggesting that email is cached", () => {
-    const { rerender } = renderPwa(<PwaOfflineNotice online={false} />);
-    const status = screen.getByRole("status");
-    expect(status).toBeInTheDocument();
-    expect(status.textContent).not.toMatch(/cached email|send later|outbox/i);
-    rerender(<I18nProvider><PwaOfflineNotice online /></I18nProvider>);
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  it("shows offline status through the unified system notices", () => {
+    renderPwa(<SystemNotices offline />);
+    expect(screen.getByText(/showing saved mail/i)).toBeInTheDocument();
+  });
+
+  it("keeps notification activation disabled until notification setup is available", () => {
+    const onDismiss = vi.fn();
+    renderPwa(<PwaNotificationPrompt onDismiss={onDismiss} />);
+    expect(screen.getByRole("button", { name: "Enable" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Later" }));
+    expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
+  it("renders update and maintenance notices with the reload action", () => {
+    const onReload = vi.fn();
+    renderPwa(<SystemNotices updateAvailable maintenance onReload={onReload} />);
+    expect(screen.getByText("A new version is available")).toBeInTheDocument();
+    expect(screen.getByText(/scheduled maintenance/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+    expect(onReload).toHaveBeenCalledOnce();
+  });
+
+  it("renders the mobile install prompt as a dismissible bottom sheet", () => {
+    const onDismiss = vi.fn();
+    const installPrompt = { prompt: vi.fn(), userChoice: Promise.resolve({ outcome: "accepted" as const }) } as any;
+    renderPwa(<PwaInstallPrompt installPrompt={installPrompt} ios={false} presentation="sheet" onInstall={vi.fn()} onDismiss={onDismiss} />);
+    expect(screen.getByRole("dialog", { name: "Install Miautrix Webmail" })).toHaveAttribute("aria-modal", "true");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onDismiss).toHaveBeenCalledOnce();
   });
 });

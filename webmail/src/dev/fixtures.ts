@@ -30,14 +30,15 @@ export function freezeReferenceTime() {
 }
 export const visualScreens = [
   { id: "01", state: "reachable", view: "inbox" }, { id: "02", state: "reachable", view: "inbox" },
-  { id: "03", state: "pending", view: "login-mfa" }, { id: "04", state: "pending", view: "login-mfa" },
+  { id: "03", state: "reachable", view: "login-mfa" }, { id: "04", state: "reachable", view: "login-mfa" },
   { id: "05", state: "reachable", view: "inbox" }, { id: "06", state: "reachable", view: "inbox" },
   { id: "07", state: "reachable", view: "compose" }, { id: "08", state: "reachable", view: "compose" },
   { id: "09", state: "reachable", view: "calendar" }, { id: "10", state: "reachable", view: "calendar" },
   { id: "11", state: "reachable", view: "settings" }, { id: "12", state: "reachable", view: "settings" },
   { id: "13", state: "reachable", view: "contacts" }, { id: "14", state: "reachable", view: "contacts" },
   { id: "15", state: "reachable", view: "read" },
-  ...[16, 18, 19, 21, 22, 23, 24, 27, 28].map((id) => ({ id: String(id).padStart(2, "0"), state: "pending", view: "state-specific" })),
+  ...[16, 18, 19, 21, 22, 23, 24].map((id) => ({ id: String(id).padStart(2, "0"), state: "pending", view: "state-specific" })),
+  { id: "27", state: "reachable", view: "install-notifications" }, { id: "28", state: "reachable", view: "system-notices" },
   { id: "20", state: "reachable", view: "settings-signatures" }, { id: "25", state: "reachable", view: "settings-folders" }, { id: "26", state: "reachable", view: "compose-identity" },
   { id: "17", state: "reachable", view: "calendar" }, { id: "29", state: "reachable", view: "calendar" },
   { id: "31", state: "pending", view: "password-sessions" },

@@ -53,7 +53,7 @@ Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910
 | 08 | Mobile compose; Elena sender, Carlos Ruiz recipient, Spanish maintenance copy and 640 KB PDF. |
 | 09 | Desktop calendar week 14–20 Dec; Monday–Friday time grid, all-day maintenance, pending deployment, colleague availability, PWA review, weekly close, today highlight and current-time line. |
 | 10 | Mobile week strip with selected-day agenda cards, long readable titles, calendar FAB and shell bottom navigation. |
-| 11 | Desktop settings with Spanish general panel, light theme, one-minute refresh and Contratos 2026 rule. |
+| 11 | Desktop settings with Spanish general panel, light theme, five-minute refresh and Contratos 2026 rule. |
 | 12 | Mobile settings with Spanish/light preferences, PWA notifications and account/security sections. |
 | 13 | Desktop personal contacts (28); Carlos Ruiz selected with email, organization, department and phone. |
 | 14 | Mobile contacts with 28 personal and 142 company-directory contacts; reference first three rows. |

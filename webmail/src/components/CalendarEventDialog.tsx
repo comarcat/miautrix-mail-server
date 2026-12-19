@@ -16,18 +16,28 @@ interface CalendarEventDialogProps {
   onAcceptProposal: (event: CalendarEvent, attendeeId: string) => void;
   onDeclineProposal: (event: CalendarEvent, attendeeId: string) => void;
   onOpenRsvp: (event: CalendarEvent) => void;
+  anchorRect?: DOMRect | null;
 }
 
 export const CalendarEventDialog: React.FC<CalendarEventDialogProps> = ({
   event, canEdit, detailsVisible, currentUserEmail, onClose, onEdit, onDelete,
-  onResend, onAcceptProposal, onDeclineProposal, onOpenRsvp,
+  onResend, onAcceptProposal, onDeclineProposal, onOpenRsvp, anchorRect,
 }) => {
   const { t, language } = useI18n();
   const locale = language === 'es' ? 'es-ES' : 'en-US';
   const organizer = event.isOwn !== false;
   const myAttendee = event.attendees?.find((attendee) => attendee.email.toLowerCase() === currentUserEmail.toLowerCase());
-  const pending = myAttendee?.responseStatus === 'needs_action';
   const date = new Date(event.startTime);
+  const popover = anchorRect && window.innerWidth >= 768;
+  const popoverPosition: React.CSSProperties | undefined = popover ? {
+    position: 'fixed',
+    top: Math.max(8, Math.min(anchorRect.bottom + 33, window.innerHeight - 488)),
+    left: Math.max(8, Math.min(anchorRect.left - 384, window.innerWidth - 523)),
+    width: 'min(515px, calc(100vw - 16px))',
+    maxWidth: 'none',
+    maxHeight: 'calc(100dvh - 16px)',
+    margin: 0,
+  } : undefined;
   const responseText = (status: string) => {
     if (status === 'accepted') return t('calendar.response.accepted');
     if (status === 'tentative') return t('calendar.response.tentative');
@@ -36,8 +46,8 @@ export const CalendarEventDialog: React.FC<CalendarEventDialogProps> = ({
     return t('calendar.response.needsAction');
   };
 
-  return <Dialog open title={detailsVisible ? event.title : t('calendar.busy')} onClose={onClose} className="w-full max-w-xl" testId="calendar-event-detail">
-    <div className="flex flex-col gap-gutter-lg p-gutter-lg">
+  return <Dialog open title={detailsVisible ? event.title : t('calendar.busy')} onClose={onClose} className={popover ? '!rounded-lg !p-0 [&_.ui-dialog-header]:px-gutter-lg [&_.ui-dialog-header]:pt-gutter-lg [&_.ui-dialog-header]:pb-gutter-xs [&_.ui-dialog-header_h2]:!text-title-md' : 'w-full max-w-xl'} backdropClassName={popover ? '!grid !place-items-start !p-0 !bg-black/10' : ''} style={popoverPosition} testId="calendar-event-detail">
+    <div className={`flex flex-col ${popover ? 'gap-gutter-sm p-gutter-md' : 'gap-gutter-lg p-gutter-lg'}`}>
       <div className="flex flex-col gap-gutter-md">
           {event.externallyEdited && <p role="status" className="rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-surface-variant dark:border-dark-outline-variant dark:bg-dark-surface-container-low dark:text-dark-on-surface-variant">{t('calendar.externallyEdited')}</p>}
         <div className="flex items-center gap-gutter-sm font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"><Clock3 size={16} /><span>{date.toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} · {date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}–{new Date(event.endTime).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</span></div>
@@ -55,7 +65,6 @@ export const CalendarEventDialog: React.FC<CalendarEventDialogProps> = ({
           <Button type="button" variant="secondary" className="justify-center" onClick={() => onResend(event)}><Send size={16} />{t('calendar.resendInvitations')}</Button>
           <Button type="button" variant="destructive" className="justify-center" onClick={() => onDelete(event)}><Trash2 size={16} />{t('calendar.deleteEvent')}</Button>
         </>}
-        {myAttendee && !pending && <span className="rounded-full bg-light-surface-container-high px-gutter-md py-gutter-xs text-center font-label text-label-sm text-light-on-surface dark:bg-dark-surface-container-high dark:text-dark-on-surface">{responseText(myAttendee.responseStatus)}</span>}
         {myAttendee && !organizer && detailsVisible && <div className="border-t border-light-outline-variant pt-gutter-sm dark:border-dark-outline-variant"><div className="grid grid-cols-3 gap-gutter-xs">{(['accepted', 'tentative', 'declined'] as const).map((response) => <Button key={response} type="button" variant={myAttendee.responseStatus === response ? 'primary' : 'secondary'} className="justify-center px-2 text-center" onClick={() => onOpenRsvp(event)}>{t(`calendar.response.${response}`)}</Button>)}</div></div>}
       </aside>
     </div>
