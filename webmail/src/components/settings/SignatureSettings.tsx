@@ -1,5 +1,8 @@
+import { useRef } from "react";
 import { sanitizeSignatureHtml } from "./signaturePreview";
 import { Select, Switch } from "../ui";
+import { composeIcons } from "../ui/icons";
+import { useI18n } from "../../i18n";
 import type { MailSignature } from "../../types";
 
 type Props = {
@@ -10,16 +13,46 @@ type Props = {
 };
 
 export function SignatureSettings({ signatures, name, content, html, isDefault, editingId, onName, onContent, onHtml, onDefault, onSave, onNew, onEdit, onDelete }: Props) {
-  return <main className="p-gutter-xl bg-light-surface-container-lowest"><div className="max-w-4xl flex flex-col gap-gutter-xl">
-    <section className="flex flex-col gap-gutter-md">
-      <div className="flex items-center justify-between gap-gutter-md"><div><h1 className="font-headline text-headline-md text-light-primary">Firmas de correo</h1><p className="font-body text-body-md text-light-on-surface-variant">Administra tus firmas HTML con vista previa sanitizada y asígnalas a cada dirección de envío.</p></div><button type="button" onClick={onNew} className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-secondary text-light-on-secondary font-label text-label-md hover:opacity-90">＋&nbsp;Nueva firma</button></div>
-      <div className="rounded-md border border-light-outline-variant bg-light-surface-container-low divide-y divide-light-outline-variant">{signatures.map((signature) => <div key={signature.id} className={`p-gutter-md flex items-center justify-between gap-gutter-md ${signature.isDefault ? "bg-light-surface-container-highest/50" : ""}`}><div className="flex items-center gap-gutter-sm"><span className={`font-body text-title-sm ${signature.isDefault ? "text-light-primary" : "text-light-on-surface"}`}>{signature.name}</span>{signature.isDefault && <span className="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">Predeterminada</span>}<span className="font-mono text-mono-sm text-light-on-surface-variant">{signature.isDefault ? "elena.vargas@miautrix.com" : "soporte@miautrix.com"}</span></div><div className="flex items-center gap-gutter-xs">{!signature.isDefault && <button type="button" className="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm text-light-primary">Marcar predeterminada</button>}<button type="button" onClick={() => onEdit(signature)} className="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm">Editar</button><button type="button" onClick={() => onDelete(signature.id)} className="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-error font-label text-label-sm">Borrar</button></div></div>)}</div>
-      <form onSubmit={onSave} className="rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg flex flex-col gap-gutter-md">
-        <div className="grid grid-cols-2 gap-gutter-md"><label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant">Nombre de la firma<input value={name} onChange={(event) => onName(event.target.value)} className="rounded border border-light-outline-variant px-gutter-md py-gutter-xs font-body text-body-md" /></label><label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant">Asignar a dirección de envío<Select disabled><option>elena.vargas@miautrix.com (Principal)</option><option>soporte@miautrix.com (Alias)</option></Select></label></div>
-        <div className="grid grid-cols-2 gap-gutter-md"><div className="flex flex-col border border-light-outline-variant rounded overflow-hidden"><div className="px-gutter-sm py-gutter-xs border-b border-light-outline-variant bg-light-surface-container-low flex items-center gap-gutter-xs">{["format_bold", "format_italic", "link", "image"].map((icon) => <button type="button" key={icon} aria-label={icon} className="w-7 h-7 inline-flex items-center justify-center rounded hover:bg-light-surface-container"><span className="material-symbols-outlined text-title-sm" aria-hidden="true">{icon}</span></button>)}</div><div aria-label="Contenido de firma" contentEditable suppressContentEditableWarning className="p-gutter-md min-h-[110px] font-body text-body-sm text-light-on-surface" onInput={(event) => { onHtml(event.currentTarget.innerHTML); onContent(event.currentTarget.innerText); }} dangerouslySetInnerHTML={{ __html: sanitizeSignatureHtml(html || content.replace(/\n/g, "<br>")) }} /></div><div className="flex flex-col border border-light-outline-variant rounded bg-light-surface-container-low overflow-hidden"><div className="px-gutter-md py-gutter-xs border-b border-light-outline-variant flex items-center justify-between"><span className="font-label text-label-sm text-light-on-surface-variant">Vista previa</span><span className="font-label text-label-sm text-light-secondary">✓ HTML sanitizado</span></div><div className="p-gutter-md font-body text-body-sm text-light-on-surface" dangerouslySetInnerHTML={{ __html: sanitizeSignatureHtml(html || content.replace(/\n/g, "<br>")) }} /></div></div>
-        <div className="flex items-center justify-between"><Switch checked={isDefault} onChange={onDefault} label="Firma predeterminada" /><button type="submit" className="px-gutter-lg py-gutter-xs rounded bg-light-primary-container text-light-on-primary font-label text-label-md">{editingId ? "Guardar cambios" : "Guardar firma"}</button></div>
-      </form>
-    </section>
-  </div></main>;
+  const { t } = useI18n();
+  const editorRef = useRef<HTMLDivElement>(null);
+  const editorHtml = sanitizeSignatureHtml(html || content.replace(/\n/g, "<br>"));
+  const toolbar = [
+    ["format_bold", "settings.signatureBold", "bold"],
+    ["format_italic", "settings.signatureItalic", "italic"],
+    ["link", "settings.signatureLink", "createLink"],
+    ["image", "settings.signatureImage", "insertImage"],
+  ] as const;
+  return <main className="min-w-0 bg-light-surface-container-lowest p-gutter-xl text-light-on-surface">
+    <div className="mx-auto flex max-w-5xl flex-col gap-gutter-xl">
+      <section className="flex flex-col gap-gutter-md">
+        <header className="flex flex-wrap items-start justify-between gap-gutter-md">
+          <div><h1 className="font-headline text-headline-md text-light-primary">{t("settings.signatureTitle")}</h1><p className="mt-gutter-xs font-body text-body-md text-light-on-surface-variant">{t("settings.signatureDescription")}</p></div>
+          <button type="button" onClick={onNew} className="inline-flex min-h-11 items-center gap-gutter-xs rounded bg-light-secondary px-gutter-md font-label text-label-md text-light-on-secondary"><span aria-hidden="true">＋</span>{t("signature.new")}</button>
+        </header>
+        <div className="divide-y divide-light-outline-variant rounded-md border border-light-outline-variant bg-light-surface-container-low">
+          {signatures.map((signature) => <div key={signature.id} className={`flex flex-wrap items-center justify-between gap-gutter-md p-gutter-md ${signature.isDefault ? "bg-light-surface-container-highest/50" : ""}`}>
+            <div className="flex min-w-0 flex-wrap items-center gap-gutter-sm"><span className={`font-body text-title-sm ${signature.isDefault ? "text-light-primary" : "text-light-on-surface"}`}>{signature.name}</span>{signature.isDefault && <span className="rounded-full bg-light-secondary-container px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-secondary-container">{t("settings.signatureDefaultBadge")}</span>}<span className="font-mono text-mono-sm text-light-on-surface-variant">{signature.isDefault ? t("settings.signatureDefaultAddress") : t("settings.signatureAliasAddress")}</span></div>
+            <div className="flex flex-wrap items-center gap-gutter-xs">{!signature.isDefault && <button type="button" onClick={() => { onEdit(signature); onDefault(true); }} className="min-h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm font-label text-label-sm text-light-primary">{t("settings.signatureMakeDefault")}</button>}<button type="button" onClick={() => onEdit(signature)} className="min-h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm font-label text-label-sm">{t("rules.edit")}</button><button type="button" onClick={() => onDelete(signature.id)} className="min-h-9 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm font-label text-label-sm text-light-error">{t("settings.signatureDelete")}</button></div>
+          </div>)}
+        </div>
+        <form onSubmit={onSave} className="flex flex-col gap-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg">
+          <div className="grid gap-gutter-md md:grid-cols-2">
+            <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant">{t("signature.name")}<input value={name} onChange={(event) => onName(event.target.value)} className="min-h-11 rounded border border-light-outline-variant px-gutter-md font-body text-body-md" /></label>
+            <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant">{t("signature.assignAddress")}<Select disabled><option>{t("settings.signatureAddressPrimary")}</option><option>{t("settings.signatureAddressAlias")}</option></Select></label>
+          </div>
+          <div className="grid min-w-0 gap-gutter-md md:grid-cols-2">
+            <div className="flex min-w-0 flex-col overflow-hidden rounded border border-light-outline-variant">
+              <div className="flex items-center gap-gutter-xs border-b border-light-outline-variant bg-light-surface-container-low px-gutter-sm py-gutter-xs">{toolbar.map(([icon, key, command]) => { const Glyph = composeIcons[icon]; return <button type="button" key={icon} aria-label={t(key)} title={t(key)} onClick={() => { editorRef.current?.focus(); document.execCommand(command); if (editorRef.current) { onHtml(editorRef.current.innerHTML); onContent(editorRef.current.innerText); } }} className="inline-flex size-8 items-center justify-center rounded hover:bg-light-surface-container"><Glyph className="size-4" aria-hidden="true" /></button>; })}</div>
+              <div ref={editorRef} aria-label={t("settings.signatureContent")} contentEditable suppressContentEditableWarning className="min-h-[180px] p-gutter-md font-body text-body-sm text-light-on-surface focus:outline-none" onInput={(event) => { onHtml(event.currentTarget.innerHTML); onContent(event.currentTarget.innerText); }} dangerouslySetInnerHTML={{ __html: editorHtml }} />
+            </div>
+            <div className="flex min-w-0 flex-col overflow-hidden rounded border border-light-outline-variant bg-light-surface-container-low">
+              <div className="flex items-center justify-between border-b border-light-outline-variant px-gutter-md py-gutter-xs"><span className="font-label text-label-sm text-light-on-surface-variant">{t("signature.preview")}</span><span className="font-label text-label-sm text-light-secondary">✓ {t("settings.signatureSanitized")}</span></div>
+              <div className="min-h-[180px] p-gutter-md font-body text-body-sm text-light-on-surface" dangerouslySetInnerHTML={{ __html: editorHtml }} />
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-gutter-md"><Switch checked={isDefault} onChange={onDefault} label={t("signature.setDefault")} /><button type="submit" className="min-h-11 rounded bg-light-primary-container px-gutter-lg font-label text-label-md text-light-on-primary">{editingId ? t("settings.signatureSaveChanges") : t("settings.signatureSave")}</button></div>
+        </form>
+      </section>
+    </div>
+  </main>;
 }
-
