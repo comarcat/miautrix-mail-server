@@ -1,6 +1,6 @@
 import App from "../../App";
 import { SecurityPreviewProvider } from "../../components/settings/security/SecurityPreviewContext";
-import { deviceTokenFixture, mfaEnrollFixture } from "../fixtures/security";
+import { deviceTokenFixture, mfaEnrollFixture, rulesEditorFixture } from "../fixtures/security";
 
 const securityPreviewByScreen = {
   "16": {
@@ -13,7 +13,7 @@ const securityPreviewByScreen = {
     deviceToken: deviceTokenFixture.token,
     deviceName: deviceTokenFixture.name,
   },
-  "21": { activeSection: "rules" },
+  "21": { activeSection: "rules", initialRule: rulesEditorFixture[0] },
   "31": { activeSection: "security", showPasswordSessions: true },
 } as const;
 

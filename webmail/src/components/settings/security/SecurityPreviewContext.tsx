@@ -1,15 +1,6 @@
-import { createContext, useContext } from "react";
+import type { ReactNode } from "react";
+import { SecurityPreviewContext, type SecurityPreviewState } from "./securityPreviewState";
 
-export interface SecurityPreviewState {
-  activeSection: "security" | "devices" | "rules";
-  mfaSetup?: { secret: string; otpauthUri: string };
-  recoveryCodes?: string[];
-  deviceToken?: string;
-  deviceName?: string;
-  showPasswordSessions?: boolean;
+export function SecurityPreviewProvider({ value, children }: { value: SecurityPreviewState; children: ReactNode }) {
+  return <SecurityPreviewContext.Provider value={value}>{children}</SecurityPreviewContext.Provider>;
 }
-
-const SecurityPreviewContext = createContext<SecurityPreviewState | null>(null);
-
-export const SecurityPreviewProvider = SecurityPreviewContext.Provider;
-export const useSecurityPreview = () => useContext(SecurityPreviewContext);

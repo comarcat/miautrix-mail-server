@@ -145,24 +145,40 @@
       "id": "16",
       "state": "reachable",
       "route": "mfa-enroll",
-      "ssim": 0.7848560348649474,
-      "diffPercent": 6.329210069444445,
+      "ssim": 0.6493366106982152,
+      "diffPercent": 8.359519675925926,
+      "belowTopBar": {
+        "ssim": 0.6554993272120612,
+        "diffPercent": 8.098831176757812
+      },
+      "belowTopBarAndSettingsRow": {
+        "ssim": 0.6503376370360254,
+        "diffPercent": 8.303332270408163
+      },
       "result": "FAIL"
     },
     {
       "id": "17",
-      "state": "pending",
-      "route": "event-create",
+      "state": "reachable",
+      "route": "calendar",
       "ssim": null,
       "diffPercent": null,
-      "result": "PENDING"
+      "result": "MISSING"
     },
     {
       "id": "18",
       "state": "reachable",
       "route": "device-token",
-      "ssim": 0.8021122599764482,
-      "diffPercent": 7.417968749999999,
+      "ssim": 0.8488237152448553,
+      "diffPercent": 5.275969328703703,
+      "belowTopBar": {
+        "ssim": 0.840297100317852,
+        "diffPercent": 5.5644989013671875
+      },
+      "belowTopBarAndSettingsRow": {
+        "ssim": 0.8328849061867668,
+        "diffPercent": 5.814333545918368
+      },
       "result": "FAIL"
     },
     {
@@ -185,8 +201,16 @@
       "id": "21",
       "state": "reachable",
       "route": "rules-editor",
-      "ssim": 0.7891140766911539,
-      "diffPercent": 4.197771990740741,
+      "ssim": 0.6207156313339911,
+      "diffPercent": 6.939742476851851,
+      "belowTopBar": {
+        "ssim": 0.6115093299157562,
+        "diffPercent": 6.9579315185546875
+      },
+      "belowTopBarAndSettingsRow": {
+        "ssim": 0.6233881082249919,
+        "diffPercent": 6.8440688775510194
+      },
       "result": "FAIL"
     },
     {
@@ -247,18 +271,26 @@
     },
     {
       "id": "29",
-      "state": "pending",
-      "route": "event-detail",
+      "state": "reachable",
+      "route": "calendar",
       "ssim": null,
       "diffPercent": null,
-      "result": "PENDING"
+      "result": "MISSING"
     },
     {
       "id": "31",
       "state": "reachable",
       "route": "password-sessions",
-      "ssim": 0.7110261632105622,
-      "diffPercent": 5.891420717592593,
+      "ssim": 0.593183286295,
+      "diffPercent": 8.151331018518519,
+      "belowTopBar": {
+        "ssim": 0.5909059641407864,
+        "diffPercent": 8.082733154296875
+      },
+      "belowTopBarAndSettingsRow": {
+        "ssim": 0.5967460674485596,
+        "diffPercent": 8.028938137755102
+      },
       "result": "FAIL"
     }
   ]

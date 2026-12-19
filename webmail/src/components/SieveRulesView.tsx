@@ -11,9 +11,9 @@ import { sanitizeSignatureHtml } from "./settings/signaturePreview";
 import { Checkbox, Select } from "./ui";
 import { ChangePasswordView } from "./ChangePasswordView";
 import { ConfirmDialog } from "./ui";
-import { useSecurityPreview } from "./settings/security/SecurityPreviewContext";
+import { useSecurityPreview } from "./settings/security/useSecurityPreview";
 import type { Mailbox } from "../types";
-import { Flag, Folder, ListFilter, PenLine, Settings2, ShieldCheck, Smartphone } from "lucide-react";
+import { Flag, Folder, ListFilter, Monitor, PenLine, Settings2, ShieldCheck, Smartphone } from "lucide-react";
 
 const FLAG_COLORS = ["red", "blue", "green", "orange", "purple"] as const;
 const FLAG_SWATCH_CLASSES: Record<FlagColor, string> = {
@@ -47,18 +47,19 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
 }) => {
   const { language, setLanguage, theme, setTheme, t } = useI18n();
   const securityPreview = useSecurityPreview();
+  const initialRule = securityPreview?.initialRule ?? (securityPreview?.activeSection === "rules" ? initialRules[0] : undefined);
   const [activeSettingsSection, setActiveSettingsSection] = useState<string | null>(() => securityPreview?.activeSection ?? (typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px)").matches ? null : "generalLanguage"));
   const [rules, setRules] = useState<SieveFilterRule[]>(initialRules);
-  const [newRuleName, setNewRuleName] = useState(() => securityPreview?.activeSection === "rules" ? initialRules[0]?.name ?? "" : "");
+  const [newRuleName, setNewRuleName] = useState(() => initialRule?.name ?? "");
   const [newRuleField, setNewRuleField] = useState<
     "from" | "subject" | "to" | "header"
-  >(securityPreview?.activeSection === "rules" ? initialRules[0]?.field ?? "subject" : "subject");
-  const [newRuleComparator, setNewRuleComparator] = useState<SieveFilterRule["comparator"]>(() => securityPreview?.activeSection === "rules" ? initialRules[0]?.comparator ?? "contains" : "contains");
-  const [newRuleValue, setNewRuleValue] = useState(() => securityPreview?.activeSection === "rules" ? initialRules[0]?.value ?? "" : "");
+  >(initialRule?.field ?? "subject");
+  const [newRuleComparator, setNewRuleComparator] = useState<SieveFilterRule["comparator"]>(() => initialRule?.comparator ?? "contains");
+  const [newRuleValue, setNewRuleValue] = useState(() => initialRule?.value ?? "");
   const [newRuleAction, setNewRuleAction] = useState<
     "fileinto" | "redirect" | "reject" | "addflag" | "discard"
-  >(securityPreview?.activeSection === "rules" ? initialRules[0]?.action ?? "fileinto" : "fileinto");
-  const [newRuleTarget, setNewRuleTarget] = useState(() => securityPreview?.activeSection === "rules" ? initialRules[0]?.targetFolder ?? "" : "");
+  >(initialRule?.action ?? "fileinto");
+  const [newRuleTarget, setNewRuleTarget] = useState(() => initialRule?.targetFolder ?? "");
   const [refreshInterval, setRefreshInterval] = useState(() => {
     const stored = window.localStorage.getItem(
       "miautrix_webmail_refresh_interval",
@@ -92,7 +93,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
   const [signatureDefault, setSignatureDefault] = useState(false);
   const [ruleError, setRuleError] = useState("");
   const [folderOptions, setFolderOptions] = useState<Mailbox[]>([]);
-  const [editingRuleId, setEditingRuleId] = useState<string | null>(() => securityPreview?.activeSection === "rules" ? initialRules[0]?.id ?? null : null);
+  const [editingRuleId, setEditingRuleId] = useState<string | null>(() => initialRule?.id ?? null);
   const [deleteRuleId, setDeleteRuleId] = useState<string | null>(null);
   const [deleteSignatureId, setDeleteSignatureId] = useState<string | null>(null);
 
@@ -291,9 +292,6 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
     setEditingRuleId(rule.id); setNewRuleName(rule.name); setNewRuleField(rule.field);
     setNewRuleComparator(rule.comparator); setNewRuleValue(rule.value); setNewRuleAction(rule.action); setNewRuleTarget(rule.targetFolder ?? "");
   };
-  useEffect(() => {
-    if (securityPreview?.activeSection === "rules" && initialRules[0] && !editingRuleId) editRule(initialRules[0]);
-  }, [securityPreview?.activeSection, initialRules, editingRuleId]);
   const effectiveRuleTarget = newRuleTarget || folderOptions.find(folder => folder.role === "archive")?.id || folderOptions[0]?.id || "";
   const settingsSections = [
     ["generalLanguage", Settings2], ["folders", Folder], ["security", ShieldCheck],
@@ -302,25 +300,27 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
 
   return (
     <div className="settings-page min-h-full bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface" data-active-section={activeSettingsSection ?? ""}>
-      <main className="min-w-0 bg-light-surface-container-lowest px-gutter-lg py-gutter-xl dark:bg-dark-surface-container-lowest md:px-gutter-xl">
-        <div className="mx-auto flex max-w-7xl flex-col gap-gutter-xl">
+      <main className="min-h-full min-w-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest">
+        <div className="flex min-h-full flex-col gap-gutter-xl">
           <header className="flex flex-col gap-gutter-xs" hidden={activeSettingsSection !== "generalLanguage"}>
             <h1 className="font-headline text-headline-lg text-light-primary dark:text-dark-primary">{t("settings.title")}</h1>
             <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("settings.description")}</p>
           </header>
-          <div className="grid min-w-0 gap-gutter-xl lg:grid-cols-[260px_minmax(0,1fr)]">
-            <aside className="settings-section-list rounded-md border border-light-outline-variant bg-light-surface-container-low p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low" aria-label={t("settings.preferences")}>
+          <div className="grid min-w-0 lg:grid-cols-[260px_minmax(0,1fr)]">
+            <aside className="settings-section-list min-h-[calc(100vh-56px)] border-r border-light-outline-variant bg-light-surface-container-low p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low" aria-label={t("settings.preferences")}>
               <span className="px-gutter-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("settings.preferences")}</span>
               <nav className="mt-gutter-sm flex flex-col gap-gutter-xs" aria-label={t("settings.preferences")}>
                 {settingsSections.map(([key, Icon]) => <a key={key} href={`#settings-${key}`} aria-current={activeSettingsSection === key ? "page" : undefined} onClick={() => setActiveSettingsSection(key)} className={`flex min-h-11 items-center gap-gutter-sm rounded px-gutter-md py-gutter-sm font-body text-body-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container ${activeSettingsSection === key ? "bg-light-surface-container-high text-light-primary dark:bg-dark-surface-container-high dark:text-dark-primary" : "text-light-on-surface-variant dark:text-dark-on-surface-variant"}`}><Icon className="size-5 shrink-0" aria-hidden="true" /><span>{t(`settings.${key}` as "settings.generalLanguage" | "settings.folders" | "settings.security" | "settings.devices" | "settings.rules" | "settings.signatures" | "settings.flagAlerts")}</span></a>)}
               </nav>
             </aside>
-            <div className="settings-section-content flex min-w-0 flex-col gap-gutter-xl">
+            <div className="settings-section-content flex min-w-0 flex-col gap-gutter-xl p-gutter-xl lg:max-w-[896px]">
           <button type="button" className="settings-back inline-flex min-h-11 items-center gap-gutter-sm self-start rounded border border-light-outline-variant px-gutter-md font-label text-label-md dark:border-dark-outline-variant md:hidden" onClick={() => setActiveSettingsSection(null)}>{t("settings.backToSections")}</button>
           <section id="settings-security" aria-label={t("settings.security")} hidden={activeSettingsSection !== "security"}>
+            {securityPreview?.mfaSetup && <header className="mb-gutter-xl flex items-center gap-gutter-sm"><ShieldCheck className="size-6 text-light-secondary" aria-hidden="true" /><h1 className="font-headline text-title-md text-light-primary dark:text-dark-primary">{t("mfa.headerTitle")}</h1></header>}
+            {securityPreview?.showPasswordSessions && <header className="mb-gutter-xl"><h1 className="font-headline text-headline-md text-light-primary dark:text-dark-primary">{t("password.sessionsTitle")}</h1><p className="mt-gutter-xs font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("password.sessionsDescription")}</p></header>}
             {!securityPreview?.mfaSetup && <ChangePasswordView required={false} onChanged={async () => undefined} />}
             {!securityPreview?.showPasswordSessions && <MfaSecuritySettings initialSetup={securityPreview?.mfaSetup} initialRecoveryCodes={securityPreview?.recoveryCodes} />}
-            {securityPreview?.showPasswordSessions && <section aria-labelledby="sessions-card-title" className="mt-gutter-xl flex min-h-[250px] flex-col rounded-md border border-light-outline-variant bg-light-surface-container-lowest dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest"><div className="flex items-center justify-between gap-gutter-md border-b border-light-outline-variant bg-light-surface-container-low px-gutter-xl py-gutter-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-low"><h2 id="sessions-card-title" className="font-headline text-title-md text-light-primary dark:text-dark-primary">{t("password.sessionsHeading")}</h2><button type="button" disabled className="min-h-9 rounded border border-light-error px-gutter-md font-label text-label-md text-light-error opacity-50">{t("password.sessionsCloseAllDisabled")}</button></div><div className="flex flex-1 items-center justify-center p-gutter-xl"><p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("password.sessionsUnavailable")}</p></div></section>}
+            {securityPreview?.showPasswordSessions && <section aria-labelledby="sessions-card-title" className="mt-gutter-xl flex min-h-[250px] flex-col rounded-md border border-light-outline-variant bg-light-surface-container-lowest dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest"><div className="flex items-center justify-between gap-gutter-md border-b border-light-outline-variant bg-light-surface-container-low px-gutter-xl py-gutter-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-low"><h2 id="sessions-card-title" className="font-headline text-title-md text-light-primary dark:text-dark-primary">{t("password.sessionsHeading")}</h2><button type="button" disabled className="min-h-9 rounded border border-light-error px-gutter-md font-label text-label-md text-light-error opacity-50">{t("password.sessionsCloseAllDisabled")}</button></div><div className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant" aria-hidden="true">{[0, 1, 2].map(index => <div key={index} className={`flex min-h-[68px] items-center justify-between gap-gutter-md px-gutter-xl py-gutter-md ${index === 1 ? "bg-light-surface-container-low/50 dark:bg-dark-surface-container-low/50" : ""}`}><div className="flex items-center gap-gutter-md">{index === 0 ? <Monitor className="size-5 text-light-primary dark:text-dark-primary" /> : <Smartphone className="size-5 text-light-on-surface-variant dark:text-dark-on-surface-variant" />}<div className="flex flex-col gap-gutter-xs"><span className="h-3 w-32 rounded bg-light-outline-variant/70 dark:bg-dark-outline-variant/70" /><span className="h-2.5 w-48 rounded bg-light-outline-variant/50 dark:bg-dark-outline-variant/50" /></div></div>{index > 0 && <button type="button" disabled className="h-8 w-24 rounded border border-light-outline-variant text-light-error opacity-40 dark:border-dark-outline-variant" />}</div>)}</div><p className="px-gutter-xl py-gutter-sm font-body text-body-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("password.sessionsUnavailable")}</p></section>}
           </section>
           <section id="settings-devices" aria-label={t("settings.devices")} hidden={activeSettingsSection !== "devices"}>
             <DeviceSettings username={currentUserEmail} initialToken={securityPreview?.deviceToken} initialDeviceName={securityPreview?.deviceName} />
@@ -331,13 +331,9 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
             <h2 className="font-headline text-headline-md text-light-primary dark:text-dark-primary">{t("rules.pageTitle")}</h2>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("rules.pageDescription")}</p>
           </header>
-          <details className="card" id="settings-sieveScripts">
-            <summary>{t("settings.advancedScripts")}</summary>
-            <SieveScriptSettings mailboxId={mailboxId} />
-          </details>
           <div className="flex max-w-[896px] flex-col gap-gutter-xl">
             <section className="flex flex-col gap-gutter-md">
-              <div className="flex flex-wrap items-center justify-between gap-gutter-md"><div><h1 className="font-headline text-headline-md text-light-primary dark:text-dark-primary">{t("rules.pageTitle")}</h1><p className="mt-gutter-xs font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("rules.orderDescription")}</p></div><button type="button" className="min-h-10 rounded bg-light-secondary px-gutter-md font-label text-label-md text-light-on-secondary dark:bg-dark-secondary dark:text-dark-on-secondary" onClick={() => { setEditingRuleId(null); setNewRuleName(""); setNewRuleField("subject"); setNewRuleComparator("contains"); setNewRuleValue(""); setNewRuleAction("fileinto"); setNewRuleTarget(""); }}>{t("rules.newRule")}</button></div>
+              <div className="flex flex-wrap items-center justify-between gap-gutter-md"><div><h1 className="font-headline text-headline-md text-light-primary dark:text-dark-primary">{t("rules.pageTitle")}</h1><p className="mt-gutter-xs font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("rules.orderDescription")}</p></div><div className="flex items-center gap-gutter-sm"><details className="relative"><summary className="flex min-h-10 cursor-pointer list-none items-center rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md font-label text-label-md dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest">{t("rules.sieveScripts")}</summary><div className="absolute right-0 z-10 mt-gutter-xs w-96 max-w-[80vw] rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md shadow-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest"><SieveScriptSettings mailboxId={mailboxId} /></div></details><button type="button" className="min-h-10 rounded bg-light-secondary px-gutter-md font-label text-label-md text-light-on-secondary dark:bg-dark-secondary dark:text-dark-on-secondary" onClick={() => { setEditingRuleId(null); setNewRuleName(""); setNewRuleField("subject"); setNewRuleComparator("contains"); setNewRuleValue(""); setNewRuleAction("fileinto"); setNewRuleTarget(""); }}>{t("rules.newRule")}</button></div></div>
               <div className="divide-y divide-light-outline-variant rounded-md border border-light-outline-variant bg-light-surface-container-low dark:divide-dark-outline-variant dark:border-dark-outline-variant dark:bg-dark-surface-container-low">
                 {rules.map((rule, index) => <div key={rule.id} className={`flex flex-wrap items-center justify-between gap-gutter-md px-gutter-md py-gutter-sm ${index === 0 && rule.active ? "bg-light-surface-container-highest/50 dark:bg-dark-surface-container-highest/50" : ""}`}><div className="flex min-w-0 items-center gap-gutter-sm"><div className="flex flex-col"><button type="button" aria-label={t("rules.moveUp")} disabled className="h-5 w-6 cursor-not-allowed text-light-on-surface-variant opacity-40">↑</button><button type="button" aria-label={t("rules.moveDown")} disabled className="h-5 w-6 cursor-not-allowed text-light-on-surface-variant opacity-40">↓</button></div><Checkbox aria-label={t("rules.toggle", { name: rule.name })} checked={rule.active} onChange={() => void toggleRuleActive(rule)} className="size-4 accent-light-secondary" /><div className="flex min-w-0 flex-col"><span className={`font-body text-title-sm ${rule.active ? "text-light-primary dark:text-dark-primary" : "text-light-on-surface-variant dark:text-dark-on-surface-variant"}`}>{index + 1}. {rule.name}{!rule.active ? ` (${t("rules.inactive")})` : ""}</span><span className="break-all font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t(`rules.${rule.field}` as "rules.from" | "rules.subject" | "rules.toCc" | "rules.header")} {t(`rules.${rule.comparator}` as "rules.contains" | "rules.is" | "rules.matches" | "rules.exists")} “{rule.value}” → {rule.action === "fileinto" ? `${t("rules.fileIntoFolder")} ${folderOptions.find(folder => folder.id === rule.targetFolder)?.name ?? rule.targetFolder}` : t(`rules.action.${rule.action}` as "rules.action.reject" | "rules.action.discard" | "rules.action.addflag" | "rules.action.redirect" | "rules.action.fileinto")}</span></div></div><div className="flex items-center gap-gutter-xs"><button type="button" className="min-h-11 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm font-label text-label-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" onClick={() => editRule(rule)}>{t("rules.edit")}</button><button type="button" className="min-h-11 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm font-label text-label-sm text-light-error dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-error" onClick={() => setDeleteRuleId(rule.id)}>{t("rules.delete")}</button></div></div>)}
               </div>
