@@ -39,6 +39,21 @@ Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910
 | 29 | — | — | pending | PENDING |
 | 31 | — | — | pending | PENDING |
 
+## R4 acceptance notes
+
+| Screen | Structural checklist | Visual result | Sheet |
+|---|---|---|---|
+| 13 | Ticked: sidebar create action, address books and groups availability note, search, contact rows, left-aligned identity, send/edit/vCard/delete actions, two-column detail cards; no oversized page title or centered hero. | FAIL at current shell: SSIM 0.6967, diff 7.98%. | `sheet-13.png` |
+| 14 | Ticked: mobile address-book switcher, search control, alphabet-grouped contact rows, add-contact action, responsive detail view with back arrow. | FAIL at current shell: SSIM 0.7384, diff 13.69%. | `sheet-14.png` |
+
+Known capture offset: the pre-R3 application shell still renders its 260px mail-folder sidebar on Contacts. This shifts the entire three-pane desktop Contacts workspace right and reduces its detail width; the mobile capture also includes the current shell header. The visual scores above are the measured results before the shell change is merged and should be recaptured after it lands.
+
+Approved deviations: contact groups and import are unavailable in the current API, so the sidebar shows an availability note and import is disabled. Birthday/address values are reference-only fixture content because the contact API does not expose those fields.
+
+Legacy cleanup: removed 13 contact-picker selectors across 11 legacy CSS rules; the picker now uses Tailwind classes and shared UI primitives.
+
+Checks: `pnpm --filter webmail build` passed; `pnpm --filter webmail test` passed (27 files, 97 tests); `pnpm --filter webmail lint` passed. The Contacts screenshots and comparison report were captured with the dev server on port 5184 using `--run r4`.
+
 ## Fixture coverage
 
 | Screen | Fixture state |
