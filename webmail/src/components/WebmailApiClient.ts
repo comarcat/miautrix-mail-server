@@ -383,6 +383,7 @@ export class WebmailApiClient {
       flagColor: msg.flag_color ?? msg.flagColor ?? undefined,
       attachments: [],
       hasAttachments: Boolean(msg.has_attachments),
+      threadCount: msg.thread_count ?? 1,
     }));
 
     const rawMeta = res?.meta ?? res?.pagination ?? {};

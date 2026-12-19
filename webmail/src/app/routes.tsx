@@ -128,8 +128,9 @@ const AppContent: React.FC = () => {
   const [activeTab, setActiveTab] = useState<
     "inbox" | "compose" | "contacts" | "calendar" | "rules"
   >(() => import.meta.env.DEV && new URLSearchParams(window.location.search).get("view") === "settings" ? "rules" : "inbox");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(() => localStorage.getItem("miautrix_webmail_mock_search_query") ?? "");
   const [messageFilter, setMessageFilter] = useState<"unread" | "flagged" | null>(null);
+  const [mobileMailOverlayOpen, setMobileMailOverlayOpen] = useState(false);
   const [messages, setMessages] = useState<EmailMessage[]>([]);
   const [mailboxes, setMailboxes] = useState<Mailbox[]>([]);
   const [mailboxAccounts, setMailboxAccounts] = useState<MailboxAccount[]>([]);
@@ -1128,6 +1129,7 @@ const AppContent: React.FC = () => {
       unreadVirtualCount={virtualInbox?.unreadEmails ?? 0}
       flaggedVirtualCount={virtualInbox?.flaggedEmails ?? messages.filter((message) => Boolean(message.flagColor)).length}
       pwa={{ show: pwa.showInstallPrompt, prompt: pwa.installPrompt, ios: pwa.ios, standalone: pwa.standalone, isOnline: pwa.isOnline, install: () => void pwa.promptInstall(), dismiss: pwa.dismissInstall }}
+      mobileMailOverlayOpen={mobileMailOverlayOpen}
     >
       <PwaOfflineNotice online={pwa.isOnline} />
       {(newVersionAvailable || pwa.updateWaiting) && (
@@ -1174,6 +1176,7 @@ const AppContent: React.FC = () => {
       {/* Main View Display */}
       {activeTab === "inbox" && (
         <InboxView
+          onMobileChromeVisibilityChange={setMobileMailOverlayOpen}
           mailboxes={mailboxes}
           sharedMailboxGroups={sharedMailboxGroups}
           messages={messages}

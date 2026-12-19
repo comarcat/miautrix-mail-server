@@ -8,6 +8,7 @@ export interface DialogProps {
   onClose: () => void;
   children: ReactNode;
   className?: string;
+  backdropClassName?: string;
   ariaLabel?: string;
   initialFocus?: "dialog" | "first-control";
   testId?: string;
@@ -28,6 +29,7 @@ export function Dialog({
   onClose,
   children,
   className = "",
+  backdropClassName = "",
   ariaLabel,
   initialFocus = "dialog",
   testId,
@@ -95,7 +97,7 @@ export function Dialog({
 
   return createPortal(
     <div
-      className="ui-dialog-backdrop"
+      className={`ui-dialog-backdrop ${backdropClassName}`}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}

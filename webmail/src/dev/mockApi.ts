@@ -37,6 +37,7 @@ const messageDto = (message: EmailMessage) => ({
     content_type: attachment.contentType,
     download_url: attachment.blobId,
   })),
+  thread_count: message.threadCount ?? 1,
 });
 
 function messageFromRequest(url: URL, messages: EmailMessage[]) {
@@ -72,14 +73,20 @@ function attachmentResponse(id: string) {
     "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Miautrix//Webmail//ES\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:review-trimestral-2027@miautrix.com\r\nDTSTAMP:20270112T120000Z\r\nDTSTART:20270115T103000Z\r\nDTEND:20270115T113000Z\r\nSUMMARY:Revisión trimestral del equipo\r\nORGANIZER:mailto:elena.vargas@miautrix.com\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
   const pngBase64 =
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9ioAAAAASUVORK5CYII=";
-  const bytes = isPdf
+  const pdfPreviewSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="900" viewBox="0 0 640 900"><rect width="640" height="900" fill="#fff"/><text x="54" y="72" font-family="Arial,sans-serif" font-size="18" font-weight="700" fill="#26364b">MIAUTRIX ENTERPRISE</text><text x="54" y="126" font-family="Arial,sans-serif" font-size="25" font-weight="700" fill="#26364b">Contrato de servicios 2027</text><path d="M54 148h532" stroke="#d4dae3" stroke-width="2"/><text x="54" y="202" font-family="Arial,sans-serif" font-size="15" fill="#40536b">Acuerdo de servicios de correo electrónico</text><text x="54" y="232" font-family="Arial,sans-serif" font-size="15" fill="#40536b">Vigencia: 1 de enero — 31 de diciembre de 2027</text><rect x="54" y="282" width="532" height="112" rx="8" fill="#f0f4fb"/><text x="76" y="320" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#26364b">1. Alcance del servicio</text><text x="76" y="350" font-family="Arial,sans-serif" font-size="14" fill="#40536b">Correo seguro, calendario y soporte para la organización.</text><text x="54" y="450" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#26364b">2. Niveles de servicio</text><text x="54" y="482" font-family="Arial,sans-serif" font-size="14" fill="#40536b">Disponibilidad mensual mínima: 99,95 %.</text><path d="M54 820h532" stroke="#d4dae3"/><text x="54" y="850" font-family="Arial,sans-serif" font-size="12" fill="#69788d">Contrato 2027 · Página 1 de 8</text></svg>`;
+  const isContractPreview = id === "contrato-pdf";
+  const bytes = isContractPreview
+    ? new TextEncoder().encode(pdfPreviewSvg)
+    : isPdf
     ? new TextEncoder().encode(pdf)
     : isCalendarInvite
       ? new TextEncoder().encode(calendarInvite)
       : Uint8Array.from(atob(pngBase64), (char) => char.charCodeAt(0));
   return new Response(bytes, {
     headers: {
-      "Content-Type": isPdf
+      "Content-Type": isContractPreview
+        ? "image/svg+xml"
+        : isPdf
         ? "application/pdf"
         : isCalendarInvite
           ? "text/calendar; method=REQUEST"
@@ -123,12 +130,23 @@ export async function installMockApi() {
   localStorage.setItem("miautrix_webmail_user_id", mockUser.id);
   localStorage.setItem("miautrix_webmail_refresh_interval", "1m");
   localStorage.setItem("miautrix_webmail_visual_screen", screenState?.id ?? "01");
+  localStorage.setItem("miautrix_webmail_mock_search_query", screenId === "22" ? "Auditoría de seguridad" : "");
+  localStorage.setItem("miautrix_webmail_mock_selected_ids", JSON.stringify(screenId === "24" ? ["message-security-audit", "message-deploy-invite", "message-contract-norte"] : []));
+  localStorage.setItem("miautrix_webmail_mock_reader_open", screenId === "15" ? "1" : "0");
+  localStorage.setItem("miautrix_webmail_mock_bulk_move_open", screenId === "24" ? "1" : "0");
+  localStorage.setItem("miautrix_webmail_mock_state_gallery", screenId === "19" ? "1" : "0");
+  localStorage.setItem("miautrix_webmail_mock_attachment", screenId === "23" ? "att-contract-viewer" : "");
   const { webmailClient } = await import("../components/WebmailApiClient");
   webmailClient.setToken("e1-mock-session-token");
   webmailClient.setTenantId(mockUser.tenantId);
   webmailClient.setUserId(mockUser.id);
 
   const originalFetch = window.fetch.bind(window);
+  const screenMessages = screenId === "19" ? [] : screenId === "23" ? mockMessages.map((message, index) => index === 0 ? { ...message, attachments: [
+    { id: "att-contract-viewer", name: "Contrato_servicios_2027.pdf", size: 1_200_000, contentType: "application/pdf", blobId: "/api/v1/webmail/attachments/contrato-pdf" },
+    { id: "att-diagram-viewer", name: "Diagrama_red_v2.jpg", size: 840_000, contentType: "image/jpeg", blobId: "/api/v1/webmail/attachments/diagrama-png" },
+    { id: "att-budget-viewer", name: "Presupuesto_Q2_2027.xlsx", size: 238_000, contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", blobId: "/api/v1/webmail/attachments/presupuesto-xlsx" },
+  ] } : message) : mockMessages;
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const requestUrl = new URL(
       typeof input === "string" || input instanceof URL
@@ -165,10 +183,15 @@ export async function installMockApi() {
     if (path === "/mailboxes") return json({ data: mockAccounts });
 
     const folderMatch = path.match(/^\/mailboxes\/([^/]+)\/folders$/);
-    if (folderMatch)
-      return json({
-        data: mockFolders[decodeURIComponent(folderMatch[1])] ?? [],
-      });
+    if (folderMatch) {
+      const requestedMailbox = decodeURIComponent(folderMatch[1]);
+      let folderData = mockFolders[requestedMailbox] ?? [];
+      if (screenId === "24" && requestedMailbox === "mb-elena") {
+        const moveFolderIds = new Set(["folder-inbox", "folder-archive", "folder-clients", "folder-acme", "folder-globex", "folder-projects", "folder-junk", "folder-trash"]);
+        folderData = folderData.filter((folder) => moveFolderIds.has(folder.id)).map((folder) => folder.id === "folder-junk" ? { ...folder, name: "Spam" } : folder);
+      }
+      return json({ data: folderData });
+    }
 
     const identitiesMatch = path.match(
       /^\/mailboxes\/([^/]+)\/send-identities$/,
@@ -202,11 +225,11 @@ export async function installMockApi() {
 
     const messagesMatch = path.match(/^\/mailboxes\/([^/]+)\/messages$/);
     if (messagesMatch) {
-      if (method !== "GET") return json({ data: messageDto(mockMessages[0]) });
+      if (method !== "GET") return json({ data: messageDto(screenMessages[0]) });
       const mailboxId = decodeURIComponent(messagesMatch[1]);
       const folderId =
         requestUrl.searchParams.get("folder_id") ?? "folder-inbox";
-      const filtered = mockMessages
+      const filtered = screenMessages
         .filter(
           (message) =>
             message.folderId === folderId &&
@@ -223,7 +246,7 @@ export async function installMockApi() {
     }
 
     if (/^\/mailboxes\/[^/]+\/messages\/[^/]+$/.test(path)) {
-      const message = messageFromRequest(requestUrl, mockMessages);
+      const message = messageFromRequest(requestUrl, screenMessages);
       return message
         ? json({ data: messageDto(message) })
         : json({ error: "Message not found" }, 404);

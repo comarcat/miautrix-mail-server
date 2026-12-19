@@ -3,7 +3,10 @@ import type { MouseEvent } from "react";
 import type { EmailMessage } from "../../types";
 
 export function useInboxSelection(messages: EmailMessage[]) {
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => {
+    try { return JSON.parse(window.localStorage.getItem("miautrix_webmail_mock_selected_ids") ?? "[]") as string[]; }
+    catch { return []; }
+  });
   const [selectionAnchor, setSelectionAnchor] = useState(-1);
 
   const clearSelection = () => {

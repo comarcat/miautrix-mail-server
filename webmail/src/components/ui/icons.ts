@@ -1,4 +1,4 @@
-import { CalendarDays, ContactRound, Inbox, Mail, MailPlus, Menu, Moon, Search, Settings2, Sun, Download, ChevronDown, LogOut, Send, FileText, Archive, ShieldAlert, Trash2, Flag, MailOpen, X, MailCheck, MoveRight, Printer, PenSquare, Paperclip, Star, ChevronLeft, ChevronRight, Folder, Reply, ReplyAll, Forward, FileImage, Eye, RefreshCw, WifiOff, ArrowLeft } from "lucide-react";
+import { CalendarDays, ContactRound, Inbox, Mail, MailPlus, Menu, Moon, Search, Settings2, Sun, Download, ChevronDown, LogOut, Send, FileText, Archive, ShieldAlert, Trash2, Flag, MailOpen, X, MailCheck, MoveRight, Printer, PenSquare, Paperclip, Star, ChevronLeft, ChevronRight, Folder, Reply, ReplyAll, Forward, FileImage, Eye, RefreshCw, WifiOff, ArrowLeft, Save, Bold, Italic, Underline, List, ListOrdered, Link, Image, Upload, ArrowUpDown, MoreVertical, ExternalLink, Minus, Plus } from "lucide-react";
 
 /** Single Material Symbols to lucide mapping used by the app shell. */
 export const shellIcons = {
@@ -33,6 +33,14 @@ export const mailIcons = {
   forward: Forward, fileImage: FileImage, fileText: FileText, preview: Eye,
   refresh: RefreshCw, offline: WifiOff, delete: Trash2, junk: ShieldAlert,
   search: Search, menu: Menu, close: X, check: MailOpen, settings: Settings2,
-  download: Download, inbox: Inbox,
+  download: Download, inbox: Inbox, calendar: CalendarDays, forum: Mail, shieldCheck: ShieldAlert, sort: ArrowUpDown,
+  more: MoreVertical, externalLink: ExternalLink, zoomOut: Minus, zoomIn: Plus,
   back: ArrowLeft,
+} as const;
+
+export const composeIcons = {
+  arrow_back: ArrowLeft, close: X, delete: Trash2, save: Save, send: Send, contacts: ContactRound,
+  format_bold: Bold, format_italic: Italic, format_underlined: Underline, format_list_bulleted: List,
+  format_list_numbered: ListOrdered, link: Link, image: Image, attach_file: Paperclip, notes: FileText,
+  upload_file: Upload, picture_as_pdf: FileText,
 } as const;

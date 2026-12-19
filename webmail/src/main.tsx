@@ -10,11 +10,13 @@ async function startWebmail() {
       const screenViews: Record<string, string> = {
         "01": "inbox", "02": "inbox", "05": "inbox", "06": "inbox", "15": "inbox", "19": "inbox", "22": "inbox", "23": "inbox", "24": "inbox",
         "07": "compose", "08": "compose", "09": "calendar", "10": "calendar",
+        "17": "calendar", "29": "calendar",
         "11": "settings", "12": "settings", "13": "contacts", "14": "contacts",
       };
       if (screen && screenViews[screen]) {
         if (["07", "08"].includes(screen)) query.set("mockComposer", "1");
-        if (["09", "10"].includes(screen)) { query.set("e4-preview", "1"); query.set("e4-view", "week"); }
+        if (["09", "10", "17", "29"].includes(screen)) query.set("e4-preview", "1");
+        if (["09", "10"].includes(screen)) query.set("e4-view", "week");
         if (screen === "13") { query.set("e5-preview", "1"); query.set("e5-screen", "detail"); }
         if (screen === "14") query.set("e5-preview", "1");
         if (["11", "12"].includes(screen)) query.set("view", "settings");

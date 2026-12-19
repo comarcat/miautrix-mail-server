@@ -29,8 +29,8 @@ export function useInboxController(props: InboxViewProps) {
   const searchQuery = externalSearchQuery ?? localSearchQuery;
   const setSearchQuery = onSearchQueryChange ?? setLocalSearchQuery;
   const [folderDrawerOpen, setFolderDrawerOpen] = useState(false);
-  const [mobileReadingOpen, setMobileReadingOpen] = useState(false);
-  const [bulkMoveOpen, setBulkMoveOpen] = useState(false);
+  const [mobileReadingOpen, setMobileReadingOpen] = useState(() => window.localStorage.getItem("miautrix_webmail_mock_reader_open") === "1");
+  const [bulkMoveOpen, setBulkMoveOpen] = useState(() => window.localStorage.getItem("miautrix_webmail_mock_bulk_move_open") === "1");
   const page = useMessagePages(currentMailboxId, currentFolderId, messages, searchQuery.trim());
   const listMessages = page.messages.filter((message) => {
     if (messageFilter === "unread") return message.isUnread;

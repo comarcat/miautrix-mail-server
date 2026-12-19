@@ -24,7 +24,7 @@ export const SanitizedMessageBody: React.FC<SanitizedMessageBodyProps> = ({
     : "default-src 'none'; img-src data:; style-src 'unsafe-inline'";
   const canvasBackground = darkTheme ? "#031427" : "#f8f9ff";
   const canvasText = darkTheme ? "#d3e4fe" : "#0b1c30";
-  const srcDoc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>html,body{margin:0;padding:0;overflow-wrap:anywhere;background-color:${canvasBackground};color:${canvasText}}img{max-width:100%;height:auto}</style></head><body>${cleanHtml}</body></html>`;
+  const srcDoc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>html,body{margin:0;padding:0;overflow-wrap:anywhere;background-color:${canvasBackground};color:${canvasText};font-family:Manrope,sans-serif}img{max-width:100%;height:auto}</style></head><body>${cleanHtml}</body></html>`;
 
   const handleFrameLoad = useCallback(() => {
     resizeObserverRef.current?.disconnect();

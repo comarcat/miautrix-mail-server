@@ -6,6 +6,7 @@ export interface RegionProps {
 }
 
 export interface InboxViewProps {
+  onMobileChromeVisibilityChange?: (hidden: boolean) => void;
   mailboxes: Mailbox[];
   sharedMailboxGroups: SharedMailboxGroup[];
   messages: EmailMessage[];

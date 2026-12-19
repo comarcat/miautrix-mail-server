@@ -6,28 +6,23 @@ import { Checkbox } from "../ui/Checkbox";
 export interface InboxToolbarProps {
   onComposeClick: () => void; onRefreshMessages: () => Promise<void>; onOpenRulesClick: () => void;
   canWriteCurrentMailbox: boolean; selectedIds: string[]; displayedMessage: EmailMessage | null;
-  allVisibleSelected: boolean; onToggleSelectAll: () => void;
+  allVisibleSelected: boolean; onToggleSelectAll: () => void; onToggleGroupByFlag: () => void;
   onArchiveSelected: (messageId: string) => void; onJunkSelected: (messageId: string) => void;
   onMoveDisplayed: () => void; onMarkDisplayedRead: (messageId: string, isRead: boolean) => void;
   onRequestDelete: () => void; openFlagMenu: (messageIds: string[], x?: number, y?: number) => void; handlePrint: () => void;
 }
-
-export function InboxToolbar({ onRefreshMessages, onOpenRulesClick, canWriteCurrentMailbox, selectedIds, displayedMessage, allVisibleSelected, onToggleSelectAll, onArchiveSelected, onJunkSelected, onMoveDisplayed, onMarkDisplayedRead, onRequestDelete, openFlagMenu, handlePrint }: InboxToolbarProps) {
+export function InboxToolbar({ onRefreshMessages, canWriteCurrentMailbox, selectedIds, displayedMessage, allVisibleSelected, onToggleSelectAll, onToggleGroupByFlag, onArchiveSelected, onJunkSelected, onRequestDelete, openFlagMenu }: InboxToolbarProps) {
   const { t } = useI18n();
-  const button = "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-light-on-surface-variant transition-colors hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container disabled:cursor-not-allowed disabled:opacity-40";
+  const button = "inline-flex h-9 w-9 items-center justify-center rounded text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container disabled:opacity-40";
   const actions = [
-    [t("mail.refresh"), <mailIcons.refresh key="refresh" size={17} />, () => void onRefreshMessages(), false],
-    [t("mail.archive"), <mailIcons.archive key="archive" size={17} />, () => displayedMessage && onArchiveSelected(displayedMessage.id), !canWriteCurrentMailbox || !displayedMessage],
-    [t("mail.junk"), <mailIcons.junk key="junk" size={17} />, () => displayedMessage && onJunkSelected(displayedMessage.id), !canWriteCurrentMailbox || !displayedMessage],
-    [t("mail.delete"), <mailIcons.delete key="delete" size={17} />, onRequestDelete, !canWriteCurrentMailbox],
-    [t("mail.flag"), <mailIcons.flag key="flag" size={17} />, () => openFlagMenu(selectedIds.length ? selectedIds : displayedMessage ? [displayedMessage.id] : []), !canWriteCurrentMailbox],
-    [displayedMessage?.isUnread ? t("mail.markRead") : t("mail.markUnread"), <mailIcons.markRead key="mark-read" size={17} />, () => displayedMessage && onMarkDisplayedRead(displayedMessage.id, displayedMessage.isUnread), !canWriteCurrentMailbox || !displayedMessage],
-    [t("mail.moveToFolder"), <mailIcons.move key="move" size={17} />, onMoveDisplayed, !canWriteCurrentMailbox || !displayedMessage],
-    [t("mail.print"), <mailIcons.print key="print" size={17} />, handlePrint, false],
-    [t("mail.filterRules"), <mailIcons.settings key="settings" size={17} />, onOpenRulesClick, false],
+    [t("mail.refresh"), mailIcons.refresh, () => void onRefreshMessages(), false],
+    [t("mail.archive"), mailIcons.archive, () => displayedMessage && onArchiveSelected(displayedMessage.id), !canWriteCurrentMailbox || !displayedMessage],
+    [t("mail.junk"), mailIcons.junk, () => displayedMessage && onJunkSelected(displayedMessage.id), !canWriteCurrentMailbox || !displayedMessage],
+    [t("mail.delete"), mailIcons.delete, onRequestDelete, !canWriteCurrentMailbox],
+    [t("mail.flag"), mailIcons.flag, () => openFlagMenu(selectedIds.length ? selectedIds : displayedMessage ? [displayedMessage.id] : []), !canWriteCurrentMailbox],
   ] as const;
-  return <div className="hidden min-h-12 items-center gap-1 overflow-x-auto border-b border-light-outline-variant bg-light-surface-container-low px-2 dark:border-dark-outline-variant dark:bg-dark-surface-container-low md:flex">
-    <Checkbox title={t("mail.selectAll")} checked={allVisibleSelected} onChange={onToggleSelectAll} aria-label={t("mail.selectAll")} />
-    {actions.map(([label, icon, action, disabled]) => <button key={label} type="button" className={button} title={label} aria-label={label} disabled={disabled} onClick={action}>{icon}</button>)}
+  return <div className="hidden min-h-12 items-center justify-between gap-gutter-sm border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest md:flex">
+    <div className="flex items-center gap-gutter-xs"><Checkbox title={t("mail.selectAll")} checked={allVisibleSelected} onChange={onToggleSelectAll} aria-label={t("mail.selectAll")} className="rounded border-light-outline-variant text-light-primary focus:ring-light-primary"/>{actions.map(([label, Icon, onClick, disabled]) => <button key={label} type="button" title={label} aria-label={label} disabled={disabled} onClick={onClick} className={button}><Icon size={18}/></button>)}</div>
+    <div className="flex items-center gap-gutter-xs"><button type="button" onClick={onToggleGroupByFlag} className="inline-flex items-center gap-gutter-xs rounded px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container"><mailIcons.forum size={16}/>{t("mail.threads")}</button><button type="button" aria-label={t("mail.sortMessages")} className={button}><mailIcons.sort size={18}/></button></div>
   </div>;
 }

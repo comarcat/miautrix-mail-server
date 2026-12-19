@@ -305,7 +305,7 @@ describe('Webmail SPA UI Flow', () => {
       await screen.findByText('Read only');
       const inboxLinks = await screen.findAllByRole('link', { name: 'Inbox' });
       fireEvent.click(inboxLinks[inboxLinks.length - 1]);
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Archive' })).toBeDisabled());
+      await waitFor(() => expect(screen.getAllByRole('button', { name: 'Archive' }).every((button) => (button as HTMLButtonElement).disabled)).toBe(true));
       expect(screen.getAllByRole('button', { name: 'Reply' }).every((button) => (button as HTMLButtonElement).disabled)).toBe(true);
     });
 
