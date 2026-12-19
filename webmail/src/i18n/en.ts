@@ -598,7 +598,6 @@ export const en = {
   "mail.remoteImagesBlocked": "Remote images are blocked to protect your privacy.",
   "mail.remoteImagesBlockedShort": "Remote images blocked.",
   "mail.loadRemoteImages": "Load remote images",
-  "mail.trustSenderImages": "Load images",
   "mail.remoteImagesEnabled": "Remote images enabled for this message",
   "mail.refresh": "Refresh",
   "mail.junk": "Mark as junk",

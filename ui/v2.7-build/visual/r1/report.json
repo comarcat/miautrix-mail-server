@@ -25,8 +25,8 @@
       "id": "01",
       "state": "reachable",
       "route": "inbox",
-      "ssim": 0.6519050874271292,
-      "diffPercent": 11.670066550925926,
+      "ssim": 0.7086595149856806,
+      "diffPercent": 9.654658564814815,
       "result": "FAIL"
     },
     {
@@ -57,8 +57,8 @@
       "id": "05",
       "state": "reachable",
       "route": "inbox",
-      "ssim": 0.5952622988803647,
-      "diffPercent": 12.779947916666668,
+      "ssim": 0.64377840007299,
+      "diffPercent": 10.61349826388889,
       "result": "FAIL"
     },
     {
@@ -209,8 +209,8 @@
       "id": "24",
       "state": "reachable",
       "route": "multiselect-move",
-      "ssim": 0.3945678046520981,
-      "diffPercent": 33.62106972966701,
+      "ssim": 0.3523889847941135,
+      "diffPercent": 37.62791507135398,
       "result": "FAIL"
     },
     {

@@ -599,7 +599,6 @@ export const es = {
   "mail.remoteImagesBlocked": "Las imágenes remotas están bloqueadas para proteger tu privacidad.",
   "mail.remoteImagesBlockedShort": "Imágenes remotas bloqueadas.",
   "mail.loadRemoteImages": "Cargar imágenes",
-  "mail.trustSenderImages": "Cargar imágenes",
   "mail.remoteImagesEnabled": "Imágenes remotas cargadas para este mensaje",
   "mail.refresh": "Actualizar",
   "mail.junk": "Marcar como correo no deseado",

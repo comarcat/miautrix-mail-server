@@ -52,7 +52,7 @@ export const SanitizedMessageBody: React.FC<SanitizedMessageBodyProps> = ({
   }, [srcDoc]);
 
   return (
-    <div className="font-body text-body-lg">
+    <div className="font-body text-body-lg md:mt-4">
       <div className="flex min-h-[36px] items-center justify-between gap-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-sm py-0 font-body text-body-sm text-light-on-surface-variant dark:border-dark-outline-variant dark:bg-dark-surface-container-low dark:text-dark-on-surface-variant md:min-h-[42px] md:gap-gutter-md md:px-gutter-md md:py-gutter-sm">
         <div className="flex min-w-0 items-center gap-gutter-sm"><icons.fileImage className="shrink-0" size={18}/><span className="hidden md:inline">{t('mail.remoteImagesBlocked')}</span><span className="md:hidden">{t('mail.remoteImagesBlockedShort')}</span></div>
         {!allowRemoteImages && !remoteImagesDisabled ? (

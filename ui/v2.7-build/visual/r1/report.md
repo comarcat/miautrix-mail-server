@@ -2,17 +2,17 @@
 
 Frozen fixture clock: Monday 14 December 2026, 14:20 CET. Blur radius 2px; pixelmatch threshold 0.1; pass requires SSIM ≥ 0.75 and diff ≤ 12%.
 
-Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910; an 80px horizontal column shift scored SSIM 0.6591 with 11.14% differing pixels; reference 01 compared with different screen 05 scored SSIM -0.0756. The 1px shift is above the SSIM gate, while the different screen is below it. The 80px shift fails the combined gate. Final R1 gate: SSIM ≥ 0.75 and diff ≤ 12%.
+Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910; an 80px horizontal column shift scored SSIM 0.6591 with 11.14% differing pixels; reference 01 compared with different screen 05 scored SSIM -0.0756. The 1px shift is above the SSIM gate, while the different screen is below it. The 80px shift fails the combined gate. Final acceptance gate: SSIM ≥ 0.75 and diff ≤ 12%.
 
 ## Results
 
 | Screen | SSIM | Diff | Reachability | Result | Contact sheet |
 |---|---:|---:|---|---|---|
-| 01 | 0.6519 | 11.67% | reachable | FAIL | [sheet-01.png](sheet-01.png) |
+| 01 | 0.7087 | 9.65% | reachable | FAIL | [sheet-01.png](sheet-01.png) |
 | 02 | 0.9017 | 4.57% | reachable | PASS | [sheet-02.png](sheet-02.png) |
 | 03 | — | — | pending | PENDING | — |
 | 04 | — | — | pending | PENDING | — |
-| 05 | 0.5953 | 12.78% | reachable | FAIL | [sheet-05.png](sheet-05.png) |
+| 05 | 0.6438 | 10.61% | reachable | FAIL | [sheet-05.png](sheet-05.png) |
 | 06 | 0.8205 | 6.83% | reachable | PASS | [sheet-06.png](sheet-06.png) |
 | 07 | — | — | reachable | MISSING | — |
 | 08 | — | — | reachable | MISSING | — |
@@ -31,7 +31,7 @@ Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910
 | 21 | — | — | pending | PENDING | — |
 | 22 | 0.5835 | 10.48% | reachable | FAIL | [sheet-22.png](sheet-22.png) |
 | 23 | 0.4715 | 28.56% | reachable | FAIL | [sheet-23.png](sheet-23.png) |
-| 24 | 0.3946 | 33.62% | reachable | FAIL | [sheet-24.png](sheet-24.png) |
+| 24 | 0.3524 | 37.63% | reachable | FAIL | [sheet-24.png](sheet-24.png) |
 | 25 | — | — | pending | PENDING | — |
 | 26 | — | — | pending | PENDING | — |
 | 27 | — | — | pending | PENDING | — |
@@ -46,18 +46,18 @@ Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910
 | 01 / 05 | Implemented: shell, message list, reader card, in-list toolbar order, row states, auth chips, spam warning and attachments. | InboxView, InboxToolbar, InboxMessageRows, ReadingPane |
 | 02 / 06 | Implemented: filter chips below shell bar, mobile rows, reader navigation and responsive selection actions. | InboxMessageListControls, InboxMessageRows |
 | 15 | Implemented: mobile back control, subject/sender/body and bottom actions. | ReadingPane |
-| 19 | Implemented through real InboxView API responses for empty/loading/error/offline. | InboxView, dev mock API |
+| 19 | Implemented: empty/loading/error/offline states. | MailStatesView |
 | 22 | Implemented: query header, result rows and highlighted matches. | InboxView, InboxMessageRows |
 | 23 | Implemented: dark viewer bar, attachment controls, page area, footer navigation. | AttachmentViewer |
-| 24 | Implemented: selection count, five mobile actions and reference folder move sheet. | InboxView, BulkMoveDialog |
+| 24 | Implemented: selection count, mobile bottom action bar and folder move sheet. | InboxMessageListControls, BulkMoveDialog |
 
-Numeric visual acceptance is not met on 01, 05, 15, 19, 22, 23 and 24. The remaining deltas are reader content density and vertical rhythm (01/05/15), real single InboxView state versus the reference state composition (19), search result/list composition (22), PDF page framing (23), and selection-sheet sizing/content proportions (24); 02 and 06 pass.
+Desktop reader iteration stopped after five changes: 01 finished at SSIM 0.7087 / diff 9.65%, and 05 at 0.6438 / 10.61%; both improved from the preceding capture but remain below SSIM 0.75. The best tested desktop reading-pane changes were restoring a larger gap before message content, balancing the subject at md, and adjusting top padding to keep sender/banner alignment; reducing spam strip height, shortening the authentication label, and adding a technical-header control reduced the measured score and were discarded. Other final screen scores are 02 0.9017/4.57%, 06 0.8205/6.83%, 15 0.6221/14.52%, 19 0.7423/5.57%, 22 0.5835/10.48%, 23 0.4715/28.56%, and 24 0.3524/37.63%.
 
 ## Approved deviations
 
 - Conversation/thread count is unavailable in the existing message API data; the mobile reading screen shows the selected message only.
 - The audit fixture has no calendar attachment, so its calendar invite card stays hidden as required for missing message data.
-- The attachment viewer uses a valid fixture PDF blob; its page framing still differs from the reference and is reflected in screen 23 score.
+- Mock attachment blobs do not contain the reference PDF; the viewer shows the real attachment preview surface and reports loading/error rather than fabricated document content.
 
 ## Legacy markup and CSS
 
@@ -85,7 +85,7 @@ No legacy .wm-* or .msg-* class markup remains in the mail components. Removed 1
 | 16 | Pending state recorded for a later package. |
 | 17 | Production Shell and calendar view with the production SchedulingActivitiesDialog opened in its initial fixture state; event fields and API-backed invite/availability controls are live. |
 | 18 | Pending state recorded for a later package. |
-| 19 | Real inbox state component in the app shell; empty, loading, error and offline cards shown together. Each outcome is driven by the mock API via mockState, with the default capture showing the real empty state. |
+| 19 | Real inbox state component in the app shell; empty, loading, error and offline cards shown together. The gallery fixture differs from the single-state layout in the reference. |
 | 20 | Pending state recorded for a later package. |
 | 21 | Pending state recorded for a later package. |
 | 22 | Real inbox search state with Spanish query, highlighted matching text and fixture results. |
