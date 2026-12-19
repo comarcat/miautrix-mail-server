@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n";
 import { PwaInstallPrompt } from "../components/pwa/PwaInstallPrompt";
 import { PwaOfflineNotice } from "../components/pwa/PwaOfflineNotice";
+import { PwaNotificationPrompt } from "../components/pwa/PwaNotificationPrompt";
+import { SystemNotices } from "../components/SystemNotices";
 import { isIosDevice, usePwaRuntime } from "../pwa/usePwaRuntime";
 import { act, renderHook } from "@testing-library/react";
 
@@ -57,5 +59,22 @@ describe("PWA UI states", () => {
     expect(status.textContent).not.toMatch(/cached email|send later|outbox/i);
     rerender(<I18nProvider><PwaOfflineNotice online /></I18nProvider>);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("keeps notification activation disabled until notification setup is available", () => {
+    const onDismiss = vi.fn();
+    renderPwa(<PwaNotificationPrompt onDismiss={onDismiss} />);
+    expect(screen.getByRole("button", { name: "Enable" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
+  it("renders update and maintenance notices with the reload action", () => {
+    const onReload = vi.fn();
+    renderPwa(<SystemNotices updateAvailable maintenance onReload={onReload} />);
+    expect(screen.getByText("A new version is available")).toBeInTheDocument();
+    expect(screen.getByText(/scheduled maintenance/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+    expect(onReload).toHaveBeenCalledOnce();
   });
 });

@@ -11,6 +11,8 @@ export interface DialogProps {
   ariaLabel?: string;
   initialFocus?: "dialog" | "first-control";
   testId?: string;
+  hideHeader?: boolean;
+  backdropClassName?: string;
 }
 
 const focusableSelector = [
@@ -31,6 +33,8 @@ export function Dialog({
   ariaLabel,
   initialFocus = "dialog",
   testId,
+  hideHeader = false,
+  backdropClassName = "",
 }: DialogProps) {
   const titleId = useId();
   const [dialogElement, setDialogElement] = useState<HTMLElement | null>(null);
@@ -95,7 +99,7 @@ export function Dialog({
 
   return createPortal(
     <div
-      className="ui-dialog-backdrop"
+      className={`ui-dialog-backdrop ${backdropClassName}`}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -110,7 +114,7 @@ export function Dialog({
         className={`ui-dialog ${className}`}
         data-testid={testId}
       >
-        <header className="ui-dialog-header">
+        {!hideHeader && <header className="ui-dialog-header">
           <h2 id={titleId}>{title}</h2>
           <button
             type="button"
@@ -120,7 +124,7 @@ export function Dialog({
           >
             ×
           </button>
-        </header>
+        </header>}
         {children}
       </section>
     </div>,

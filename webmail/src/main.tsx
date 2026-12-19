@@ -31,6 +31,11 @@ async function startWebmail() {
       freezeReferenceTime();
       const { installMockApi } = await import("./dev/mockApi");
       await installMockApi();
+      if (["03", "04", "27", "28"].includes(screen ?? "")) {
+        const { R6Screen } = await import("./dev/screens/R6Screens");
+        createRoot(document.getElementById("root")!).render(<R6Screen screen={screen!} />);
+        return;
+      }
     }
   }
   createRoot(document.getElementById("root")!).render(<App />);

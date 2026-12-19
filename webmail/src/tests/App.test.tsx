@@ -29,13 +29,13 @@ describe('Webmail SPA UI Flow', () => {
 
     render(<App />);
 
-    expect(screen.getByText('Miautrix Webmail')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('name@domain.com')).toBeInTheDocument();
+    expect(screen.getByAltText('Miautrix Webmail')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('name@miautrix.com')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/email address/i), {
       target: { value: 'alex.vance@miautrix.org' },
     });
-    fireEvent.change(screen.getByLabelText(/password/i), {
+    fireEvent.change(screen.getByLabelText(/^password$/i), {
       target: { value: 'password123' },
     });
 
@@ -64,11 +64,11 @@ describe('Webmail SPA UI Flow', () => {
 
     window.dispatchEvent(new Event('beforeinstallprompt', { cancelable: true }));
 
-    const installPrompt = await screen.findByRole('region', { name: 'Install Miautrix Webmail' });
+    const installPrompt = await screen.findByRole('dialog', { name: 'Install Miautrix Webmail' });
     expect(installPrompt).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
     expect(localStorage.getItem('miautrix.pwa.install-dismissed')).toBe('1');
-    expect(screen.queryByRole('region', { name: 'Install Miautrix Webmail' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Install Miautrix Webmail' })).not.toBeInTheDocument();
   });
 
   it('renders change password form when must_change_password is true after login', async () => {
@@ -102,7 +102,7 @@ describe('Webmail SPA UI Flow', () => {
     fireEvent.change(screen.getByLabelText(/email address/i), {
       target: { value: 'alex.vance@miautrix.org' },
     });
-    fireEvent.change(screen.getByLabelText(/password/i), {
+    fireEvent.change(screen.getByLabelText(/^password$/i), {
       target: { value: 'password123' },
     });
 
