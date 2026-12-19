@@ -69,7 +69,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
     const stored = window.localStorage.getItem(
       "miautrix_webmail_refresh_interval",
     );
-    return stored ? (stored as any) : "1m";
+    return stored ? (stored as any) : "5m";
   });
   const [flagAlerts, setFlagAlerts] = useState<
     Record<FlagColor, FlagAlertConfig>

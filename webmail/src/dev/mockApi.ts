@@ -118,7 +118,7 @@ export async function installMockApi() {
   );
   localStorage.setItem("miautrix_webmail_tenant_id", screenUser.tenantId);
   localStorage.setItem("miautrix_webmail_user_id", screenUser.id);
-  localStorage.setItem("miautrix_webmail_refresh_interval", "1m");
+  localStorage.setItem("miautrix_webmail_refresh_interval", "5m");
   if (screenId === "20") window.location.hash = "#settings-signatures";
   else if (screenId === "25") window.location.hash = "#settings-folders";
   if (settingsFixture) window.history.replaceState({ ...window.history.state, settingsFixture }, "");
