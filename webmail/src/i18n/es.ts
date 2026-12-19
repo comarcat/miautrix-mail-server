@@ -22,6 +22,7 @@ export const es = {
   "contacts.addressBooks": "Libretas de direcciones",
   "contacts.personal": "Personales",
   "contacts.directory": "Directorio de empresa",
+  "contacts.groups": "Grupos",
   "contacts.groupsUnavailable": "Los grupos no están disponibles",
   "contacts.importUnavailable": "Importar (no disponible)",
   "contacts.exportVCard": "Exportar vCard",
