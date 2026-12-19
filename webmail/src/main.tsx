@@ -1,8 +1,10 @@
 import { createRoot } from "react-dom/client";
+import { createElement, type ComponentType } from "react";
 import "./index.css";
 import App from "./App.tsx";
 
 async function startWebmail() {
+  let securityScreen: ComponentType | undefined;
   if (import.meta.env.DEV) {
     const query = new URLSearchParams(window.location.search);
     if (query.get("mock") === "1") {
@@ -31,9 +33,13 @@ async function startWebmail() {
       freezeReferenceTime();
       const { installMockApi } = await import("./dev/mockApi");
       await installMockApi();
+      if (["16", "18", "21", "31"].includes(screen ?? "")) {
+        if (screen === "16") query.set("mfa", "setup");
+        securityScreen = (await import("./dev/screens/security")).SecurityScreenshotScreen;
+      }
     }
   }
-  createRoot(document.getElementById("root")!).render(<App />);
+  createRoot(document.getElementById("root")!).render(securityScreen ? createElement(securityScreen) : <App />);
   if (import.meta.env.DEV && new URLSearchParams(window.location.search).get("mock") === "1" && new URLSearchParams(window.location.search).get("screen") === "15") {
     const clickFirstMessage = () => {
       const grid = document.querySelector(".inbox-grid");

@@ -1,0 +1,265 @@
+{
+  "run": "r5b",
+  "thresholds": {
+    "ssim": 0.85,
+    "maxDiffPercent": 12
+  },
+  "calibration": {
+    "selfShift1px": {
+      "ssim": 0.9910120899579411
+    },
+    "columnShift80px": {
+      "ssim": 0.6590945601417201,
+      "diffPercent": 11.142433449074074
+    },
+    "differentReference": {
+      "screens": [
+        "01",
+        "05"
+      ],
+      "ssim": -0.07558309265513527
+    }
+  },
+  "results": [
+    {
+      "id": "01",
+      "state": "reachable",
+      "route": "inbox",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "02",
+      "state": "reachable",
+      "route": "inbox",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "03",
+      "state": "pending",
+      "route": "login-mfa",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "PENDING"
+    },
+    {
+      "id": "04",
+      "state": "pending",
+      "route": "login-mfa",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "PENDING"
+    },
+    {
+      "id": "05",
+      "state": "reachable",
+      "route": "inbox",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "06",
+      "state": "reachable",
+      "route": "inbox",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "07",
+      "state": "reachable",
+      "route": "compose",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "08",
+      "state": "reachable",
+      "route": "compose",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "09",
+      "state": "reachable",
+      "route": "calendar",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "10",
+      "state": "reachable",
+      "route": "calendar",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "11",
+      "state": "reachable",
+      "route": "settings",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "12",
+      "state": "reachable",
+      "route": "settings",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "13",
+      "state": "reachable",
+      "route": "contacts",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "14",
+      "state": "reachable",
+      "route": "contacts",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "15",
+      "state": "reachable",
+      "route": "read-selected-message",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "16",
+      "state": "reachable",
+      "route": "mfa-enroll",
+      "ssim": 0.7848560348649474,
+      "diffPercent": 6.329210069444445,
+      "result": "FAIL"
+    },
+    {
+      "id": "17",
+      "state": "pending",
+      "route": "event-create",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "PENDING"
+    },
+    {
+      "id": "18",
+      "state": "reachable",
+      "route": "device-token",
+      "ssim": 0.8021122599764482,
+      "diffPercent": 7.417968749999999,
+      "result": "FAIL"
+    },
+    {
+      "id": "19",
+      "state": "pending",
+      "route": "states",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "PENDING"
+    },
+    {
+      "id": "20",
+      "state": "pending",
+      "route": "signatures-ooo",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "PENDING"
+    },
+    {
+      "id": "21",
+      "state": "reachable",
+      "route": "rules-editor",
+      "ssim": 0.7891140766911539,
+      "diffPercent": 4.197771990740741,
+      "result": "FAIL"
+    },
+    {
+      "id": "22",
+      "state": "pending",
+      "route": "search",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "PENDING"
+    },
+    {
+      "id": "23",
+      "state": "pending",
+      "route": "attachment-viewer",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "PENDING"
+    },
+    {
+      "id": "24",
+      "state": "pending",
+      "route": "multiselect-move",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "PENDING"
+    },
+    {
+      "id": "25",
+      "state": "pending",
+      "route": "folders",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "PENDING"
+    },
+    {
+      "id": "26",
+      "state": "pending",
+      "route": "mailbox-identity",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "PENDING"
+    },
+    {
+      "id": "27",
+      "state": "pending",
+      "route": "install-notifications",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "PENDING"
+    },
+    {
+      "id": "28",
+      "state": "pending",
+      "route": "system-notices",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "PENDING"
+    },
+    {
+      "id": "29",
+      "state": "pending",
+      "route": "event-detail",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "PENDING"
+    },
+    {
+      "id": "31",
+      "state": "reachable",
+      "route": "password-sessions",
+      "ssim": 0.7110261632105622,
+      "diffPercent": 5.891420717592593,
+      "result": "FAIL"
+    }
+  ]
+}

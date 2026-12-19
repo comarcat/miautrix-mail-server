@@ -8,7 +8,7 @@ import { DeviceSettings } from "./DeviceSettings";
 import { useI18n } from "../i18n";
 import { FolderSettings } from "./settings/FolderSettings";
 import { sanitizeSignatureHtml } from "./settings/signaturePreview";
-import { Select } from "./ui";
+import { Checkbox, Select } from "./ui";
 import { ChangePasswordView } from "./ChangePasswordView";
 import { ConfirmDialog } from "./ui";
 import type { Mailbox } from "../types";
@@ -36,6 +36,7 @@ interface SieveRulesViewProps {
   mailboxId: string;
   currentUserEmail: string;
   onRulesChanged: (rules: SieveFilterRule[]) => void;
+  screenMode?: "rules";
 }
 
 export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
@@ -43,19 +44,21 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
   mailboxId,
   currentUserEmail,
   onRulesChanged,
+  screenMode,
 }) => {
   const { language, setLanguage, theme, setTheme, t } = useI18n();
   const [activeSettingsSection, setActiveSettingsSection] = useState<string | null>(() => typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px)").matches ? null : "generalLanguage");
   const [rules, setRules] = useState<SieveFilterRule[]>(initialRules);
-  const [newRuleName, setNewRuleName] = useState("");
+  const [newRuleName, setNewRuleName] = useState(() => screenMode === "rules" ? initialRules[0]?.name ?? "" : "");
   const [newRuleField, setNewRuleField] = useState<
     "from" | "subject" | "to" | "header"
-  >("subject");
-  const [newRuleValue, setNewRuleValue] = useState("");
+  >(screenMode === "rules" ? initialRules[0]?.field ?? "subject" : "subject");
+  const [newRuleComparator, setNewRuleComparator] = useState<SieveFilterRule["comparator"]>(() => screenMode === "rules" ? initialRules[0]?.comparator ?? "contains" : "contains");
+  const [newRuleValue, setNewRuleValue] = useState(() => screenMode === "rules" ? initialRules[0]?.value ?? "" : "");
   const [newRuleAction, setNewRuleAction] = useState<
     "fileinto" | "redirect" | "reject" | "addflag" | "discard"
-  >("fileinto");
-  const [newRuleTarget, setNewRuleTarget] = useState("");
+  >(screenMode === "rules" ? initialRules[0]?.action ?? "fileinto" : "fileinto");
+  const [newRuleTarget, setNewRuleTarget] = useState(() => screenMode === "rules" ? initialRules[0]?.targetFolder ?? "" : "");
   const [refreshInterval, setRefreshInterval] = useState(() => {
     const stored = window.localStorage.getItem(
       "miautrix_webmail_refresh_interval",
@@ -89,7 +92,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
   const [signatureDefault, setSignatureDefault] = useState(false);
   const [ruleError, setRuleError] = useState("");
   const [folderOptions, setFolderOptions] = useState<Mailbox[]>([]);
-  const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
+  const [editingRuleId, setEditingRuleId] = useState<string | null>(() => screenMode === "rules" ? initialRules[0]?.id ?? null : null);
   const [deleteRuleId, setDeleteRuleId] = useState<string | null>(null);
   const [deleteSignatureId, setDeleteSignatureId] = useState<string | null>(null);
 
@@ -245,7 +248,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
       const data = {
         name: newRuleName,
         field: newRuleField,
-        comparator: "contains",
+        comparator: newRuleComparator,
         value: newRuleValue,
         action: newRuleAction,
         targetFolder: newRuleTarget || folderOptions.find(folder => folder.role === "archive")?.id || folderOptions[0]?.id || "",
@@ -286,7 +289,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
 
   const editRule = (rule: SieveFilterRule) => {
     setEditingRuleId(rule.id); setNewRuleName(rule.name); setNewRuleField(rule.field);
-    setNewRuleValue(rule.value); setNewRuleAction(rule.action); setNewRuleTarget(rule.targetFolder ?? "");
+    setNewRuleComparator(rule.comparator); setNewRuleValue(rule.value); setNewRuleAction(rule.action); setNewRuleTarget(rule.targetFolder ?? "");
   };
   const effectiveRuleTarget = newRuleTarget || folderOptions.find(folder => folder.role === "archive")?.id || folderOptions[0]?.id || "";
   const settingsSections = [
@@ -294,8 +297,33 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
     ["devices", Smartphone], ["rules", ListFilter], ["signatures", PenLine], ["flagAlerts", Flag],
   ] as const;
 
+  if (screenMode === "rules") return <main className="min-w-0 bg-light-surface-container-lowest px-gutter-lg py-gutter-xl dark:bg-dark-surface-container-lowest md:px-gutter-xl">
+    <div className="flex max-w-[896px] flex-col gap-gutter-xl">
+      <section className="flex flex-col gap-gutter-md">
+        <div className="flex flex-wrap items-center justify-between gap-gutter-md"><div><h1 className="font-headline text-headline-md text-light-primary dark:text-dark-primary">{t("rules.pageTitle")}</h1><p className="mt-gutter-xs font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("rules.orderDescription")}</p></div><div className="flex items-center gap-gutter-sm"><button type="button" disabled className="min-h-10 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md font-label text-label-md opacity-60 dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest">{t("rules.sieveScripts")}</button><button type="button" className="min-h-10 rounded bg-light-secondary px-gutter-md font-label text-label-md text-light-on-secondary dark:bg-dark-secondary dark:text-dark-on-secondary" onClick={() => { setEditingRuleId(null); setNewRuleName(""); setNewRuleValue(""); setNewRuleField("subject"); setNewRuleAction("fileinto"); setNewRuleTarget(""); }}>{t("rules.newRule")}</button></div></div>
+        <div className="divide-y divide-light-outline-variant rounded-md border border-light-outline-variant bg-light-surface-container-low dark:divide-dark-outline-variant dark:border-dark-outline-variant dark:bg-dark-surface-container-low">
+          {rules.map((rule, index) => <div key={rule.id} className={`flex flex-wrap items-center justify-between gap-gutter-md px-gutter-md py-gutter-sm ${index === 0 && rule.active ? "bg-light-surface-container-highest/50 dark:bg-dark-surface-container-highest/50" : ""}`}>
+            <div className="flex min-w-0 items-center gap-gutter-sm"><div className="flex flex-col"><button type="button" aria-label={t("rules.moveUp")} disabled className="h-5 w-6 cursor-not-allowed text-light-on-surface-variant opacity-40">↑</button><button type="button" aria-label={t("rules.moveDown")} disabled className="h-5 w-6 cursor-not-allowed text-light-on-surface-variant opacity-40">↓</button></div><Checkbox aria-label={t("rules.toggle", { name: rule.name })} checked={rule.active} onChange={() => void toggleRuleActive(rule)} className="size-4 accent-light-secondary" /><div className="flex min-w-0 flex-col"><span className={`font-body text-title-sm ${rule.active ? "text-light-primary dark:text-dark-primary" : "text-light-on-surface-variant dark:text-dark-on-surface-variant"}`}>{index + 1}. {rule.name}{!rule.active ? ` (${t("rules.inactive")})` : ""}</span><span className="break-all font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t(`rules.${rule.field}` as "rules.from" | "rules.subject" | "rules.toCc" | "rules.header")} {t(`rules.${rule.comparator}` as "rules.contains" | "rules.is" | "rules.matches" | "rules.exists")} “{rule.value}” → {rule.action === "fileinto" ? `${t("rules.fileIntoFolder")} ${folderOptions.find(folder => folder.id === rule.targetFolder)?.name ?? rule.targetFolder}` : t(`rules.action.${rule.action}` as "rules.action.reject" | "rules.action.discard" | "rules.action.addflag" | "rules.action.redirect" | "rules.action.fileinto")}</span></div></div>
+            <div className="flex items-center gap-gutter-xs"><button type="button" className="min-h-11 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm font-label text-label-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" onClick={() => editRule(rule)}>{t("rules.edit")}</button><button type="button" className="min-h-11 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm font-label text-label-sm text-light-error dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-error" onClick={() => setDeleteRuleId(rule.id)}>{t("rules.delete")}</button></div>
+          </div>)}
+        </div>
+      </section>
+      <section className="flex flex-col gap-gutter-lg rounded-lg border border-light-outline-variant bg-light-surface-container-low p-gutter-xl dark:border-dark-outline-variant dark:bg-dark-surface-container-low">
+        <div className="flex items-center justify-between border-b border-light-outline-variant pb-gutter-md dark:border-dark-outline-variant"><h2 className="font-headline text-title-lg text-light-primary dark:text-dark-primary">{editingRuleId ? `${t("rules.edit")}: ${newRuleName}` : t("rules.createTitle")}</h2>{editingRuleId && <span className="rounded-full bg-light-secondary-container px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container">{t("rules.active")}</span>}</div>
+        {ruleError && <div role="alert" className="rounded border border-light-error/40 bg-light-error-container/40 p-gutter-md text-light-on-error-container dark:border-dark-error/40 dark:bg-dark-error-container/40 dark:text-dark-error">{ruleError}</div>}
+        <form className="flex flex-col gap-gutter-lg" onSubmit={handleAddRule}>
+          <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("rules.ruleName")}<input className="min-h-11 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md font-body text-body-md text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface" value={newRuleName} onChange={event => setNewRuleName(event.target.value)} required /></label>
+          <div className="flex flex-col gap-gutter-sm"><div className="flex items-center justify-between"><span className="font-label text-label-md text-light-primary dark:text-dark-primary">{t("rules.conditionsAll")}</span><button type="button" disabled className="font-label text-label-sm text-light-secondary opacity-60">+ {t("rules.addCondition")}</button></div><div className="grid min-w-0 grid-cols-1 items-center gap-gutter-sm sm:grid-cols-[1fr_1fr_1.5fr_auto]"><Select aria-label={t("rules.conditionField")} className="min-h-11 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-body-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" value={newRuleField} onChange={event => setNewRuleField(event.target.value as typeof newRuleField)}><option value="subject">{t("rules.subject")}</option><option value="from">{t("rules.from")}</option><option value="to">{t("rules.toCc")}</option><option value="header">{t("rules.header")}</option></Select><Select aria-label={t("rules.comparator")} className="min-h-11 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-body-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" value={newRuleComparator} onChange={event => setNewRuleComparator(event.target.value as SieveFilterRule["comparator"])}><option value="contains">{t("rules.contains")}</option><option value="is">{t("rules.is")}</option><option value="matches">{t("rules.matches")}</option><option value="exists">{t("rules.exists")}</option></Select><input aria-label={t("rules.pattern")} className="min-h-11 min-w-0 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm font-body text-body-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" value={newRuleValue} onChange={event => setNewRuleValue(event.target.value)} required /><button type="button" aria-label={t("rules.removeCondition")} disabled className="size-8 text-light-on-surface-variant opacity-40">×</button></div></div>
+          <div className="flex flex-col gap-gutter-sm"><div className="flex items-center justify-between"><span className="font-label text-label-md text-light-primary dark:text-dark-primary">{t("rules.actionsRun")}</span><button type="button" disabled className="font-label text-label-sm text-light-secondary opacity-60">+ {t("rules.addAction")}</button></div><div className="grid min-w-0 grid-cols-1 items-center gap-gutter-sm sm:grid-cols-[1fr_1.5fr_auto]"><Select aria-label={t("rules.action")} className="min-h-11 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-body-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" value={newRuleAction} onChange={event => setNewRuleAction(event.target.value as typeof newRuleAction)}><option value="fileinto">{t("rules.fileIntoFolder")}</option><option value="addflag">{t("rules.markFlagged")}</option><option value="reject">{t("rules.reject")}</option><option value="discard">{t("rules.discard")}</option></Select>{newRuleAction === "fileinto" ? <Select aria-label={t("rules.targetFolder")} className="min-h-11 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-body text-body-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" value={effectiveRuleTarget} onChange={event => setNewRuleTarget(event.target.value)}>{folderOptions.map(folder => <option key={folder.id} value={folder.id}>{folder.name} ({folder.role === "custom" ? t("rules.personalFolder") : folder.name})</option>)}</Select> : <span /> }<button type="button" aria-label={t("rules.removeAction")} disabled className="size-8 text-light-on-surface-variant opacity-40">×</button></div></div>
+          <div className="flex justify-end gap-gutter-sm border-t border-light-outline-variant pt-gutter-md dark:border-dark-outline-variant"><button type="button" className="min-h-11 rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-lg font-label text-label-md dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest" onClick={() => { setEditingRuleId(null); setNewRuleName(""); setNewRuleValue(""); }}>{t("common.cancel")}</button><button type="submit" className="min-h-11 rounded bg-light-secondary px-gutter-lg font-label text-label-md text-light-on-secondary dark:bg-dark-secondary dark:text-dark-on-secondary">{t("rules.saveEdit")}</button></div>
+        </form>
+      </section>
+    </div>
+    <ConfirmDialog open={!!deleteRuleId} title={t("rules.deleteTitle")} message={t("rules.deleteConfirm")} tone="danger" onCancel={() => setDeleteRuleId(null)} onConfirm={() => { if (deleteRuleId) void deleteRule(deleteRuleId); setDeleteRuleId(null); }} />
+  </main>;
+
   return (
-    <div className="settings-page min-h-full bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface" data-active-section={activeSettingsSection ?? ""}>
+    <div className={screenMode === "rules" ? "settings-page min-h-full bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface [&_.settings-section-list]:hidden [&_.settings-back]:hidden [&_.settings-section-content>header:first-child]:hidden [&_#settings-security]:hidden [&_#settings-devices]:hidden [&_#settings-folders]:hidden [&_#settings-generalLanguage]:hidden [&_#settings-signatures]:hidden [&_#settings-flagAlerts]:hidden [&_#settings-sieveScripts]:hidden [&_.settings-section-content]:mx-auto [&_.settings-section-content]:w-full [&_.settings-section-content]:max-w-4xl [&_.settings-section-content]:gap-gutter-xl [&_#settings-ruleHeading]:mb-0 [&_#settings-ruleEditor]:order-2 [&_#settings-ruleList]:order-1" : "settings-page min-h-full bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface"} data-active-section={activeSettingsSection ?? ""}>
       <main className="min-w-0 bg-light-surface-container-lowest px-gutter-lg py-gutter-xl dark:bg-dark-surface-container-lowest md:px-gutter-xl">
         <div className="mx-auto flex max-w-7xl flex-col gap-gutter-xl">
           <header className="flex flex-col gap-gutter-xs">

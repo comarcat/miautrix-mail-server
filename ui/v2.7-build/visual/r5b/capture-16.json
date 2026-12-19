@@ -1,0 +1,11 @@
+[
+  {
+    "name": "16",
+    "query": "mock=1&screen=16&theme=light&lang=es",
+    "width": 1280,
+    "height": 1080,
+    "language": "es",
+    "theme": "light",
+    "expectText": "Auditoría de seguridad Q4"
+  }
+]

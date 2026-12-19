@@ -27,4 +27,10 @@ describe('DeviceSettings', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(webmailClient.revokeDevice).toHaveBeenCalledWith('device-1'));
   });
+  it('hides the one-time token after the token dialog is closed', async () => {
+    render(<DeviceSettings username="person@example.test" initialToken="fixture-once-token" initialDeviceName="Phone" />);
+    expect(screen.getByText('fixture-once-token')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByText('fixture-once-token')).not.toBeInTheDocument();
+  });
 });

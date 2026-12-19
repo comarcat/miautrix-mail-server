@@ -105,6 +105,7 @@ export async function installMockApi() {
   } = await import("./fixtures");
   const screenId = query.get("screen") ?? "01";
   const screenState = visualScreens.find((screen) => screen.id === screenId);
+  const securityRules = screenId === "21" ? (await import("./fixtures/security")).rulesEditorFixture : mockRules;
   const mfaSetupPreview = new URLSearchParams(window.location.search).get("mfa") === "setup";
 
   localStorage.setItem("miautrix_webmail_token", "e1-mock-session-token");
@@ -137,7 +138,7 @@ export async function installMockApi() {
 
     if (path === "/auth/me") return json({ data: mockUser });
     if (path === "/auth/logout") return json({ data: true });
-    if (path === "/auth/mfa/status") return json({ data: mfaSetupPreview ? { enabled: false, enabledAt: null, recoveryCodesRemaining: 0 } : mockMfa });
+    if (path === "/auth/mfa/status") return json({ data: mfaSetupPreview || screenId === "16" ? { enabled: false, enabledAt: null, recoveryCodesRemaining: 0 } : mockMfa });
     if (path.startsWith("/auth/mfa/"))
       return json({
         data: {
@@ -251,7 +252,7 @@ export async function installMockApi() {
         })),
       });
     if (path.startsWith("/mail/signatures/")) return json({ data: true });
-    if (path === "/mail/rules") return json({ data: mockRules });
+    if (path === "/mail/rules") return json({ data: securityRules });
     if (path.startsWith("/mail/rules/")) return json({ data: true });
     if (path === "/mail/sieve/scripts") return json({ data: mockScripts });
     if (path.startsWith("/mail/sieve/scripts/")) {

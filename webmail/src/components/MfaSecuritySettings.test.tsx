@@ -15,11 +15,18 @@ describe("MFA enrollment recovery flow", () => {
     expect(await screen.findByText("MANUALKEY")).toBeInTheDocument();
     expect(screen.queryByText("RECOVERY-ONE")).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Verification code"), { target: { value: "123456" } });
-    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    fireEvent.click(screen.getByRole("button", { name: "Verify" }));
     expect(await screen.findByText("RECOVERY-ONE")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Finish" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Finish and open mailbox" })).toBeDisabled();
     fireEvent.click(screen.getByLabelText(/saved my recovery codes/i));
-    expect(screen.getByRole("button", { name: "Finish" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Finish and open mailbox" })).toBeEnabled();
     await waitFor(() => expect(webmailClient.confirmMfaEnrollment).toHaveBeenCalledWith("123456"));
+  });
+  it("renders the reference enrollment fixture without leaking codes before the one-time step is active", async () => {
+    render(<MfaSecuritySettings initialSetup={{ secret: "FIXTURE-KEY", otpauthUri: "otpauth://totp/reference" }} initialRecoveryCodes={["FIXTURE-CODE"]} />);
+    expect(await screen.findByText("FIXTURE-KEY")).toBeInTheDocument();
+    expect(screen.getByText("FIXTURE-CODE")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox")).toBeChecked();
+    expect(screen.getByRole("button", { name: "Finish and open mailbox" })).toBeEnabled();
   });
 });
