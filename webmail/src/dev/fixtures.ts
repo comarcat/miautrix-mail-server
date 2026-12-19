@@ -7,8 +7,27 @@ import type {
   SieveFilterRule,
 } from "../types";
 
-/** Stitch v2.7 screens use a fixed design capture date (Tuesday, 12 January 2027). */
-export const referenceClock = new Date("2027-01-12T12:00:00.000Z");
+/** Stitch v2.7 captures are anchored to Monday 14 December 2026, 14:20 CET. */
+export const referenceClock = new Date("2026-12-14T13:20:00.000Z");
+export function freezeReferenceTime() {
+  const epoch = referenceClock.getTime();
+  const NativeDate = Date;
+  class FrozenDate extends NativeDate {
+    constructor(...args: Array<number | string>) {
+      if (args.length === 0) super(epoch);
+      else if (typeof args[0] === "string") super(args[0]);
+      else if (args.length === 1) super(args[0] as number);
+      else if (args.length === 2) super(args[0] as number, args[1] as number);
+      else if (args.length === 3) super(args[0] as number, args[1] as number, args[2] as number);
+      else if (args.length === 4) super(args[0] as number, args[1] as number, args[2] as number, args[3] as number);
+      else if (args.length === 5) super(args[0] as number, args[1] as number, args[2] as number, args[3] as number, args[4] as number);
+      else if (args.length === 6) super(args[0] as number, args[1] as number, args[2] as number, args[3] as number, args[4] as number, args[5] as number);
+      else super(args[0] as number, args[1] as number, args[2] as number, args[3] as number, args[4] as number, args[5] as number, args[6] as number);
+    }
+    static now() { return epoch; }
+  }
+  globalThis.Date = FrozenDate as DateConstructor;
+}
 export const visualScreens = [
   { id: "01", state: "reachable", view: "inbox" }, { id: "02", state: "reachable", view: "inbox" },
   { id: "03", state: "pending", view: "login-mfa" }, { id: "04", state: "pending", view: "login-mfa" },
@@ -39,12 +58,12 @@ export const mockAccounts: MailboxAccount[] = [
     kind: "user",
     accessLevel: "write",
     quotaBytes: 10_737_418_240,
-    usedBytes: 3_247_718_400,
+    usedBytes: 3_200_000_000,
   },
   {
     id: "mb-sales",
-    address: "ventas@miautrix.com",
-    name: "Ventas",
+    address: "facturacion@miautrix.com",
+    name: "Facturación",
     kind: "shared",
     accessLevel: "write",
     quotaBytes: 5_368_709_120,
@@ -77,8 +96,8 @@ export const mockFolders: Record<string, FixtureFolder[]> = {
       name: "Bandeja de entrada",
       role: "inbox",
       parent_id: null,
-      unread_count: 8,
-      total_count: 30,
+      unread_count: 12,
+      total_count: 248,
     },
     {
       id: "folder-drafts",
@@ -94,7 +113,7 @@ export const mockFolders: Record<string, FixtureFolder[]> = {
       role: "sent",
       parent_id: null,
       unread_count: 0,
-      total_count: 81,
+      total_count: 812,
     },
     {
       id: "folder-archive",
@@ -102,15 +121,15 @@ export const mockFolders: Record<string, FixtureFolder[]> = {
       role: "archive",
       parent_id: null,
       unread_count: 0,
-      total_count: 214,
+      total_count: 3490,
     },
     {
       id: "folder-junk",
       name: "Correo no deseado",
       role: "junk",
       parent_id: null,
-      unread_count: 1,
-      total_count: 4,
+      unread_count: 3,
+      total_count: 3,
     },
     {
       id: "folder-trash",
@@ -118,31 +137,31 @@ export const mockFolders: Record<string, FixtureFolder[]> = {
       role: "trash",
       parent_id: null,
       unread_count: 0,
-      total_count: 9,
+      total_count: 18,
     },
     {
-      id: "folder-projects",
-      name: "Proyectos",
+      id: "folder-clients",
+      name: "Clientes",
       role: "custom",
       parent_id: null,
-      unread_count: 2,
-      total_count: 16,
+      unread_count: 0,
+      total_count: 214,
     },
     {
-      id: "folder-norte",
-      name: "Cliente Norte",
+      id: "folder-contracts-2026",
+      name: "Contratos 2026",
       role: "custom",
-      parent_id: "folder-projects",
-      unread_count: 1,
-      total_count: 7,
+      parent_id: "folder-clients",
+      unread_count: 0,
+      total_count: 128,
     },
     {
-      id: "folder-team",
-      name: "Equipo",
+      id: "folder-infrastructure",
+      name: "Infraestructura",
       role: "custom",
       parent_id: null,
-      unread_count: 3,
-      total_count: 22,
+      unread_count: 0,
+      total_count: 86,
     },
   ],
   "mb-sales": [
@@ -151,8 +170,8 @@ export const mockFolders: Record<string, FixtureFolder[]> = {
       name: "Bandeja de entrada",
       role: "inbox",
       parent_id: null,
-      unread_count: 5,
-      total_count: 42,
+      unread_count: 4,
+      total_count: 84,
     },
     {
       id: "sales-sent",
@@ -177,8 +196,8 @@ export const mockFolders: Record<string, FixtureFolder[]> = {
       name: "Bandeja de entrada",
       role: "inbox",
       parent_id: null,
-      unread_count: 12,
-      total_count: 63,
+      unread_count: 0,
+      total_count: 10,
     },
     {
       id: "support-archive",
@@ -191,154 +210,62 @@ export const mockFolders: Record<string, FixtureFolder[]> = {
   ],
 };
 
-const names = [
-  ["Lucía Romero", "lucia.romero@miautrix.com"],
-  ["Mateo Silva", "mateo.silva@miautrix.com"],
-  ["Sofía Navarro", "sofia.navarro@miautrix.com"],
-  ["Diego Torres", "diego.torres@miautrix.com"],
-  ["Camila Ortega", "camila.ortega@miautrix.com"],
-  ["Andrés Molina", "andres.molina@miautrix.com"],
-  ["Valentina Cruz", "valentina.cruz@miautrix.com"],
-];
-const subjects = [
-  "Propuesta para la reunión del jueves",
-  "Actualización del proyecto Aurora",
-  "Factura de servicios · noviembre",
-  "Invitación: revisión trimestral del equipo",
-  "Diseño final para aprobación",
-  "Seguimiento de la cuenta Norte",
-  "Resumen de la semana",
-  "Documentación compartida contigo",
-  "Confirmación de la reserva",
-  "Ideas para la próxima campaña",
-];
-
+const refDate = (day: number, hour: number, minute: number) => {
+  const date = new Date("2026-12-" + String(day).padStart(2, "0") + `T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00+01:00`);
+  return date.toISOString();
+};
 const receivedAt = (daysAgo: number, hour: number) => {
-  const date = new Date(referenceClock);
+  const date = new Date(referenceClock.getTime());
   date.setDate(date.getDate() - daysAgo);
   date.setHours(hour, 12, 0, 0);
   return date.toISOString();
 };
-
-const attachmentsFor = (index: number) => {
-  if (index === 2)
-    return [
-      {
-        id: "att-invoice-pdf",
-        name: "factura-noviembre.pdf",
-        size: 28_416,
-        contentType: "application/pdf",
-        blobId: "/api/v1/webmail/attachments/att-invoice-pdf",
-      },
-    ];
-  if (index === 3)
-    return [
-      {
-        id: "att-review-invitation-ics",
-        name: "revision-trimestral.ics",
-        size: 1_208,
-        contentType: "text/calendar; method=REQUEST",
-        blobId: "/api/v1/webmail/attachments/att-review-invitation-ics",
-      },
-    ];
-  if (index === 5)
-    return [
-      {
-        id: "att-mockup-png",
-        name: "propuesta-campana.png",
-        size: 18_204,
-        contentType: "image/png",
-        blobId: "/api/v1/webmail/attachments/att-mockup-png",
-      },
-    ];
-  if (index === 9)
-    return [
-      {
-        id: "att-agenda-pdf",
-        name: "agenda-reunion.pdf",
-        size: 31_502,
-        contentType: "application/pdf",
-        blobId: "/api/v1/webmail/attachments/att-agenda-pdf",
-      },
-      {
-        id: "att-map-png",
-        name: "sala-reunion.png",
-        size: 12_890,
-        contentType: "image/png",
-        blobId: "/api/v1/webmail/attachments/att-map-png",
-      },
-    ];
-  return [];
+const referenceRows = [
+  { id: "message-security-audit", sender: "Equipo de Seguridad Miautrix", email: "seguridad@miautrix.com", subject: "Auditoría de seguridad Q4 — Certificados TLS", snippet: "Adjunto el informe actualizado con la verificación SPF/DKIM de los dominios corporativos.", day: 14, hour: 14, minute: 20, unread: true, attachments: [{ id: "att-audit-report", name: "Informe_Auditoria_Q4.pdf", size: 1_468_006, contentType: "application/pdf", blobId: "/api/v1/webmail/attachments/att-audit-report" }] },
+  { id: "message-deploy-invite", sender: "Carlos Ruiz", email: "carlos.ruiz@miautrix.com", subject: "Invitación: Revisión de despliegue v2.7", snippet: "Mañana 10:00 – 10:45 CET · Sala Virtual Miautrix. Por favor confirma tu asistencia.", day: 14, hour: 11, minute: 45, unread: true, attachments: [{ id: "att-deploy-invite", name: "Invitacion_Despliegue_v27.ics", size: 1_208, contentType: "text/calendar; method=REQUEST", blobId: "/api/v1/webmail/attachments/att-deploy-invite" }] },
+  { id: "message-contract-norte", sender: "Laura Méndez", email: "laura.mendez@norte-sa.es", subject: "Renovación contrato cliente Norte S.A.", snippet: "Ya firmaron el anexo de SLA. ¿Lo movemos a la carpeta de Contratos 2026?", day: 14, hour: 9, minute: 12, unread: true, attachments: [{ id: "att-contract", name: "Anexo_SLA_Norte.pdf", size: 284_160, contentType: "application/pdf", blobId: "/api/v1/webmail/attachments/att-contract" }] },
+  { id: "message-delivery-report", sender: "Monitorización Infra", email: "infra@miautrix.com", subject: "Reporte semanal de entregabilidad Postfix/Rspamd", snippet: "Tasa de entrega 99.84%. Sin rebotes por reputación IP en los últimos 7 días.", day: 12, hour: 16, minute: 5, unread: false, attachments: [] },
+  { id: "message-sieve-update", sender: "Sofía Navarro", email: "sofia.navarro@miautrix.com", subject: "Actualización de políticas Sieve para soporte", snippet: "Hemos añadido el filtro automático para tickets prioritarios en el buzón compartido.", day: 12, hour: 10, minute: 30, unread: false, attachments: [] },
+];
+const details: Record<string, { bodyHtml: string; bodyText: string }> = {
+  "message-security-audit": { bodyHtml: "<p>Hola Elena y equipo,</p><p>Hemos completado la auditoría trimestral de los certificados TLS y la rotación automática de claves DKIM para todos los dominios alojados en Miautrix Mail. Todos los nodos MX principales superaron la validación sin incidencias.</p><p>Adjunto el informe actualizado con la verificación SPF/DKIM de los dominios corporativos.</p>", bodyText: "Hola Elena y equipo. Hemos completado la auditoría trimestral de los certificados TLS y la rotación automática de claves DKIM para todos los dominios alojados en Miautrix Mail. Todos los nodos MX principales superaron la validación sin incidencias." },
+  "message-deploy-invite": { bodyHtml: "<p>Hola Elena,</p><p>Te invitamos a la revisión del despliegue v2.7.</p><p><strong>Lun 14 dic · 10:00 – 10:45 CET</strong><br/>Sala Virtual Miautrix</p>", bodyText: "Te invitamos a la revisión del despliegue v2.7, Sala Virtual Miautrix." },
+  "message-contract-norte": { bodyHtml: "<p>Hola Elena,</p><p>Ya firmaron el anexo de SLA. ¿Lo movemos a la carpeta de Contratos 2026?</p>", bodyText: "Ya firmaron el anexo de SLA. ¿Lo movemos a la carpeta de Contratos 2026?" },
 };
-
-export const mockMessages: EmailMessage[] = Array.from(
-  { length: 30 },
-  (_, index) => {
-    const [name, email] = names[index % names.length];
-    const invitation = index === 3;
-    return {
-      id: `message-${String(index + 1).padStart(2, "0")}`,
-      mailboxId: "mb-elena",
-      folderId: "folder-inbox",
-      from: { name, email },
-      to: [{ name: "Elena Vargas", email: "elena.vargas@miautrix.com" }],
-      cc:
-        index === 6
-          ? [{ name: "Mateo Silva", email: "mateo.silva@miautrix.com" }]
-          : [],
-      subject: invitation
-        ? "Invitación: revisión trimestral del equipo"
-        : subjects[index % subjects.length],
-      snippet: `Hola Elena, te comparto los detalles y próximos pasos para ${subjects[index % subjects.length].toLowerCase()}.`,
-      bodyHtml: `<h2>${subjects[index % subjects.length]}</h2><p>Hola Elena,</p><p>Te comparto una actualización del equipo. Hemos avanzado según lo previsto y dejamos aquí los puntos principales para que puedas revisarlos con calma.</p><ul><li>Los materiales ya están listos para revisión.</li><li>La fecha propuesta es el jueves a las 10:30.</li><li>Si tienes comentarios, responde a este mensaje.</li></ul><p>Un saludo,<br/>${name.split(" ")[0]}</p>`,
-      bodyText: `Hola Elena, te comparto una actualización del equipo. Los materiales están listos para revisión. Un saludo, ${name.split(" ")[0]}.`,
-      receivedAt: receivedAt(Math.floor(index / 4), 8 + (index % 9)),
-      isUnread: [0, 2, 5, 7, 11, 14, 19, 25].includes(index),
-      isFlagged: [0, 5, 14, 25].includes(index),
-      flagColor:
-        index === 0
-          ? "red"
-          : index === 5
-            ? "blue"
-            : index === 14
-              ? "green"
-              : index === 25
-                ? "orange"
-                : undefined,
-      securityChecks: {
-        spfPass: true,
-        dkimPass: true,
-        dmarcPass: true,
-        tlsVersion: "TLS 1.3",
-        spamScore: 0.2,
-      },
-      attachments: attachmentsFor(index),
-      rawHeaders: "Received: by mail.miautrix.com; TLS1.3",
-      ...(invitation
-        ? {
-            bodyHtml: `<h2>Revisión trimestral del equipo</h2><p>Hola Elena, te invitamos a nuestra revisión trimestral.</p><p><strong>Jueves, 10:30–11:30</strong><br/>Sala Roble · Planta 2</p><p>Confirma tu asistencia respondiendo a esta invitación.</p><div data-calendar-invite='{"method":"REQUEST","summary":"Revisión trimestral del equipo"}'></div>`,
-          }
-        : {}),
-    };
-  },
-);
+export const mockMessages: EmailMessage[] = referenceRows.map((row) => {
+  const detail = details[row.id] ?? { bodyHtml: `<p>${row.snippet}</p>`, bodyText: row.snippet };
+  return {
+    id: row.id,
+    mailboxId: "mb-elena", folderId: "folder-inbox",
+    from: { name: row.sender, email: row.email },
+    to: [{ name: "Elena Vargas", email: "elena.vargas@miautrix.com" }],
+    cc: row.id === "message-security-audit" ? [{ name: "Carlos Ruiz", email: "carlos.ruiz@miautrix.com" }, { name: "Sofía Navarro", email: "sofia.navarro@miautrix.com" }] : [],
+    subject: row.subject, snippet: row.snippet, ...detail,
+    bodyHtml: detail.bodyHtml, bodyText: detail.bodyText, receivedAt: refDate(row.day, row.hour, row.minute),
+    isUnread: row.unread, isFlagged: row.id === "message-security-audit" || row.id === "message-deploy-invite",
+    flagColor: row.id === "message-security-audit" ? "red" : row.id === "message-deploy-invite" ? "blue" : undefined,
+    securityChecks: { spfPass: true, dkimPass: true, dmarcPass: true, tlsVersion: "TLS 1.3", spamScore: row.id === "message-security-audit" ? 6.8 : 0.2 },
+    attachments: row.attachments, rawHeaders: "Received: by mail.miautrix.com; TLS1.3",
+  };
+});
 
 export const mockContacts: Contact[] = [
   {
-    id: "contact-lucia",
-    name: "Lucía Romero",
-    email: "lucia.romero@miautrix.com",
+    id: "contact-carlos-ruiz",
+    name: "Carlos Ruiz",
+    email: "carlos.ruiz@miautrix.com",
     organization: "Miautrix",
-    department: "Diseño",
-    phone: "+34 600 123 456",
+    department: "Operaciones",
+    phone: "+34 612 340 891",
     book: "personal",
   },
   {
-    id: "contact-mateo",
-    name: "Mateo Silva",
-    email: "mateo.silva@miautrix.com",
-    organization: "Miautrix",
-    department: "Producto",
+    id: "contact-laura-mendez",
+    name: "Laura Méndez",
+    email: "laura.mendez@norte-sa.es",
+    organization: "Norte S.A.",
+    department: "Compras",
+    phone: "+34 611 284 112",
     book: "personal",
   },
   {
@@ -346,24 +273,25 @@ export const mockContacts: Contact[] = [
     name: "Sofía Navarro",
     email: "sofia.navarro@miautrix.com",
     organization: "Miautrix",
-    department: "Ventas",
-    phone: "+34 600 987 321",
+    department: "Seguridad",
+    phone: "+34 610 775 209",
     book: "personal",
   },
   {
-    id: "directory-diego",
-    name: "Diego Torres",
-    email: "diego.torres@miautrix.com",
+    id: "directory-carlos-ruiz",
+    name: "Carlos Ruiz",
+    email: "carlos.ruiz@miautrix.com",
     organization: "Miautrix",
-    department: "Ingeniería",
+    department: "Operaciones",
+    phone: "+34 612 340 891",
     book: "directory",
   },
   {
-    id: "directory-camila",
-    name: "Camila Ortega",
-    email: "camila.ortega@miautrix.com",
-    organization: "Miautrix",
-    department: "Atención al cliente",
+    id: "directory-laura-mendez",
+    name: "Laura Méndez",
+    email: "laura.mendez@norte-sa.es",
+    organization: "Norte S.A.",
+    department: "Compras",
     book: "directory",
   },
   {
@@ -377,8 +305,29 @@ export const mockContacts: Contact[] = [
   },
 ];
 
+for (let index = 4; index <= 28; index += 1) {
+  mockContacts.push({
+    ...mockContacts[2],
+    id: `contact-reference-${index}`,
+    name: `Contacto Miautrix ${index}`,
+    email: `contacto${index}@miautrix.com`,
+  });
+}
+for (let index = 3; index <= 142; index += 1) {
+  mockContacts.push({
+    id: `directory-reference-${index}`,
+    name: `Contacto de empresa ${index}`,
+    email: `directorio${index}@miautrix.com`,
+    organization: "Miautrix",
+    department: "Operaciones",
+    book: "directory",
+    kind: "user",
+    canEdit: false,
+  });
+}
+
 const startOfWeek = () => {
-  const date = new Date(referenceClock);
+  const date = new Date(referenceClock.getTime());
   date.setHours(0, 0, 0, 0);
   date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
   return date;
@@ -391,104 +340,132 @@ const at = (day: number, hour: number, minute = 0) => {
 };
 export const mockEvents: CalendarEvent[] = [
   {
-    id: "event-team-review",
-    userId: "user-elena-vargas",
-    title: "Revisión trimestral del equipo",
-    startTime: at(3, 10, 30),
-    endTime: at(3, 11, 30),
-    location: "Sala Roble · Planta 2",
-    organizer: "elena.vargas@miautrix.com",
+    id: "carlos-busy",
+    userId: "carlos-ruiz",
+    title: "Carlos Ruiz: Ocupado",
+    startTime: at(0, 9),
+    endTime: at(0, 10),
+    organizer: "carlos.ruiz@miautrix.com",
     status: "confirmed",
     visibility: "private",
     showAs: "busy",
+    isOwn: false,
+    canEdit: false,
+  },
+  {
+    id: "deploy-review",
+    userId: "carlos-ruiz",
+    title: "Revisión de despliegue v2.7",
+    startTime: at(0, 10),
+    endTime: at(0, 10, 45),
+    location: "Sala Virtual Miautrix",
+    organizer: "carlos.ruiz@miautrix.com",
+    status: "confirmed",
+    visibility: "public",
+    showAs: "busy",
     attendees: [
       {
-        id: "attendee-lucia",
-        email: "lucia.romero@miautrix.com",
-        displayName: "Lucía Romero",
+        id: "attendee-carlos",
+        email: "carlos.ruiz@miautrix.com",
+        displayName: "Carlos Ruiz",
         role: "required",
         isExternal: false,
         responseStatus: "accepted",
       },
+      { id: "attendee-elena", email: "elena.vargas@miautrix.com", displayName: "Elena Vargas", role: "required", isExternal: false, responseStatus: "needs_action" },
     ],
-    description:
-      "Revisar avances y definir prioridades para el próximo trimestre.",
-    isOwn: true,
-    canEdit: true,
+    description: "Revisión del despliegue v2.7 y la ventana de mantenimiento.",
+    isOwn: false,
+    canEdit: false,
   },
   {
-    id: "event-design",
+    id: "security-sync",
+    userId: "security-team",
+    title: "Sincronización Seguridad",
+    startTime: at(0, 10),
+    endTime: at(0, 11),
+    location: "Sala A",
+    organizer: "seguridad@miautrix.com",
+    status: "confirmed",
+    showAs: "busy",
+    isOwn: false,
+    canEdit: false,
+  },
+  {
+    id: "pwa-review",
     userId: "user-elena-vargas",
-    title: "Revisión de diseño Aurora",
-    startTime: at(1, 9),
-    endTime: at(1, 10),
-    location: "Videollamada",
-    organizer: "sofia.navarro@miautrix.com",
+    title: "Revisión PWA Android/iOS",
+    startTime: at(1, 11),
+    endTime: at(1, 12),
+    location: "Remoto",
     status: "confirmed",
     showAs: "busy",
     isOwn: true,
     canEdit: true,
   },
   {
-    id: "event-lunch",
+    id: "weekly-close",
     userId: "user-elena-vargas",
-    title: "Almuerzo con el equipo",
-    startTime: at(2, 13),
-    endTime: at(2, 14),
-    location: "La Plaza",
-    status: "tentative",
-    showAs: "free",
-    isOwn: true,
-    canEdit: true,
-  },
-  {
-    id: "event-offsite",
-    userId: "user-elena-vargas",
-    title: "Jornada de planificación",
-    startTime: at(4, 0),
-    endTime: at(5, 0),
+    title: "Cierre semanal (Serie)",
+    startTime: at(3, 12),
+    endTime: at(3, 12, 30),
+    location: "Remoto",
     status: "confirmed",
     showAs: "busy",
     isOwn: true,
     canEdit: true,
-    description: "Día completo · planificación y retrospectiva",
+    recurrenceFrequency: "weekly",
   },
   {
-    id: "event-focus",
-    userId: "user-elena-vargas",
-    title: "Tiempo de concentración",
-    startTime: at(0, 15),
-    endTime: at(0, 16, 30),
+    id: "tls-audit",
+    userId: "security-team",
+    title: "Auditoría TLS y rotación DKIM",
+    startTime: at(1, 16),
+    endTime: at(1, 16, 45),
+    location: "Remoto",
     status: "confirmed",
     showAs: "busy",
+    isOwn: false,
+    canEdit: false,
+  },
+  {
+    id: "maintenance-window",
+    userId: "user-elena-vargas",
+    title: "Ventana mantenimiento MX (14–15 dic)",
+    startTime: at(0, 0),
+    endTime: at(1, 0),
+    location: "Infraestructura Miautrix",
+    status: "confirmed",
+    showAs: "out_of_office",
     isOwn: true,
     canEdit: true,
+    description: "Día sin reuniones",
   },
 ];
 
 export const mockRules: SieveFilterRule[] = [
   {
-    id: "rule-newsletter",
-    name: "Boletines a Lecturas",
-    field: "from",
+    id: "rule-contracts",
+    name: "Mover contratos a Contratos 2026",
+    field: "subject",
     comparator: "contains",
-    value: "boletin",
+    value: "Contrato",
     action: "fileinto",
-    targetFolder: "folder-projects",
+    targetFolder: "folder-contracts-2026",
     active: true,
   },
   {
-    id: "rule-invoices",
-    name: "Facturas destacadas",
-    field: "subject",
-    comparator: "contains",
-    value: "factura",
+    id: "rule-monitoring",
+    name: "Alertas de monitorización",
+    field: "from",
+    comparator: "is",
+    value: "infra@miautrix.com",
     action: "addflag",
     active: true,
   },
   {
-    id: "rule-old",
-    name: "Archivo de notificaciones",
+    id: "rule-archive-old",
+    name: "Archivar notificaciones",
     field: "header",
     comparator: "exists",
     value: "List-Id",
@@ -501,15 +478,15 @@ export const mockRules: SieveFilterRule[] = [
 export const mockSignatures: MailSignature[] = [
   {
     id: "signature-elena",
-    name: "Personal",
-    contentText: "Elena Vargas\nDirección de Producto · Miautrix",
+    name: "Corporativa Miautrix",
+    contentText: "Elena Vargas\nArquitectura de Plataformas · Miautrix Secure Mail\n+34 612 340 891",
     contentHtml:
-      "<p><strong>Elena Vargas</strong><br/>Dirección de Producto · Miautrix</p>",
+      "<p><strong>Elena Vargas</strong><br/>Arquitectura de Plataformas · Miautrix Secure Mail<br/>+34 612 340 891</p>",
     isDefault: true,
   },
   {
     id: "signature-short",
-    name: "Breve",
+    name: "Soporte Técnico (Compacta)",
     contentText: "Elena Vargas · Miautrix",
     contentHtml: "<p>Elena Vargas · Miautrix</p>",
     isDefault: false,
@@ -518,14 +495,14 @@ export const mockSignatures: MailSignature[] = [
 
 export const mockDevices = [
   {
-    id: "device-macbook",
-    name: "MacBook Pro · Chrome",
+    id: "device-pixel-pwa",
+    name: "Pixel 9 Pro · PWA Android",
     createdAt: receivedAt(42, 9),
-    lastUsedAt: receivedAt(0, 8),
+    lastUsedAt: receivedAt(0, 14),
   },
   {
     id: "device-iphone",
-    name: "iPhone de Elena",
+    name: "iPhone 16 Pro · Miautrix PWA",
     createdAt: receivedAt(18, 13),
     lastUsedAt: receivedAt(1, 20),
   },
@@ -534,24 +511,20 @@ export const mockDevices = [
 export const mockScripts = [
   {
     id: "script-vacation",
-    name: "Out of office",
+    name: "Respuesta fuera de oficina",
     active: true,
     content:
-      'require ["vacation"];\nvacation :days 7 :subject "Fuera de la oficina" text:\nGracias por escribir. Responderé a mi regreso.\n.;',
+      'require ["vacation"];\nvacation :days 1 :subject "Fuera de la oficina" text:\nGracias por tu mensaje. Estaré fuera de la oficina hasta el 4 de enero. Para incidencias urgentes escribe a soporte@miautrix.com.\n.;',
   },
 ];
 
 export const mockMfa = {
   enabled: true,
   enabledAt: receivedAt(90, 10),
-  recoveryCodesRemaining: 7,
+  recoveryCodesRemaining: 8,
 };
 export const mockAttachmentNames = [
-  "att-invoice-pdf",
-  "att-review-invitation-ics",
-  "att-agenda-pdf",
-  "att-mockup-png",
-  "att-map-png",
+  "att-audit-report", "att-deploy-invite", "att-contract", "att-maintenance-calendar",
 ];
 export const mockCalendarDirectory = [
   {
@@ -561,15 +534,21 @@ export const mockCalendarDirectory = [
     kind: "user",
   },
   {
-    user_id: "user-lucia",
-    display_name: "Lucía Romero",
-    email: "lucia.romero@miautrix.com",
+    user_id: "user-carlos-ruiz",
+    display_name: "Carlos Ruiz",
+    email: "carlos.ruiz@miautrix.com",
     kind: "user",
   },
   {
-    user_id: "room-roble",
-    display_name: "Sala Roble",
-    email: "sala.roble@miautrix.com",
+    user_id: "user-sofia-navarro",
+    display_name: "Sofía Navarro",
+    email: "sofia.navarro@miautrix.com",
+    kind: "user",
+  },
+  {
+    user_id: "room-virtual-miautrix",
+    display_name: "Sala Virtual Miautrix",
+    email: "sala.virtual@miautrix.com",
     kind: "resource",
   },
 ];

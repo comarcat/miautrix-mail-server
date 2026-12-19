@@ -1,3 +1,8 @@
+import { freezeReferenceTime, referenceClock } from "./fixtures";
+
+const atMinutesBefore = (minutes: number) =>
+  new Date(referenceClock.getTime() - minutes * 60_000).toISOString();
+
 const primaryFolders = [
   { id: "inbox", name: "Inbox", role: "inbox", unread_count: 3, total_count: 38 },
   { id: "drafts", name: "Drafts", role: "drafts", unread_count: 0, total_count: 2 },
@@ -15,11 +20,11 @@ const sharedFolders = [
 ];
 
 const messages = [
-  { id: "m-01", mailbox_id: "primary", folder_id: "inbox", sender: "marisol@contoso.example", sender_name: "Marisol Vega", recipient: "alex@miautrix.example", subject: "Revisión final del lanzamiento", preview: "Te comparto el resumen y los últimos pendientes…", date: new Date().toISOString(), is_read: false, has_attachments: true, flag_color: "blue" },
-  { id: "m-02", mailbox_id: "primary", folder_id: "inbox", sender: "sam@studio.example", sender_name: "Samir Patel", recipient: "alex@miautrix.example", subject: "Propuesta de diseño para el portal", preview: "Adjunto las variantes para la pantalla principal…", date: new Date(Date.now() - 3600000).toISOString(), is_read: false, has_attachments: true, flag_color: "orange" },
-  { id: "m-03", mailbox_id: "primary", folder_id: "inbox", sender: "noreply@calendar.example", sender_name: "Calendario", recipient: "alex@miautrix.example", subject: "Invitación: planificación semanal", preview: "Mar 15 dic · 10:00–10:45 · Sala Norte…", date: new Date(Date.now() - 7200000).toISOString(), is_read: false, has_attachments: false },
-  { id: "m-04", mailbox_id: "primary", folder_id: "inbox", sender: "leon@miautrix.example", sender_name: "León Martín", recipient: "alex@miautrix.example", subject: "Notas de la reunión de producto", preview: "Gracias por la conversación de hoy. Aquí están las notas…", date: new Date(Date.now() - 86400000).toISOString(), is_read: true, has_attachments: false },
-  { id: "m-05", mailbox_id: "primary", folder_id: "inbox", sender: "billing@cloud.example", sender_name: "Cloud Billing", recipient: "alex@miautrix.example", subject: "Factura de noviembre", preview: "El recibo mensual ya está listo para descargar…", date: new Date(Date.now() - 172800000).toISOString(), is_read: true, has_attachments: true },
+  { id: "m-01", mailbox_id: "primary", folder_id: "inbox", sender: "seguridad@miautrix.com", sender_name: "Equipo de Seguridad Miautrix", recipient: "elena.vargas@miautrix.com", subject: "Auditoría de seguridad Q4 — Certificados TLS", preview: "Adjunto el informe actualizado con la verificación SPF/DKIM de los dominios corporativos.", date: referenceClock.toISOString(), is_read: false, has_attachments: true, flag_color: "red" },
+  { id: "m-02", mailbox_id: "primary", folder_id: "inbox", sender: "carlos.ruiz@miautrix.com", sender_name: "Carlos Ruiz", recipient: "elena.vargas@miautrix.com", subject: "Invitación: Revisión de despliegue v2.7", preview: "Mañana 10:00 – 10:45 CET · Sala Virtual Miautrix. Por favor confirma tu asistencia.", date: atMinutesBefore(155), is_read: false, has_attachments: true, flag_color: "blue" },
+  { id: "m-03", mailbox_id: "primary", folder_id: "inbox", sender: "laura.mendez@norte-sa.es", sender_name: "Laura Méndez", recipient: "elena.vargas@miautrix.com", subject: "Renovación contrato cliente Norte S.A.", preview: "Ya firmaron el anexo de SLA. ¿Lo movemos a la carpeta de Contratos 2026?", date: atMinutesBefore(308), is_read: false, has_attachments: true },
+  { id: "m-04", mailbox_id: "primary", folder_id: "inbox", sender: "infra@miautrix.com", sender_name: "Monitorización Infra", recipient: "elena.vargas@miautrix.com", subject: "Reporte semanal de entregabilidad Postfix/Rspamd", preview: "Tasa de entrega 99.84%. Sin rebotes por reputación IP en los últimos 7 días.", date: "2026-12-12T15:05:00.000Z", is_read: true, has_attachments: false },
+  { id: "m-05", mailbox_id: "primary", folder_id: "inbox", sender: "sofia.navarro@miautrix.com", sender_name: "Sofía Navarro", recipient: "elena.vargas@miautrix.com", subject: "Actualización de políticas Sieve para soporte", preview: "Hemos añadido el filtro automático para tickets prioritarios en el buzón compartido.", date: "2026-12-12T09:30:00.000Z", is_read: true, has_attachments: false },
 ];
 
 function json(body: unknown) {
@@ -28,6 +33,7 @@ function json(body: unknown) {
 
 export function installE2ScreenshotMock() {
   if (!import.meta.env.DEV || new URLSearchParams(location.search).get("mock") !== "e2") return false;
+  freezeReferenceTime();
   const query = new URLSearchParams(location.search);
   document.documentElement.classList.toggle("dark", query.get("theme") === "dark");
   localStorage.setItem("miautrix.lang", query.get("lang") === "es" ? "es" : "en");
@@ -36,7 +42,7 @@ export function installE2ScreenshotMock() {
   window.fetch = async (input: RequestInfo | URL) => {
     const url = new URL(String(input), location.origin);
     const path = url.pathname.replace(/^\/api\/v1/, "");
-    if (path === "/system/version") return json({ data: { version: "2.7.0-dev", release_id: "e2", git_sha: "dev", built_at_utc: new Date().toISOString() } });
+    if (path === "/system/version") return json({ data: { version: "2.7.0-dev", release_id: "e2", git_sha: "dev", built_at_utc: referenceClock.toISOString() } });
     if (path === "/mailboxes") return json({ data: [
       { id: "primary", address: "alex@miautrix.example", name: "Alex Rivera", kind: "user", quota_bytes: 10737418240, used_bytes: 3489660928 },
       { id: "shared", address: "equipo@miautrix.example", name: "Equipo de producto", kind: "shared", access_level: "read" },

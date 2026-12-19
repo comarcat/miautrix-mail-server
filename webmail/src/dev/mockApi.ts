@@ -96,11 +96,15 @@ export async function installMockApi() {
     mockFolders,
     mockMfa,
     mockMessages,
+    referenceClock,
     mockRules,
     mockScripts,
     mockSignatures,
     mockUser,
+    visualScreens,
   } = await import("./fixtures");
+  const screenId = query.get("screen") ?? "01";
+  const screenState = visualScreens.find((screen) => screen.id === screenId);
   const mfaSetupPreview = new URLSearchParams(window.location.search).get("mfa") === "setup";
 
   localStorage.setItem("miautrix_webmail_token", "e1-mock-session-token");
@@ -110,6 +114,8 @@ export async function installMockApi() {
   );
   localStorage.setItem("miautrix_webmail_tenant_id", mockUser.tenantId);
   localStorage.setItem("miautrix_webmail_user_id", mockUser.id);
+  localStorage.setItem("miautrix_webmail_refresh_interval", "1m");
+  localStorage.setItem("miautrix_webmail_visual_screen", screenState?.id ?? "01");
   const { webmailClient } = await import("../components/WebmailApiClient");
   webmailClient.setToken("e1-mock-session-token");
   webmailClient.setTenantId(mockUser.tenantId);
@@ -146,7 +152,7 @@ export async function installMockApi() {
           version: "2.7.0-dev",
           release_id: "e1-mock",
           git_sha: "dev",
-          built_at_utc: new Date().toISOString(),
+          built_at_utc: referenceClock.toISOString(),
         },
       });
     if (path === "/mailboxes") return json({ data: mockAccounts });

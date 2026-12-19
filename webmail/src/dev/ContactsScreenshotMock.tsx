@@ -1,18 +1,28 @@
 import { AppShell } from '../components/AppShell';
 import { ContactsView } from '../components/ContactsView';
 import type { Contact } from '../types';
+import { referenceClock } from './fixtures';
 
 const contacts: Contact[] = [
-  { id: 'dev-c1', name: 'Carlos Ruiz', email: 'carlos.ruiz@northwind.test', organization: 'Northwind', department: 'Product', phone: '+1 555 0132', book: 'personal' },
-  { id: 'dev-c2', name: 'Laura Méndez', email: 'laura.mendez@miautrix.test', organization: 'Miautrix', department: 'Customer success', phone: '+1 555 0144', book: 'personal' },
-  { id: 'dev-c3', name: 'Morgan Lee', email: 'morgan.lee@contoso.test', organization: 'Contoso', department: 'Design', phone: '+1 555 0183', book: 'personal' },
-  { id: 'dev-c4', name: 'Casey Quinn', email: 'casey.quinn@miautrix.test', organization: 'Miautrix', department: 'Engineering', phone: '+1 555 0108', book: 'directory', kind: 'user', canEdit: false },
-  { id: 'dev-c5', name: 'Jordan Park', email: 'jordan.park@miautrix.test', organization: 'Miautrix', department: 'Operations', phone: '+1 555 0116', book: 'directory', kind: 'user', canEdit: false },
+  { id: 'dev-c1', name: 'Carlos Ruiz', email: 'carlos.ruiz@miautrix.com', organization: 'Miautrix', department: 'Operaciones', phone: '+34 612 340 891', book: 'personal' },
+  { id: 'dev-c2', name: 'Laura Méndez', email: 'laura.mendez@norte-sa.es', organization: 'Norte S.A.', department: 'Compras', phone: '+34 611 284 112', book: 'personal' },
+  { id: 'dev-c3', name: 'Sofía Navarro', email: 'sofia.navarro@miautrix.com', organization: 'Miautrix', department: 'Seguridad', phone: '+34 610 775 209', book: 'personal' },
+  { id: 'dev-c4', name: 'Carlos Ruiz', email: 'carlos.ruiz@miautrix.com', organization: 'Miautrix', department: 'Operaciones', phone: '+34 612 340 891', book: 'directory', kind: 'user', canEdit: false },
+  { id: 'dev-c5', name: 'Laura Méndez', email: 'laura.mendez@norte-sa.es', organization: 'Norte S.A.', department: 'Compras', phone: '+34 611 284 112', book: 'directory', kind: 'user', canEdit: false },
 ];
+for (let index = 5; index <= 29; index += 1) contacts.push({
+  id: `dev-c${index}`, name: `Contacto Miautrix ${index}`, email: `contacto${index}@miautrix.com`,
+  organization: 'Miautrix', department: 'Operaciones', book: 'personal',
+});
+for (let index = 3; index <= 142; index += 1) contacts.push({
+  id: `dev-directory-${index}`, name: `Contacto de empresa ${index}`, email: `directorio${index}@miautrix.com`,
+  organization: 'Miautrix', department: 'Operaciones', book: 'directory', kind: 'user', canEdit: false,
+});
 
 export function ContactsScreenshotMock() {
+  void referenceClock;
   const mode = new URLSearchParams(window.location.search).get('e5-screen');
-  return <AppShell active="contacts" onNavigate={() => undefined} onCompose={() => undefined} email="alex.morgan@miautrix.test" onSignOut={() => undefined}>
+  return <AppShell active="contacts" onNavigate={() => undefined} onCompose={() => undefined} email="elena.vargas@miautrix.com" onSignOut={() => undefined}>
     <ContactsView contacts={contacts} onContactsChanged={() => undefined} onEmailContact={() => undefined} previewMode={mode === 'create' || mode === 'detail' ? mode : undefined} />
   </AppShell>;
 }

@@ -8,6 +8,10 @@
     "selfShift1px": {
       "ssim": 0.9910120899579411
     },
+    "columnShift80px": {
+      "ssim": 0.6590945601417201,
+      "diffPercent": 11.142433449074074
+    },
     "differentReference": {
       "screens": [
         "01",
@@ -21,16 +25,16 @@
       "id": "01",
       "state": "reachable",
       "route": "inbox",
-      "ssim": 0.48695626978978496,
-      "diffPercent": 14.794126157407408,
+      "ssim": 0.35255455750255693,
+      "diffPercent": 19.63990162037037,
       "result": "FAIL"
     },
     {
       "id": "02",
       "state": "reachable",
       "route": "inbox",
-      "ssim": 0.5151943598699453,
-      "diffPercent": 14.472386587771203,
+      "ssim": 0.2638048795827301,
+      "diffPercent": 29.8828170321383,
       "result": "FAIL"
     },
     {
@@ -53,89 +57,89 @@
       "id": "05",
       "state": "reachable",
       "route": "inbox",
-      "ssim": 0.5244169689113021,
-      "diffPercent": 13.739149305555557,
+      "ssim": 0.3404973660528494,
+      "diffPercent": 19.67744502314815,
       "result": "FAIL"
     },
     {
       "id": "06",
       "state": "reachable",
       "route": "inbox",
-      "ssim": 0.5102952562114772,
-      "diffPercent": 17.636326720037125,
+      "ssim": 0.26670279532458596,
+      "diffPercent": 23.838612368024133,
       "result": "FAIL"
     },
     {
       "id": "07",
       "state": "reachable",
       "route": "compose",
-      "ssim": 0.6540368978717163,
-      "diffPercent": 6.403356481481481,
+      "ssim": 0.5961547758916029,
+      "diffPercent": 8.24363425925926,
       "result": "FAIL"
     },
     {
       "id": "08",
       "state": "reachable",
       "route": "compose",
-      "ssim": 0.5331017804873808,
-      "diffPercent": 13.0032486367328,
+      "ssim": 0.5032734648638002,
+      "diffPercent": 14.318366399814364,
       "result": "FAIL"
     },
     {
       "id": "09",
       "state": "reachable",
       "route": "calendar",
-      "ssim": 0.6749832795895027,
-      "diffPercent": 8.293981481481481,
+      "ssim": 0.6457046582932249,
+      "diffPercent": 8.21556712962963,
       "result": "FAIL"
     },
     {
       "id": "10",
       "state": "reachable",
       "route": "calendar",
-      "ssim": 0.48430598435218986,
-      "diffPercent": 15.801137022856478,
+      "ssim": 0.4842042969803569,
+      "diffPercent": 14.165216382410954,
       "result": "FAIL"
     },
     {
       "id": "11",
       "state": "reachable",
       "route": "settings",
-      "ssim": 0.7059975822164045,
-      "diffPercent": 6.002604166666667,
+      "ssim": 0.6391512600615663,
+      "diffPercent": 7.626157407407408,
       "result": "FAIL"
     },
     {
       "id": "12",
       "state": "reachable",
       "route": "settings",
-      "ssim": 0.6412088813093255,
-      "diffPercent": 10.325443786982248,
+      "ssim": 0.595877386483099,
+      "diffPercent": 10.504408864137371,
       "result": "FAIL"
     },
     {
       "id": "13",
       "state": "reachable",
       "route": "contacts",
-      "ssim": 0.7048705329985041,
-      "diffPercent": 8.077256944444445,
+      "ssim": 0.5824992660411764,
+      "diffPercent": 10.762369791666666,
       "result": "FAIL"
     },
     {
       "id": "14",
       "state": "reachable",
       "route": "contacts",
-      "ssim": 0.6312116204822019,
-      "diffPercent": 11.53440074254554,
+      "ssim": 0.412020472856253,
+      "diffPercent": 18.14508643694164,
       "result": "FAIL"
     },
     {
       "id": "15",
-      "state": "pending",
+      "state": "reachable",
       "route": "read-selected-message",
-      "ssim": null,
-      "diffPercent": null,
-      "result": "PENDING"
+      "ssim": 0.29342227715029245,
+      "diffPercent": 27.152801949182038,
+      "result": "FAIL"
     },
     {
       "id": "16",

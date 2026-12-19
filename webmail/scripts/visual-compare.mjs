@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
@@ -32,11 +32,13 @@ if (command === 'capture') {
     if(!refName) throw new Error(`Reference missing for ${id}`);
     const dims=PNG.sync.read(readFileSync(path.join(refDir,refName)));
     const theme=refName.includes('-dark')?'dark':'light';
-    const view=s.route==='compose'?'&mockComposer=1':s.route==='calendar'?'&e4-preview=1':s.route==='contacts'?'&e5-preview=1':s.route==='settings'?'&view=settings':'';
+    const view=s.route==='compose'?'&mockComposer=1':s.route==='calendar'?'&e4-preview=1&e4-view=week':s.id==='13'?'&e5-preview=1&e5-screen=detail':s.route==='contacts'?'&e5-preview=1':s.route==='settings'?'&view=settings':'';
     const query=`mock=1&screen=${id}${view}&theme=${theme}&lang=es`;
     const list=path.join(outDir,`capture-${id}.json`); mkdirSync(outDir,{recursive:true});
-    writeFileSync(list,JSON.stringify([{name:id,query,width:dims.width,height:dims.height,language:'es',theme}],null,2));
+    const expectText=['01','02','05','06'].includes(id)?'Carlos Ruiz':['07','08'].includes(id)?'Enviar':['09','10'].includes(id)?'Revisión de despliegue v2.7':id==='11'?'General e idioma':id==='12'?'Preferencias':['13','14'].includes(id)?'Carlos Ruiz':'Auditoría de seguridad Q4';
+    writeFileSync(list,JSON.stringify([{name:id,query,width:dims.width,height:dims.height,language:'es',theme,expectText,...(id==='15'?{readySelector:'.inbox-grid.is-mobile-reading #wm-print-email h1'}:{})}],null,2));
     const proc=await import('node:child_process'); const result=proc.spawnSync(process.execPath,[path.join(path.dirname(fileURLToPath(import.meta.url)),'capture.mjs'),'--list',list,'--out',outDir],{stdio:'inherit'}); if(result.status!==0) process.exit(result.status??1);
+    rmSync(list,{force:true});
     const captured=path.join(outDir,`${id}.png`); const canonical=path.join(outDir,`${id}.png`); if(captured!==canonical) throw new Error('Capture output missing');
   }
 } else {
@@ -56,9 +58,34 @@ if (command === 'capture') {
   const refB=PNG.sync.read(readFileSync(path.join(refDir,(await import('node:fs')).readdirSync(refDir).find(f=>f.startsWith('05-')&&f.endsWith('.png')))));
   const shifted=new PNG({width:refA.width,height:refA.height});
   for(let y=0;y<refA.height;y++) for(let x=0;x<refA.width;x++){const sx=x-1,sy=y; if(sx>=0) refA.data.copy(shifted.data,(y*refA.width+x)*4,(sy*refA.width+sx)*4,(sy*refA.width+sx)*4+4);}
-  const calibration={selfShift1px:{ssim:ssim({data:blur(PNG.sync.read(PNG.sync.write(refA)),config.blurRadius).data,width:refA.width,height:refA.height},{data:blur(shifted,config.blurRadius).data,width:refA.width,height:refA.height}).mssim},differentReference:{screens:['01','05'],ssim:ssim({data:blur(refA,config.blurRadius).data,width:refA.width,height:refA.height},{data:blur(refB,config.blurRadius).data,width:refB.width,height:refB.height}).mssim}};
+  const shifted80=new PNG({width:refA.width,height:refA.height});
+  for(let i=0;i<shifted80.data.length;i+=4) shifted80.data.set([255,255,255,255],i);
+  for(let y=0;y<refA.height;y++) refA.data.copy(shifted80.data,y*refA.width*4+80*4,y*refA.width*4,(y+1)*refA.width*4-80*4);
+  const shifted80Diff=new PNG({width:refA.width,height:refA.height});
+  const shifted80Pixels=pixelmatch(blur(PNG.sync.read(PNG.sync.write(refA)),config.blurRadius).data,blur(shifted80,config.blurRadius).data,shifted80Diff.data,refA.width,refA.height,{threshold:config.pixelThreshold});
+  const shift80Score=ssim({data:blur(PNG.sync.read(PNG.sync.write(refA)),config.blurRadius).data,width:refA.width,height:refA.height},{data:blur(PNG.sync.read(PNG.sync.write(shifted80)),config.blurRadius).data,width:refA.width,height:refA.height}).mssim;
+  const calibration={selfShift1px:{ssim:ssim({data:blur(PNG.sync.read(PNG.sync.write(refA)),config.blurRadius).data,width:refA.width,height:refA.height},{data:blur(shifted,config.blurRadius).data,width:refA.width,height:refA.height}).mssim},columnShift80px:{ssim:shift80Score,diffPercent:shifted80Pixels/(refA.width*refA.height)*100},differentReference:{screens:['01','05'],ssim:ssim({data:blur(refA,config.blurRadius).data,width:refA.width,height:refA.height},{data:blur(refB,config.blurRadius).data,width:refB.width,height:refB.height}).mssim}};
   writeFileSync(path.join(outDir,'report.json'),JSON.stringify({run,thresholds:config.pass,calibration,results:report},null,2));
   const rows=report.map(r=>`| ${r.id} | ${r.ssim===null?'—':r.ssim.toFixed(4)} | ${r.diffPercent===null?'—':r.diffPercent.toFixed(2)+'%'} | ${r.result==='PENDING'?'pending':r.state} | ${r.result} |`);
-  const md=`# Visual comparison: ${run}\n\nBlur radius ${config.blurRadius}px; pixelmatch threshold ${config.pixelThreshold}; pass requires SSIM ≥ ${config.pass.ssim} and diff ≤ ${config.pass.maxDiffPercent}%.\n\nCalibration on reference 01: a synthetic 1px horizontal shift scored SSIM ${calibration.selfShift1px.ssim.toFixed(4)}; reference 01 compared with different screen 05 scored SSIM ${calibration.differentReference.ssim.toFixed(4)}. The shift score is ${calibration.selfShift1px.ssim>=config.pass.ssim?'above':'below'} the SSIM gate, while the cross-screen score is ${calibration.differentReference.ssim>=config.pass.ssim?'above':'below'} it. These probes show the chosen threshold ${calibration.selfShift1px.ssim>=config.pass.ssim&&calibration.differentReference.ssim<config.pass.ssim?'separates capture noise from a different screen':'does not cleanly separate capture noise from a different screen'}; keep the 0.85/12% values provisional and recalibrate against the rebuilt shell.\n\n| Screen | SSIM | Diff | Reachability | Result |\n|---|---:|---:|---|---|\n${rows.join('\n')}\n`;
+  const coverage={
+    '01':'Desktop light inbox; reference sender/subject/snippet/time rows, folder counts and names; audit message selected in reading pane.',
+    '02':'Mobile light inbox; same reference rows, unread count and selected audit row.',
+    '03':'Pending: login with MFA verification and recovery dialog.',
+    '04':'Pending: mobile login and TOTP state.',
+    '05':'Desktop dark inbox; same reference rows and selected audit message.',
+    '06':'Mobile dark inbox; same reference rows.',
+    '07':'Desktop compose; Elena sender, Carlos Ruiz and Sofía Navarro recipients, Spanish v2.7 checklist, signature and 640 KB PDF.',
+    '08':'Mobile compose; Elena sender, Carlos Ruiz recipient, Spanish maintenance copy and 640 KB PDF.',
+    '09':'Desktop calendar week 14–20 Dec; reference deployment, security, PWA, weekly close and maintenance events.',
+    '10':'Mobile calendar week; deployment invitation, organizer, room and TLS audit events.',
+    '11':'Desktop settings with Spanish general panel, light theme, one-minute refresh and Contratos 2026 rule.',
+    '12':'Mobile settings with Spanish/light preferences, PWA notifications and account/security sections.',
+    '13':'Desktop personal contacts (28); Carlos Ruiz selected with email, organization, department and phone.',
+    '14':'Mobile contacts with 28 personal and 142 company-directory contacts; reference first three rows.',
+    '15':'Mobile reading pane; selected audit subject, SPF/DKIM/DMARC checks, attachment and Spanish body copy; the reference three-message thread is represented by its selected message only.',
+  };
+  const coverageRows=config.screens.map(s=>`| ${s.id} | ${coverage[s.id]??'Pending state recorded for a later package.'} |`);
+  const shift80Pass=calibration.columnShift80px.ssim>=config.pass.ssim&&calibration.columnShift80px.diffPercent<=config.pass.maxDiffPercent;
+  const md=`# Visual comparison: ${run}\n\nFrozen fixture clock: Monday 14 December 2026, 14:20 CET. Blur radius ${config.blurRadius}px; pixelmatch threshold ${config.pixelThreshold}; pass requires SSIM ≥ ${config.pass.ssim} and diff ≤ ${config.pass.maxDiffPercent}%.\n\nCalibration on reference 01: a synthetic 1px horizontal shift scored SSIM ${calibration.selfShift1px.ssim.toFixed(4)}; an 80px horizontal column shift scored SSIM ${calibration.columnShift80px.ssim.toFixed(4)} with ${calibration.columnShift80px.diffPercent.toFixed(2)}% differing pixels; reference 01 compared with different screen 05 scored SSIM ${calibration.differentReference.ssim.toFixed(4)}. The 1px shift is ${calibration.selfShift1px.ssim>=config.pass.ssim?'above':'below'} the SSIM gate, while the different screen is ${calibration.differentReference.ssim>=config.pass.ssim?'above':'below'} it. The 80px shift ${shift80Pass?'passes':'fails'} the combined gate. Recommendation: ${shift80Pass?'tighten the diff cap below '+calibration.columnShift80px.diffPercent.toFixed(1)+'% or raise SSIM until this material layout shift fails':'retain 0.85/12% as a sensible initial gate'}; validate again on post-rebuild captures.\n\n## Baseline results\n\n| Screen | SSIM | Diff | Reachability | Result |\n|---|---:|---:|---|---|\n${rows.join('\n')}\n\n## Fixture coverage\n\n| Screen | Fixture state |\n|---|---|\n${coverageRows.join('\n')}\n`;
   writeFileSync(path.join(outDir,'report.md'),md); console.log(`Wrote ${path.join(outDir,'report.md')}`);
 }
