@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "../../i18n";
 
@@ -12,6 +12,7 @@ export interface DialogProps {
   ariaLabel?: string;
   initialFocus?: "dialog" | "first-control";
   testId?: string;
+  style?: CSSProperties;
 }
 
 const focusableSelector = [
@@ -33,6 +34,7 @@ export function Dialog({
   ariaLabel,
   initialFocus = "dialog",
   testId,
+  style,
 }: DialogProps) {
   const titleId = useId();
   const [dialogElement, setDialogElement] = useState<HTMLElement | null>(null);
@@ -111,6 +113,7 @@ export function Dialog({
         aria-label={ariaLabel}
         className={`ui-dialog ${className}`}
         data-testid={testId}
+        style={style}
       >
         <header className="ui-dialog-header">
           <h2 id={titleId}>{title}</h2>
