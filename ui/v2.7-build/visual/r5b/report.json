@@ -145,8 +145,8 @@
       "id": "16",
       "state": "reachable",
       "route": "mfa-enroll",
-      "ssim": 0.6604462960652241,
-      "diffPercent": 8.582103587962962,
+      "ssim": 0.5275996317484807,
+      "diffPercent": 9.910445601851851,
       "result": "FAIL"
     },
     {
@@ -293,8 +293,8 @@
       "id": "31",
       "state": "reachable",
       "route": "password-sessions",
-      "ssim": 0.7306087954733044,
-      "diffPercent": 5.948278356481482,
+      "ssim": 0.6700165285085777,
+      "diffPercent": 7.060908564814815,
       "result": "FAIL"
     }
   ]

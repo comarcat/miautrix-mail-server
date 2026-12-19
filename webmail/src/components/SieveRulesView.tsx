@@ -13,6 +13,7 @@ import { ConfirmDialog } from "./ui";
 import { GeneralSettings } from "./settings/GeneralSettings";
 import { SignatureSettings } from "./settings/SignatureSettings";
 import { SettingsSignOut } from "./settings/SettingsSignOut";
+import { PasswordSessionsCard } from "./settings/security/PasswordSessionsCard";
 import { useSecurityPreview } from "./settings/security/useSecurityPreview";
 import type { Mailbox } from "../types";
 import { settingsIcons } from "./ui/icons";
@@ -51,14 +52,14 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
   const onRulesChangedRef = useRef(onRulesChanged);
   useEffect(() => { onRulesChangedRef.current = onRulesChanged; }, [onRulesChanged]);
   const securityPreview = useSecurityPreview();
-  const initialRule = securityPreview?.initialRule ?? (securityPreview?.activeSection === "rules" ? initialRules[0] : undefined);
+  const initialRule = securityPreview?.initialRule;
   const settingsFixture = import.meta.env.DEV
     ? (window.history.state as { settingsFixture?: { screen?: string; signatureName?: string; signatureHtml?: string; subject?: string; message?: string; days?: number; enabled?: boolean } } | null)?.settingsFixture
     : undefined;
   const [activeSettingsSection, setActiveSettingsSection] = useState<string | null>(() => {
     const hashSection = window.location.hash.match(/^#settings-([\w-]+)$/)?.[1];
     if (hashSection) return hashSection;
-    return securityPreview?.activeSection ?? (typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px)").matches ? null : "generalLanguage");
+    return typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px)").matches ? null : "generalLanguage";
   });
   const [rules, setRules] = useState<SieveFilterRule[]>(initialRules);
   const [newRuleName, setNewRuleName] = useState(() => initialRule?.name ?? "");
@@ -316,11 +317,14 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
           <>
           <button type="button" className="settings-back inline-flex min-h-11 items-center gap-gutter-sm self-start rounded border border-light-outline-variant px-gutter-md font-label text-label-md dark:border-dark-outline-variant md:hidden" onClick={() => setActiveSettingsSection(null)}>{t("settings.backToSections")}</button>
           <section id="settings-security" className={activeSettingsSection === "security" ? "" : "hidden"} aria-label={t("settings.security")}>
-            {securityPreview?.mfaSetup && <header className="mb-gutter-xl flex items-center gap-gutter-sm"><h1 className="font-headline text-title-md text-light-primary dark:text-dark-primary">{t("mfa.headerTitle")}</h1></header>}
-            {securityPreview?.showPasswordSessions && <header className="mb-gutter-xl"><h1 className="font-headline text-headline-md text-light-primary dark:text-dark-primary">{t("password.sessionsTitle")}</h1><p className="mt-gutter-xs font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("password.sessionsDescription")}</p></header>}
-            {!securityPreview?.mfaSetup && <ChangePasswordView required={false} showDescription={!securityPreview?.showPasswordSessions} previewStrong={securityPreview?.showPasswordSessions} onChanged={async () => undefined} />}
-            {!securityPreview?.showPasswordSessions && <MfaSecuritySettings initialSetup={securityPreview?.mfaSetup} initialRecoveryCodes={securityPreview?.recoveryCodes} />}
-            {securityPreview?.showPasswordSessions && <section aria-labelledby="sessions-card-title" className="mt-gutter-xl flex min-h-[250px] flex-col rounded-md border border-light-outline-variant bg-light-surface-container-lowest dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest"><div className="flex items-center justify-between gap-gutter-md border-b border-light-outline-variant bg-light-surface-container-low px-gutter-xl py-[18px] dark:border-dark-outline-variant dark:bg-dark-surface-container-low"><h2 id="sessions-card-title" className="font-headline text-title-md text-light-primary dark:text-dark-primary">{t("password.sessionsHeading")}</h2><button type="button" disabled className="min-h-9 rounded border border-light-error px-gutter-md font-label text-label-md text-light-error opacity-50">{t("password.sessionsCloseAllDisabled")}</button></div><div className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">{[0, 1, 2].map(index => { const Icon = index === 0 ? settingsIcons.monitor : index === 2 ? settingsIcons.mail : settingsIcons.smartphone; return <div key={index} className={`flex min-h-[68px] items-center justify-between gap-gutter-md px-gutter-xl py-gutter-md ${index === 1 ? "bg-light-surface-container-low/50 dark:bg-dark-surface-container-low/50" : ""}`}><div className="flex items-center gap-gutter-md"><Icon className="size-5 text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true" /><div className="flex flex-col gap-gutter-xs"><span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("password.sessionRowUnavailable")}</span><span className="font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("password.sessionsUnavailable")}</span></div></div>{index === 0 ? <span className="rounded-full bg-light-surface-container-high px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface-variant">{t("password.sessionUnavailableBadge")}</span> : <button type="button" disabled className="min-h-8 rounded border border-light-outline-variant px-gutter-sm font-label text-label-sm text-light-error opacity-50 dark:border-dark-outline-variant">{t("password.sessionActionUnavailable")}</button>}</div>; })}</div><p className="sr-only">{t("password.sessionsUnavailable")}</p></section>}
+            <header className="mb-gutter-xl">
+              <h1 className="font-headline text-headline-md text-light-primary dark:text-dark-primary">{t("password.sessionsTitle")}</h1>
+              <p className="mt-gutter-xs font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("password.sessionsDescription")}</p>
+            </header>
+            <ChangePasswordView required={false} showDescription={false} onChanged={async () => undefined} />
+            <PasswordSessionsCard />
+            <header className="mb-gutter-md flex items-center gap-gutter-sm"><h2 className="font-headline text-title-md text-light-primary dark:text-dark-primary">{t("mfa.headerTitle")}</h2></header>
+            <MfaSecuritySettings initialSetup={securityPreview?.mfaSetup} initialRecoveryCodes={securityPreview?.recoveryCodes} />
           </section>
           <div id="settings-folders" className={activeSettingsSection === "folders" ? "" : "hidden"}><FolderSettings mailboxId={mailboxId} initialDeleteFolderId={settingsFixture?.screen === "folders" ? "p-facturas" : undefined} initialEditingFolderId={settingsFixture?.screen === "folders" ? "p-proyectos" : undefined} /></div>
           <section id="settings-rules" className={["rules", "devices", "generalLanguage", "signatures", "flagAlerts"].includes(activeSettingsSection ?? "") ? "" : "hidden"} aria-label={t("settings.rules")}>

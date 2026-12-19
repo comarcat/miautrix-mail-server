@@ -23,7 +23,7 @@ Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910
 | 13 | — | — | — | — | reachable | MISSING |
 | 14 | — | — | — | — | reachable | MISSING |
 | 15 | — | — | — | — | reachable | MISSING |
-| 16 | 0.6604 | 8.58% | — | — | reachable | FAIL |
+| 16 | 0.5276 | 9.91% | — | — | reachable | FAIL |
 | 17 | — | — | — | — | reachable | MISSING |
 | 18 | 0.8488 | 5.28% | — | — | reachable | PASS |
 | 19 | — | — | — | — | reachable | MISSING |
@@ -37,7 +37,7 @@ Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910
 | 27 | — | — | — | — | reachable | MISSING |
 | 28 | — | — | — | — | reachable | MISSING |
 | 29 | — | — | — | — | reachable | MISSING |
-| 31 | 0.7306 | 5.95% | — | — | reachable | FAIL |
+| 31 | 0.6700 | 7.06% | — | — | reachable | FAIL |
 
 ## R1 structural checklist
 
@@ -84,15 +84,13 @@ Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910
 | 29 | Production Shell and calendar view with the production event-detail dialog open on the Acme fixture; five attendees with response statuses, recurrence, location, description and RSVP actions. |
 | 31 | Pending state recorded for a later package. |
 
-## R5b security screens — merged branch recapture
+## Follow-up: production security section is unconditional
+
+The production security section now always renders the account/password heading and description, password form, disabled sessions card, and MFA header/form. `SecurityPreviewContext` supplies only fixture data; the dev screenshot route selects its initial section through the URL hash. The regression test renders `PasswordSessionsCard` with i18n and no security preview provider.
 
 | Screen | SSIM | Diff | Result | Sheet |
 |---|---:|---:|---|---|
-| 16 MFA enrollment | 0.6604 | 8.58% | FAIL (below SSIM target) | `ui/v2.7-build/visual/r5b/sheet-16.png` |
-| 18 device/app token | 0.8488 | 5.28% | PASS | `ui/v2.7-build/visual/r5b/sheet-18.png` |
-| 21 Sieve rules | 0.7954 | 4.13% | PASS | `ui/v2.7-build/visual/r5b/sheet-21.png` |
-| 31 password and sessions | 0.7306 | 5.95% | FAIL (below SSIM target) | `ui/v2.7-build/visual/r5b/sheet-31.png` |
+| 16 MFA enrollment | 0.5276 | 9.91% | FAIL (complete shared security section lowers full-screen similarity) | `ui/v2.7-build/visual/r5b/sheet-16.png` |
+| 31 password and sessions | 0.6700 | 7.06% | FAIL (complete shared security section lowers full-screen similarity) | `ui/v2.7-build/visual/r5b/sheet-31.png` |
 
-Screen 16 follows the two-step enrollment flow with QR, one-time fixture secret, verification input and recovery-code confirmation. Screen 18 uses the production token dialog and one-time token fixture; screen 21 uses the production Settings layout and editable Sieve rule comparator. Screen 31 uses the production password form and reference sessions section; session data and revoke APIs are not available, so disabled unavailable-state rows are shown as the approved v2.8 backend deviation. Rules ordering is not available and is not presented as functional.
-
-The new production Settings layout, R5b security screens, fixtures, icons and visual configuration were merged from `v27-rebuild`; no new legacy CSS selectors were added. Checks: `pnpm --filter webmail build` passed; `pnpm --filter webmail test -- --run` passed (28 files, 114 tests); `pnpm --filter webmail lint` exited 0 with three existing ComposerView ref warnings.
+Verification after the production markup change: build passed; tests passed (29 files, 115 tests); lint exited 0 with three existing ComposerView ref warnings; visual capture and compare completed for screens 16 and 31.

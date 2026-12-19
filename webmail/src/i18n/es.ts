@@ -553,6 +553,7 @@ export const es = {
   "password.sessionsHeading": "Sesiones activas",
   "password.sessionsCloseAllDisabled": "Cerrar todas las demás",
   "password.sessionsUnavailable": "No hay datos de sesiones disponibles.",
+  "password.sessionsLaterVersion": "La gestión de sesiones estará disponible en una versión posterior.",
   "password.sessionRowUnavailable": "Detalles de sesión no disponibles",
   "password.sessionActionUnavailable": "Cerrar sesión",
   "password.sessionUnavailableBadge": "No disponible",
