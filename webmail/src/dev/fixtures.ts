@@ -36,7 +36,7 @@ export const visualScreens = [
   { id: "09", state: "reachable", view: "calendar" }, { id: "10", state: "reachable", view: "calendar" },
   { id: "11", state: "reachable", view: "settings" }, { id: "12", state: "reachable", view: "settings" },
   { id: "13", state: "reachable", view: "contacts" }, { id: "14", state: "reachable", view: "contacts" },
-  { id: "15", state: "reachable", view: "read" }, { id: "19", state: "reachable", view: "states" },
+  { id: "15", state: "reachable", view: "read" }, { id: "19", state: "reachable", view: "empty-inbox" },
   { id: "22", state: "reachable", view: "search" }, { id: "23", state: "reachable", view: "attachment" }, { id: "24", state: "reachable", view: "multiselect" },
   { id: "16", state: "pending", view: "state-specific" }, { id: "17", state: "reachable", view: "calendar" },
   { id: "18", state: "pending", view: "state-specific" },

@@ -25,8 +25,8 @@
       "id": "01",
       "state": "reachable",
       "route": "inbox",
-      "ssim": 0.7259380264428037,
-      "diffPercent": 9.748119212962964,
+      "ssim": 0.6519050874271292,
+      "diffPercent": 11.670066550925926,
       "result": "FAIL"
     },
     {
@@ -57,8 +57,8 @@
       "id": "05",
       "state": "reachable",
       "route": "inbox",
-      "ssim": 0.6532072342327991,
-      "diffPercent": 10.964409722222221,
+      "ssim": 0.5952622988803647,
+      "diffPercent": 12.779947916666668,
       "result": "FAIL"
     },
     {
@@ -137,8 +137,8 @@
       "id": "15",
       "state": "reachable",
       "route": "read-selected-message",
-      "ssim": 0.4333992341837854,
-      "diffPercent": 24.62524654832347,
+      "ssim": 0.6220718386277547,
+      "diffPercent": 14.519375797656341,
       "result": "FAIL"
     },
     {
@@ -169,8 +169,8 @@
       "id": "19",
       "state": "reachable",
       "route": "states",
-      "ssim": 0.6430416600632821,
-      "diffPercent": 8.394097222222221,
+      "ssim": 0.7423097604164716,
+      "diffPercent": 5.567201967592593,
       "result": "FAIL"
     },
     {
@@ -193,24 +193,24 @@
       "id": "22",
       "state": "reachable",
       "route": "search",
-      "ssim": 0.40803585236078826,
-      "diffPercent": 18.430338541666664,
+      "ssim": 0.5834799683237099,
+      "diffPercent": 10.48365162037037,
       "result": "FAIL"
     },
     {
       "id": "23",
       "state": "reachable",
       "route": "attachment-viewer",
-      "ssim": 0.4547477208024236,
-      "diffPercent": 29.40596064814815,
+      "ssim": 0.47146293491822217,
+      "diffPercent": 28.56206597222222,
       "result": "FAIL"
     },
     {
       "id": "24",
       "state": "reachable",
       "route": "multiselect-move",
-      "ssim": 0.41861119821476217,
-      "diffPercent": 38.65152569903701,
+      "ssim": 0.3945678046520981,
+      "diffPercent": 33.62106972966701,
       "result": "FAIL"
     },
     {

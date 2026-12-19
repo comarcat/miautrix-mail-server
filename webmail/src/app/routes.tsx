@@ -128,7 +128,19 @@ const AppContent: React.FC = () => {
   const [activeTab, setActiveTab] = useState<
     "inbox" | "compose" | "contacts" | "calendar" | "rules"
   >(() => import.meta.env.DEV && new URLSearchParams(window.location.search).get("view") === "settings" ? "rules" : "inbox");
-  const [searchQuery, setSearchQuery] = useState(() => localStorage.getItem("miautrix_webmail_mock_search_query") ?? "");
+  const [searchQuery, setSearchQuery] = useState("");
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    let unsubscribe: (() => void) | undefined;
+    let cancelled = false;
+    void import("../dev/mailScreenInitializer").then(({ subscribeMailScreenSeed }) => {
+      if (cancelled) return;
+      unsubscribe = subscribeMailScreenSeed((seed) => {
+        if (seed.searchQuery !== undefined) setSearchQuery(seed.searchQuery);
+      });
+    });
+    return () => { cancelled = true; unsubscribe?.(); };
+  }, []);
   const [messageFilter, setMessageFilter] = useState<"unread" | "flagged" | null>(null);
   const [mobileInboxFilter, setMobileInboxFilter] = useState<"all" | "unread" | "attachments" | "flagged">("all");
   const [mobileMailOverlayOpen, setMobileMailOverlayOpen] = useState(false);

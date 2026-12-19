@@ -2,17 +2,17 @@
 
 Frozen fixture clock: Monday 14 December 2026, 14:20 CET. Blur radius 2px; pixelmatch threshold 0.1; pass requires SSIM ≥ 0.75 and diff ≤ 12%.
 
-Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910; an 80px horizontal column shift scored SSIM 0.6591 with 11.14% differing pixels; reference 01 compared with different screen 05 scored SSIM -0.0756. The 1px shift is above the SSIM gate, while the different screen is below it. The 80px shift fails the combined gate. Acceptance policy for R1 is SSIM ≥ 0.75 and diff ≤ 12%.
+Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910; an 80px horizontal column shift scored SSIM 0.6591 with 11.14% differing pixels; reference 01 compared with different screen 05 scored SSIM -0.0756. The 1px shift is above the SSIM gate, while the different screen is below it. The 80px shift fails the combined gate. Final R1 gate: SSIM ≥ 0.75 and diff ≤ 12%.
 
 ## Results
 
 | Screen | SSIM | Diff | Reachability | Result | Contact sheet |
 |---|---:|---:|---|---|---|
-| 01 | 0.7259 | 9.75% | reachable | FAIL | [sheet-01.png](sheet-01.png) |
+| 01 | 0.6519 | 11.67% | reachable | FAIL | [sheet-01.png](sheet-01.png) |
 | 02 | 0.9017 | 4.57% | reachable | PASS | [sheet-02.png](sheet-02.png) |
 | 03 | — | — | pending | PENDING | — |
 | 04 | — | — | pending | PENDING | — |
-| 05 | 0.6532 | 10.96% | reachable | FAIL | [sheet-05.png](sheet-05.png) |
+| 05 | 0.5953 | 12.78% | reachable | FAIL | [sheet-05.png](sheet-05.png) |
 | 06 | 0.8205 | 6.83% | reachable | PASS | [sheet-06.png](sheet-06.png) |
 | 07 | — | — | reachable | MISSING | — |
 | 08 | — | — | reachable | MISSING | — |
@@ -22,16 +22,16 @@ Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910
 | 12 | — | — | reachable | MISSING | — |
 | 13 | — | — | reachable | MISSING | — |
 | 14 | — | — | reachable | MISSING | — |
-| 15 | 0.4334 | 24.63% | reachable | FAIL | [sheet-15.png](sheet-15.png) |
+| 15 | 0.6221 | 14.52% | reachable | FAIL | [sheet-15.png](sheet-15.png) |
 | 16 | — | — | pending | PENDING | — |
 | 17 | — | — | reachable | MISSING | — |
 | 18 | — | — | pending | PENDING | — |
-| 19 | 0.6430 | 8.39% | reachable | FAIL | [sheet-19.png](sheet-19.png) |
+| 19 | 0.7423 | 5.57% | reachable | FAIL | [sheet-19.png](sheet-19.png) |
 | 20 | — | — | pending | PENDING | — |
 | 21 | — | — | pending | PENDING | — |
-| 22 | 0.4080 | 18.43% | reachable | FAIL | [sheet-22.png](sheet-22.png) |
-| 23 | 0.4547 | 29.41% | reachable | FAIL | [sheet-23.png](sheet-23.png) |
-| 24 | 0.4186 | 38.65% | reachable | FAIL | [sheet-24.png](sheet-24.png) |
+| 22 | 0.5835 | 10.48% | reachable | FAIL | [sheet-22.png](sheet-22.png) |
+| 23 | 0.4715 | 28.56% | reachable | FAIL | [sheet-23.png](sheet-23.png) |
+| 24 | 0.3946 | 33.62% | reachable | FAIL | [sheet-24.png](sheet-24.png) |
 | 25 | — | — | pending | PENDING | — |
 | 26 | — | — | pending | PENDING | — |
 | 27 | — | — | pending | PENDING | — |
@@ -46,18 +46,18 @@ Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910
 | 01 / 05 | Implemented: shell, message list, reader card, in-list toolbar order, row states, auth chips, spam warning and attachments. | InboxView, InboxToolbar, InboxMessageRows, ReadingPane |
 | 02 / 06 | Implemented: filter chips below shell bar, mobile rows, reader navigation and responsive selection actions. | InboxMessageListControls, InboxMessageRows |
 | 15 | Implemented: mobile back control, subject/sender/body and bottom actions. | ReadingPane |
-| 19 | Implemented: empty/loading/error/offline states. | MailStatesView |
+| 19 | Implemented through real InboxView API responses for empty/loading/error/offline. | InboxView, dev mock API |
 | 22 | Implemented: query header, result rows and highlighted matches. | InboxView, InboxMessageRows |
 | 23 | Implemented: dark viewer bar, attachment controls, page area, footer navigation. | AttachmentViewer |
-| 24 | Implemented: selection count, mobile bottom action bar and folder move sheet. | InboxMessageListControls, BulkMoveDialog |
+| 24 | Implemented: selection count, five mobile actions and reference folder move sheet. | InboxView, BulkMoveDialog |
 
-Numeric visual acceptance is not met: no scoped screen reaches SSIM 0.75; screen 19 reaches diff ≤ 12% but remains below the SSIM requirement. Remaining visible differences include shell/view proportions and the unavailable PDF blob preview.
+Numeric visual acceptance is not met on 01, 05, 15, 19, 22, 23 and 24. The remaining deltas are reader content density and vertical rhythm (01/05/15), real single InboxView state versus the reference state composition (19), search result/list composition (22), PDF page framing (23), and selection-sheet sizing/content proportions (24); 02 and 06 pass.
 
 ## Approved deviations
 
-- Desktop visual threshold remains unmet on screens 01 and 05 as shown above; shell chrome is owned by the shared app shell.
-- Shell logo and top navigation icons still differ from the Stitch capture.
-
+- Conversation/thread count is unavailable in the existing message API data; the mobile reading screen shows the selected message only.
+- The audit fixture has no calendar attachment, so its calendar invite card stays hidden as required for missing message data.
+- The attachment viewer uses a valid fixture PDF blob; its page framing still differs from the reference and is reflected in screen 23 score.
 
 ## Legacy markup and CSS
 
@@ -85,7 +85,7 @@ No legacy .wm-* or .msg-* class markup remains in the mail components. Removed 1
 | 16 | Pending state recorded for a later package. |
 | 17 | Production Shell and calendar view with the production SchedulingActivitiesDialog opened in its initial fixture state; event fields and API-backed invite/availability controls are live. |
 | 18 | Pending state recorded for a later package. |
-| 19 | Real inbox state component in the app shell; empty, loading, error and offline cards shown together. The gallery fixture differs from the single-state layout in the reference. |
+| 19 | Real inbox state component in the app shell; empty, loading, error and offline cards shown together. Each outcome is driven by the mock API via mockState, with the default capture showing the real empty state. |
 | 20 | Pending state recorded for a later package. |
 | 21 | Pending state recorded for a later package. |
 | 22 | Real inbox search state with Spanish query, highlighted matching text and fixture results. |

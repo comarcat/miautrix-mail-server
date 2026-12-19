@@ -35,7 +35,7 @@ if (command === 'capture') {
     const view=s.route==='compose'?'&mockComposer=1':s.route==='calendar'?'&e4-preview=1&e4-view=week':s.id==='13'?'&e5-preview=1&e5-screen=detail':s.route==='contacts'?'&e5-preview=1':s.route==='settings'?'&view=settings':'';
     const query=`mock=1&screen=${id}${view}&theme=${theme}&lang=es`;
     const list=path.join(outDir,`capture-${id}.json`); mkdirSync(outDir,{recursive:true});
-    const expectText=['01','02','05','06'].includes(id)?'Carlos Ruiz':['07','08'].includes(id)?'Enviar':['09','10'].includes(id)?'Revisión de despliegue v2.7':id==='11'?'General e idioma':id==='12'?'Preferencias':['13','14'].includes(id)?'Carlos Ruiz':id==='19'?'Estado vacío':id==='22'?'Auditoría':id==='23'?'Contrato_servicios_2027.pdf':id==='24'?'seleccionados':'Auditoría de seguridad Q4';
+    const expectText=['01','02','05','06'].includes(id)?'Carlos Ruiz':['07','08'].includes(id)?'Enviar':['09','10'].includes(id)?'Revisión de despliegue v2.7':id==='11'?'General e idioma':id==='12'?'Preferencias':['13','14'].includes(id)?'Carlos Ruiz':id==='19'?'No hay mensajes':id==='22'?'factura':id==='23'?'Contrato_servicios_2027.pdf':id==='24'?'seleccionados':'Auditoría de seguridad Q4';
     writeFileSync(list,JSON.stringify([{name:id,query,width:dims.width,height:dims.height,language:'es',theme,expectText,...(id==='15'?{readySelector:'#mail-reading-pane h1'}:{})}],null,2));
     const proc=await import('node:child_process'); const result=proc.spawnSync(process.execPath,[path.join(path.dirname(fileURLToPath(import.meta.url)),'capture.mjs'),'--list',list,'--out',outDir,...(get('--base','')?['--base',get('--base','')]:[])],{stdio:'inherit'}); if(result.status!==0) process.exit(result.status??1);
     rmSync(list,{force:true});
