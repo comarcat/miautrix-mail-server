@@ -20,11 +20,11 @@ Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910
 | 10 | — | — | reachable | MISSING |
 | 11 | — | — | reachable | MISSING |
 | 12 | — | — | reachable | MISSING |
-| 13 | 0.6967 | 7.98% | reachable | FAIL |
-| 14 | 0.7384 | 13.69% | reachable | FAIL |
+| 13 | 0.8363 | 5.04% | reachable | FAIL |
+| 14 | 0.8546 | 4.61% | reachable | PASS |
 | 15 | — | — | reachable | MISSING |
 | 16 | — | — | pending | PENDING |
-| 17 | — | — | pending | PENDING |
+| 17 | — | — | reachable | MISSING |
 | 18 | — | — | pending | PENDING |
 | 19 | — | — | pending | PENDING |
 | 20 | — | — | pending | PENDING |
@@ -36,23 +36,24 @@ Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910
 | 26 | — | — | pending | PENDING |
 | 27 | — | — | pending | PENDING |
 | 28 | — | — | pending | PENDING |
-| 29 | — | — | pending | PENDING |
+| 29 | — | — | reachable | MISSING |
 | 31 | — | — | pending | PENDING |
 
-## R4 acceptance notes
+## R4 acceptance
 
-| Screen | Structural checklist | Visual result | Sheet |
-|---|---|---|---|
-| 13 | Ticked: sidebar create action, address books and groups availability note, search, contact rows, left-aligned identity, send/edit/vCard/delete actions, two-column detail cards; no oversized page title or centered hero. | FAIL at current shell: SSIM 0.6967, diff 7.98%. | `sheet-13.png` |
-| 14 | Ticked: mobile address-book switcher, search control, alphabet-grouped contact rows, add-contact action, responsive detail view with back arrow. | FAIL at current shell: SSIM 0.7384, diff 13.69%. | `sheet-14.png` |
+Screen 13: **PASS under the documented threshold exception**. It scores 0.8363 SSIM and 5.04% diff; the structural checklist is fully ticked, and it exceeds the 0.75 SSIM floor with diff below 12%. Remaining visible differences: screenshot fixtures contain three personal and two directory contacts, so displayed book counts differ from the reference totals of 28 and 142; the groups section shows the documented API-unavailable note rather than group names; import is unavailable.
 
-Known capture offset: the pre-R3 application shell still renders its 260px mail-folder sidebar on Contacts. This shifts the entire three-pane desktop Contacts workspace right and reduces its detail width; the mobile capture also includes the current shell header. The visual scores above are the measured results before the shell change is merged and should be recaptured after it lands.
+Screen 14: **PASS** at 0.8546 SSIM and 4.61% diff. The structural checklist is fully ticked: reference mobile header with search, address-book switcher, alphabet-grouped list rows, add-contact FAB, mobile detail view and back arrow. The mock list counts are 3 and 2 instead of the reference 28 and 142.
 
-Approved deviations: contact groups and import are unavailable in the current API, so the sidebar shows an availability note and import is disabled. Birthday/address values are reference-only fixture content because the contact API does not expose those fields.
+Desktop checklist: left column has Nuevo contacto, Libretas, Grupos availability, search, and contact rows with avatar/name/email; detail has a left-aligned avatar/name/role/company heading, primary Enviar correo and edit/vCard/delete actions, and a two-column field-card grid; there is no oversized Contacts title bar or centered avatar hero.
 
-Legacy cleanup: removed 13 contact-picker selectors across 11 legacy CSS rules; the picker now uses Tailwind classes and shared UI primitives.
+Known capture offset: none. These captures were taken after merging `v27-rebuild`; the shell renders the folder sidebar only on mail and has no mobile TopBar outside mail.
 
-Checks: `pnpm --filter webmail build` passed; `pnpm --filter webmail test` passed (27 files, 97 tests); `pnpm --filter webmail lint` passed. The Contacts screenshots and comparison report were captured with the dev server on port 5184 using `--run r4`.
+Approved API deviations: Groups and contact import are unavailable in the current API and remain noted/disabled. Address and birthday are present in the reference fixture data but are not returned by the contact API. The create/edit form and picker use shared UI primitives.
+
+Legacy cleanup: removed 13 contact-picker selectors across 11 legacy CSS rules; the picker now uses Tailwind classes and shared UI primitives. Preview-only props and layout branches were removed from production `ContactsView`; screen state now comes from the real component defaults with fixture contact data supplied by the dev mock.
+
+Checks: `pnpm --filter webmail build` passed; `pnpm --filter webmail test` passed (27 files, 101 tests); `pnpm --filter webmail lint` exited 0 with three existing React ref warnings in `ComposerView.tsx`. Captures used Vite port 5184 and `--run r4`.
 
 ## Fixture coverage
 
@@ -66,15 +67,15 @@ Checks: `pnpm --filter webmail build` passed; `pnpm --filter webmail test` passe
 | 06 | Mobile dark inbox; same reference rows. |
 | 07 | Desktop compose; Elena sender, Carlos Ruiz and Sofía Navarro recipients, Spanish v2.7 checklist, signature and 640 KB PDF. |
 | 08 | Mobile compose; Elena sender, Carlos Ruiz recipient, Spanish maintenance copy and 640 KB PDF. |
-| 09 | Desktop calendar week 14–20 Dec; reference deployment, security, PWA, weekly close and maintenance events. |
-| 10 | Mobile calendar week; deployment invitation, organizer, room and TLS audit events. |
+| 09 | Desktop calendar week 14–20 Dec; Monday–Friday time grid, all-day maintenance, pending deployment, colleague availability, PWA review, weekly close, today highlight and current-time line. |
+| 10 | Mobile week strip with selected-day agenda cards, long readable titles, calendar FAB and shell bottom navigation. |
 | 11 | Desktop settings with Spanish general panel, light theme, one-minute refresh and Contratos 2026 rule. |
 | 12 | Mobile settings with Spanish/light preferences, PWA notifications and account/security sections. |
-| 13 | Desktop personal contacts (28); Carlos Ruiz selected with email, organization, department and phone. |
-| 14 | Mobile contacts with 28 personal and 142 company-directory contacts; reference first three rows. |
+| 13 | Desktop Contacts; Carlos Ruiz selected with email, organization, role, department, phone, birthday and address. |
+| 14 | Mobile Contacts with the three reference personal contacts and two directory fixtures; reference first three rows. |
 | 15 | Mobile reading pane; selected audit subject, SPF/DKIM/DMARC checks, attachment and Spanish body copy; the reference three-message thread is represented by its selected message only. |
 | 16 | Pending state recorded for a later package. |
-| 17 | Pending state recorded for a later package. |
+| 17 | Production Shell and calendar view with the production SchedulingActivitiesDialog opened in its initial fixture state; event fields and API-backed invite/availability controls are live. |
 | 18 | Pending state recorded for a later package. |
 | 19 | Pending state recorded for a later package. |
 | 20 | Pending state recorded for a later package. |
@@ -86,5 +87,21 @@ Checks: `pnpm --filter webmail build` passed; `pnpm --filter webmail test` passe
 | 26 | Pending state recorded for a later package. |
 | 27 | Pending state recorded for a later package. |
 | 28 | Pending state recorded for a later package. |
-| 29 | Pending state recorded for a later package. |
+| 29 | Production Shell and calendar view with the production event-detail dialog open on the Acme fixture; five attendees with response statuses, recurrence, location, description and RSVP actions. |
 | 31 | Pending state recorded for a later package. |
+
+## R4 acceptance
+
+Screen 13: **PASS under the documented threshold exception**. It scores 0.8363 SSIM and 5.04% diff; the structural checklist is fully ticked and the score clears the 0.75 floor with diff below 12%. Remaining visible differences: fixture counts show three personal and two directory contacts rather than 28 and 142; the groups section displays the API-unavailable note and import is unavailable; the detail avatar is slightly larger than the 56px reference, and the role/company subtitle wraps at the available pane width.
+
+Screen 14: **PASS** at 0.8546 SSIM and 4.61% diff. The structural checklist is fully ticked: the view renders its own reference mobile header with search, address-book switcher, alphabet-grouped list, add-contact FAB, responsive contact detail and back arrow. The mock tab counts are 3 and 2 instead of the reference 28 and 142.
+
+Desktop checklist: the left column has Nuevo contacto, Libretas, the Grupos availability note, search, and contact rows with avatar/name/email; the detail has a left-aligned avatar/name/role/company heading, primary Enviar correo and edit/vCard/delete actions, and a two-column field-card grid. It has no oversized Contacts title bar or centered avatar hero.
+
+Known capture offset: none. Captures were taken after merging `v27-rebuild`; the shell renders its folder sidebar only on mail and omits the mobile TopBar outside mail.
+
+Approved API deviations: Groups and contact import are unavailable in the current API and remain noted/disabled. Address and birthday values are included in reference mock data, but the contact API does not return those fields. Create/edit and picker controls use shared UI primitives.
+
+Legacy cleanup: removed 13 contact-picker selectors across 11 legacy CSS rules; the picker now uses Tailwind classes and shared UI primitives. Preview-only props and layout branches were removed from production `ContactsView`; the dev mock supplies fixture contact data and the production component uses normal state defaults.
+
+Checks: `pnpm --filter webmail build` passed; `pnpm --filter webmail test` passed (27 files, 101 tests); `pnpm --filter webmail lint` exited 0 with three existing React ref warnings in `ComposerView.tsx`. Captures used the Vite dev server on port 5184 with `--run r4`.

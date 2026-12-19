@@ -18,6 +18,7 @@ export const en = {
   "contacts.breadcrumb": "People and address books",
   "contacts.new": "New contact",
   "contacts.add": "Add",
+  "contacts.mobileAdd": "Contact",
   "contacts.addressBooks": "Address books",
   "contacts.personal": "Personal",
   "contacts.directory": "Company directory",

@@ -16,7 +16,7 @@ async function startWebmail() {
         if (["07", "08"].includes(screen)) query.set("mockComposer", "1");
         if (["09", "10", "17", "29"].includes(screen)) query.set("e4-preview", "1");
         if (["09", "10"].includes(screen)) query.set("e4-view", "week");
-        if (screen === "13") { query.set("e5-preview", "1"); query.set("e5-screen", "detail"); }
+        if (screen === "13") query.set("e5-preview", "1");
         if (screen === "14") query.set("e5-preview", "1");
         if (["11", "12"].includes(screen)) query.set("view", "settings");
         history.replaceState(null, "", `${location.pathname}?${query.toString()}`);

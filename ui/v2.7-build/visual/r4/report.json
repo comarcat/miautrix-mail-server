@@ -121,17 +121,17 @@
       "id": "13",
       "state": "reachable",
       "route": "contacts",
-      "ssim": 0.6967170173846374,
-      "diffPercent": 7.981770833333333,
+      "ssim": 0.8362950675925276,
+      "diffPercent": 5.041377314814815,
       "result": "FAIL"
     },
     {
       "id": "14",
       "state": "reachable",
       "route": "contacts",
-      "ssim": 0.7384070328362609,
-      "diffPercent": 13.685752407471865,
-      "result": "FAIL"
+      "ssim": 0.8545726600095053,
+      "diffPercent": 4.6078431372549025,
+      "result": "PASS"
     },
     {
       "id": "15",
@@ -151,11 +151,11 @@
     },
     {
       "id": "17",
-      "state": "pending",
-      "route": "event-create",
+      "state": "reachable",
+      "route": "calendar",
       "ssim": null,
       "diffPercent": null,
-      "result": "PENDING"
+      "result": "MISSING"
     },
     {
       "id": "18",
@@ -247,11 +247,11 @@
     },
     {
       "id": "29",
-      "state": "pending",
-      "route": "event-detail",
+      "state": "reachable",
+      "route": "calendar",
       "ssim": null,
       "diffPercent": null,
-      "result": "PENDING"
+      "result": "MISSING"
     },
     {
       "id": "31",
