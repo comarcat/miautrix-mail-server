@@ -37,7 +37,7 @@ if (command === 'capture') {
     const list=path.join(outDir,`capture-${id}.json`); mkdirSync(outDir,{recursive:true});
     const expectText=['01','02','05','06'].includes(id)?'Carlos Ruiz':['07','08'].includes(id)?'Enviar':['09','10'].includes(id)?'Revisión de despliegue v2.7':id==='11'?'General e idioma':id==='12'?'Preferencias':['13','14'].includes(id)?'Carlos Ruiz':'Auditoría de seguridad Q4';
     writeFileSync(list,JSON.stringify([{name:id,query,width:dims.width,height:dims.height,language:'es',theme,expectText,...(id==='15'?{readySelector:'.inbox-grid.is-mobile-reading #wm-print-email h1'}:{})}],null,2));
-    const proc=await import('node:child_process'); const result=proc.spawnSync(process.execPath,[path.join(path.dirname(fileURLToPath(import.meta.url)),'capture.mjs'),'--list',list,'--out',outDir],{stdio:'inherit'}); if(result.status!==0) process.exit(result.status??1);
+    const proc=await import('node:child_process'); const result=proc.spawnSync(process.execPath,[path.join(path.dirname(fileURLToPath(import.meta.url)),'capture.mjs'),'--list',list,'--out',outDir,...(get('--base','')?['--base',get('--base','')]:[])],{stdio:'inherit'}); if(result.status!==0) process.exit(result.status??1);
     rmSync(list,{force:true});
     const captured=path.join(outDir,`${id}.png`); const canonical=path.join(outDir,`${id}.png`); if(captured!==canonical) throw new Error('Capture output missing');
   }

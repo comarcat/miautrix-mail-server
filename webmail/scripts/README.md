@@ -40,6 +40,8 @@ viewports. Use `--base`, `--out`, `--list`, `--edge`, and `--timeout-ms` to run 
 
 Start Vite (`pnpm --filter webmail dev`) and from the repository root run:
 
+To avoid port clashes, run a dev server on your own port (e.g. `pnpm --filter webmail exec vite --port 5181 --strictPort`) and pass `--base http://localhost:5181/` to `visual -- capture`.
+
 ```powershell
 pnpm --filter webmail visual -- capture --screens 01,02,05,06,07,08,09,10,11,12,13,14 --run baseline
 pnpm --filter webmail visual -- compare --run baseline
