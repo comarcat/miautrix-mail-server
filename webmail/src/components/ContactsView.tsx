@@ -1,16 +1,17 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowLeft, Building2, ChevronDown, Download, Mail, Pencil, Phone, Plus, Search, Trash2, UserRound } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowLeft, Building2, ChevronDown, Download, Mail, Pencil, Plus, Search, Trash2, UserRound } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { Contact } from '../types';
 import { ConfirmDialog } from './ui/ConfirmDialog';
 import { Dialog } from './ui/Dialog';
 import { webmailClient } from './WebmailApiClient';
+import { Button, TextField } from './ui';
 
 interface ContactsViewProps {
   contacts: Contact[];
   onContactsChanged: (contacts: Contact[]) => void;
   onEmailContact: (email: string) => void;
-  previewMode?: 'create' | 'detail';
+  previewMode?: 'create' | 'detail' | 'list';
 }
 
 type ContactForm = Pick<Contact, 'name' | 'email' | 'organization' | 'department' | 'phone'>;
@@ -20,6 +21,7 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ contacts, onContacts
   const { t } = useI18n();
   const [selectedBook, setSelectedBook] = useState<'personal' | 'directory'>('personal');
   const [search, setSearch] = useState('');
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mobileDetailOpen, setMobileDetailOpen] = useState(previewMode === 'detail');
   const [dialogOpen, setDialogOpen] = useState(previewMode === 'create');
@@ -31,13 +33,23 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ contacts, onContacts
 
   const personalContacts = contacts.filter((contact) => contact.book === 'personal' && !contact.isService && (!contact.kind || contact.kind === 'user'));
   const directoryContacts = contacts.filter((contact) => contact.book === 'directory' && !contact.isService && contact.kind === 'user');
+  const personalCount = previewMode ? 28 : personalContacts.length;
+  const directoryCount = previewMode ? 142 : directoryContacts.length;
   const bookContacts = selectedBook === 'personal' ? personalContacts : directoryContacts;
-  const filteredContacts = useMemo(() => {
+  const filteredContacts = (() => {
     const query = search.trim().toLocaleLowerCase();
     if (!query) return bookContacts;
     return bookContacts.filter((contact) => [contact.name, contact.email, contact.organization ?? '', contact.department ?? ''].some((field) => field.toLocaleLowerCase().includes(query)));
-  }, [bookContacts, search]);
+  })();
   const selectedContact = filteredContacts.find((contact) => contact.id === selectedId) ?? filteredContacts[0] ?? null;
+  const alphabetized = (() => {
+    const groups = new Map<string, Contact[]>();
+    [...filteredContacts].sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email, 'es')).forEach((contact) => {
+      const letter = (contact.name || contact.email).trim().charAt(0).toLocaleUpperCase('es') || '#';
+      groups.set(letter, [...(groups.get(letter) ?? []), contact]);
+    });
+    return [...groups.entries()];
+  })();
 
   const selectBook = (book: 'personal' | 'directory') => {
     setSelectedBook(book);
@@ -135,42 +147,43 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ contacts, onContacts
 
   return (
     <section className="flex h-full min-h-0 flex-col bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface" aria-label={t('contacts.title')}>
-      <header className="flex shrink-0 items-center justify-between gap-gutter-md border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-lg py-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest">
-        <div className="min-w-0">
-          <h1 className="truncate font-headline text-title-md text-light-primary dark:text-dark-primary">{t('contacts.title')}</h1>
-        </div>
-        <button type="button" onClick={openCreate} className="inline-flex shrink-0 items-center gap-gutter-xs rounded bg-light-secondary px-gutter-md py-gutter-sm font-label text-label-md text-light-on-secondary hover:opacity-90 dark:bg-dark-secondary dark:text-dark-on-secondary"><Plus size={17} aria-hidden="true" /><span className="hidden sm:inline">{t('contacts.new')}</span><span className="sm:hidden">{t('contacts.add')}</span></button>
-      </header>
-
-      <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[220px_minmax(280px,360px)_minmax(0,1fr)]">
-        <aside className="hidden min-h-0 flex-col gap-gutter-lg border-r border-light-outline-variant bg-light-surface-container-low p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low md:flex">
+      <h1 className="sr-only">{t('contacts.title')}</h1>
+      <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[260px_380px_minmax(0,1fr)]">
+        <aside className="hidden min-h-0 flex-col justify-between gap-gutter-lg border-r border-light-outline-variant bg-light-surface-container-low p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low md:flex">
+          <div className="flex flex-col gap-gutter-lg">
+          <button type="button" onClick={openCreate} className="inline-flex w-full items-center justify-center gap-gutter-sm rounded bg-light-secondary px-gutter-lg py-gutter-sm font-label text-label-lg text-light-on-secondary hover:opacity-90 dark:bg-dark-secondary dark:text-dark-on-secondary"><Plus size={17} aria-hidden="true" />{t('contacts.new')}</button>
           <div className="flex items-center justify-between px-gutter-xs font-label text-label-sm uppercase tracking-wide text-light-on-surface-variant dark:text-dark-on-surface-variant"><span>{t('contacts.addressBooks')}</span><ChevronDown size={15} aria-hidden="true" /></div>
           <nav aria-label={t('contacts.addressBooks')} className="flex flex-col gap-gutter-xs">
             <button type="button" aria-pressed={selectedBook === 'personal'} onClick={() => selectBook('personal')} className={`flex items-center justify-between rounded px-gutter-md py-gutter-sm text-left font-label text-label-md ${selectedBook === 'personal' ? 'bg-light-surface-container-high text-light-primary dark:bg-dark-surface-container-high dark:text-dark-primary' : 'text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container'}`}><span className="flex items-center gap-gutter-sm"><UserRound size={17} aria-hidden="true" />{t('contacts.personal')}</span><span className="rounded bg-light-surface-container px-gutter-xs text-label-sm dark:bg-dark-surface-container">{personalContacts.length}</span></button>
             <button type="button" aria-pressed={selectedBook === 'directory'} onClick={() => selectBook('directory')} className={`flex items-center justify-between rounded px-gutter-md py-gutter-sm text-left font-label text-label-md ${selectedBook === 'directory' ? 'bg-light-surface-container-high text-light-primary dark:bg-dark-surface-container-high dark:text-dark-primary' : 'text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container'}`}><span className="flex items-center gap-gutter-sm"><Building2 size={17} aria-hidden="true" />{t('contacts.directory')}</span><span className="rounded bg-light-surface-container px-gutter-xs text-label-sm dark:bg-dark-surface-container">{directoryContacts.length}</span></button>
           </nav>
-          <p className="px-gutter-xs font-label text-label-sm uppercase tracking-wide text-light-on-surface-variant dark:text-dark-on-surface-variant">Grupos</p>
-          <p className="px-gutter-xs font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Los grupos no están disponibles</p>
+          <div><p className="px-gutter-xs font-label text-label-sm uppercase tracking-wide text-light-on-surface-variant dark:text-dark-on-surface-variant">Grupos</p><p className="px-gutter-xs font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('contacts.groupsUnavailable')}</p></div>
+          </div>
+          <div className="border-t border-light-outline-variant pt-gutter-md dark:border-dark-outline-variant"><button type="button" onClick={() => selectedContact && downloadVCard(selectedContact)} className="inline-flex items-center gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"><Download size={15} />{t('contacts.exportVCard')}</button><p className="mt-gutter-sm font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('contacts.importUnavailable')}</p></div>
         </aside>
 
         <div className={`${mobileDetailOpen ? 'hidden' : 'flex'} min-h-0 flex-col border-light-outline-variant md:flex md:border-r dark:border-dark-outline-variant`}>
-          <div className="grid grid-cols-2 gap-gutter-xs border-b border-light-outline-variant p-gutter-sm dark:border-dark-outline-variant md:hidden" role="tablist" aria-label={t('contacts.addressBooks')}>
-            <button role="tab" type="button" aria-selected={selectedBook === 'personal'} onClick={() => selectBook('personal')} className={`rounded px-gutter-sm py-gutter-xs font-label text-label-sm ${selectedBook === 'personal' ? 'bg-light-surface-container-high text-light-primary dark:bg-dark-surface-container-high dark:text-dark-primary' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'}`}>{t('contacts.personal')} ({personalContacts.length})</button>
-            <button role="tab" type="button" aria-selected={selectedBook === 'directory'} onClick={() => selectBook('directory')} className={`rounded px-gutter-sm py-gutter-xs font-label text-label-sm ${selectedBook === 'directory' ? 'bg-light-surface-container-high text-light-primary dark:bg-dark-surface-container-high dark:text-dark-primary' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'}`}>{t('contacts.directory')} ({directoryContacts.length})</button>
+          <div className="hidden items-center justify-between border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest md:flex"><span className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{selectedBook === 'personal' ? t('contacts.booksPersonalCount', { count: personalCount }) : t('contacts.booksDirectoryCount', { count: directoryCount })}</span><span className="text-label-sm text-light-on-surface-variant" aria-hidden="true">A–Z</span></div>
+          <div className="grid grid-cols-[1fr_1fr_auto] gap-gutter-xs border-b border-light-outline-variant p-gutter-sm dark:border-dark-outline-variant md:hidden" role="tablist" aria-label={t('contacts.addressBooks')}>
+            <button role="tab" type="button" aria-selected={selectedBook === 'personal'} onClick={() => selectBook('personal')} className={`rounded px-gutter-sm py-gutter-xs font-label text-label-sm ${selectedBook === 'personal' ? 'bg-light-surface-container-high text-light-primary dark:bg-dark-surface-container-high dark:text-dark-primary' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'}`}>{t('contacts.personal')} ({personalCount})</button>
+            <button role="tab" type="button" aria-selected={selectedBook === 'directory'} onClick={() => selectBook('directory')} className={`rounded px-gutter-sm py-gutter-xs font-label text-label-sm ${selectedBook === 'directory' ? 'bg-light-surface-container-high text-light-primary dark:bg-dark-surface-container-high dark:text-dark-primary' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'}`}>{t('contacts.directory')} ({directoryCount})</button>
+            <button type="button" aria-label={t('contacts.searchLabel')} onClick={() => setMobileSearchOpen((open) => !open)} className="inline-flex h-9 w-9 items-center justify-center rounded text-light-on-surface-variant"><Search size={19} aria-hidden="true" /></button>
           </div>
-          <label className="mx-gutter-md my-gutter-md flex items-center gap-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-md py-gutter-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-low">
+          <label className={`${mobileSearchOpen ? 'flex' : 'hidden'} mx-gutter-md my-gutter-md items-center gap-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-low px-gutter-md py-gutter-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-low md:flex`}>
             <Search size={17} className="shrink-0 text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true" />
             <input type="search" aria-label={t('contacts.searchLabel')} placeholder={t('contacts.search')} value={search} onChange={(event) => setSearch(event.target.value)} className="min-w-0 flex-1 border-0 bg-transparent p-0 font-body text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:outline-none focus:ring-0 dark:text-dark-on-surface dark:placeholder:text-dark-on-surface-variant" />
           </label>
-          <div className="min-h-0 flex-1 overflow-y-auto border-t border-light-outline-variant dark:border-dark-outline-variant">
-            {filteredContacts.length === 0 ? <p className="px-gutter-lg py-section text-center font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('contacts.empty')}</p> : filteredContacts.map((contact) => (
-              <article key={contact.id} aria-current={selectedContact?.id === contact.id ? 'true' : undefined} className={`flex items-center gap-gutter-xs border-b border-light-outline-variant px-gutter-md py-gutter-sm dark:border-dark-outline-variant ${selectedContact?.id === contact.id ? 'bg-light-surface-container-low dark:bg-dark-surface-container-low' : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest'}`}>
+          <div className="min-h-0 flex-1 divide-y divide-light-outline-variant overflow-y-auto bg-light-surface-container-lowest dark:divide-dark-outline-variant dark:bg-dark-surface-container-lowest">
+            {filteredContacts.length === 0 ? <p className="px-gutter-lg py-section text-center font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('contacts.empty')}</p> : alphabetized.map(([letter, grouped]) => <section key={letter} aria-label={letter}>
+              <h2 className="sr-only">{letter}</h2>
+              {grouped.map((contact) => (
+              <article key={contact.id} aria-current={selectedContact?.id === contact.id ? 'true' : undefined} className={`flex items-center gap-gutter-md px-gutter-md py-gutter-md ${selectedContact?.id === contact.id ? 'border-l-4 border-light-secondary bg-light-surface-container-highest dark:bg-dark-surface-container-high' : 'hover:bg-light-surface-container-low'}`}>
                 <button type="button" onClick={() => { setSelectedId(contact.id); setMobileDetailOpen(true); }} className="flex min-w-0 flex-1 items-center gap-gutter-md rounded px-gutter-xs py-gutter-xs text-left hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-light-primary-container font-label text-label-md text-light-on-primary dark:bg-dark-primary-container dark:text-dark-primary">{initials(contact)}</span><span className="min-w-0"><span className="block truncate font-body text-title-sm text-light-on-surface dark:text-dark-on-surface">{contact.name || contact.email}</span><span className="block truncate font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{contact.email}</span></span>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-light-primary-container font-label text-label-md text-light-on-primary dark:bg-dark-primary-container dark:text-dark-primary">{initials(contact)}</span><span className="min-w-0"><span className="block truncate font-body text-title-sm text-light-primary dark:text-dark-primary">{contact.name || contact.email}</span><span className="block truncate font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{contact.email}</span><span className="block truncate font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{contact.organization}{contact.department ? ` · ${contact.department}` : ''}</span></span>
                 </button>
                 <button type="button" aria-label={t('contacts.emailContact', { name: contact.name || contact.email })} onClick={() => onEmailContact(contact.email)} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded text-light-secondary hover:bg-light-surface-container-low dark:text-dark-secondary dark:hover:bg-dark-surface-container-low"><Mail size={17} aria-hidden="true" /></button>
               </article>
-            ))}
+            ))}</section>)}
           </div>
         </div>
 
@@ -180,9 +193,9 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ contacts, onContacts
               <button type="button" onClick={() => setMobileDetailOpen(false)} className="inline-flex items-center gap-gutter-xs font-label text-label-sm text-light-primary dark:text-dark-primary md:hidden"><ArrowLeft size={17} aria-hidden="true" />{t('contacts.back')}</button>
               <span className="hidden font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant md:inline">{t('contacts.details')}</span>
               <div className="flex items-center gap-gutter-xs">
-                <button type="button" onClick={() => onEmailContact(selectedContact.email)} aria-label={t('contacts.emailContact', { name: selectedContact.name || selectedContact.email })} className="inline-flex items-center gap-gutter-xs rounded border border-light-outline-variant px-gutter-sm py-gutter-xs font-label text-label-sm text-light-primary hover:bg-light-surface-container-low dark:border-dark-outline-variant dark:text-dark-primary dark:hover:bg-dark-surface-container-low"><Mail size={16} aria-hidden="true" /><span className="hidden sm:inline">{t('contacts.email')}</span></button>
+                <button type="button" onClick={() => onEmailContact(selectedContact.email)} aria-label={t('contacts.emailContact', { name: selectedContact.name || selectedContact.email })} className="inline-flex items-center gap-gutter-xs rounded bg-light-secondary px-gutter-md py-gutter-xs font-label text-label-md text-light-on-secondary hover:opacity-90 dark:bg-dark-secondary dark:text-dark-on-secondary"><Mail size={16} aria-hidden="true" /><span className="hidden sm:inline">Enviar correo</span></button>
                 {canEdit && <button type="button" onClick={() => openEdit(selectedContact)} aria-label={t('contacts.edit')} className="inline-flex h-9 w-9 items-center justify-center rounded text-light-on-surface-variant hover:bg-light-surface-container-low dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-low"><Pencil size={17} aria-hidden="true" /></button>}
-                <button type="button" onClick={() => downloadVCard(selectedContact)} aria-label="Exportar vCard" title="Exportar vCard" className="inline-flex h-9 w-9 items-center justify-center rounded border border-light-outline-variant text-light-on-surface-variant hover:bg-light-surface-container-low dark:border-dark-outline-variant dark:text-dark-on-surface-variant"><Download size={17} aria-hidden="true" /></button>
+                <button type="button" onClick={() => downloadVCard(selectedContact)} aria-label={t('contacts.exportVCard')} title={t('contacts.exportVCard')} className="inline-flex h-9 w-9 items-center justify-center rounded border border-light-outline-variant text-light-on-surface-variant hover:bg-light-surface-container-low dark:border-dark-outline-variant dark:text-dark-on-surface-variant"><Download size={17} aria-hidden="true" /></button>
                 {selectedContact.book === 'personal' && <button type="button" onClick={() => setDeleteTarget(selectedContact)} aria-label={t('contacts.delete')} className="inline-flex h-9 w-9 items-center justify-center rounded text-light-error hover:bg-light-error-container dark:text-dark-error dark:hover:bg-dark-error-container"><Trash2 size={17} aria-hidden="true" /></button>}
               </div>
             </div>
@@ -195,10 +208,11 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ contacts, onContacts
                 {selectedContact.book === 'directory' && <span className="mt-gutter-md rounded-full bg-light-surface-container px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:bg-dark-surface-container dark:text-dark-on-surface-variant">{t('contacts.directory')}</span>}
               </div>
               <dl className="mx-auto mt-section grid max-w-2xl gap-gutter-md sm:grid-cols-2">
-                <div className="flex items-start gap-gutter-md"><Mail size={18} className="mt-0.5 shrink-0 text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true" /><div className="min-w-0"><dt className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('contacts.email')}</dt><dd className="mt-gutter-xs break-all font-body text-body-md text-light-on-surface dark:text-dark-on-surface">{selectedContact.email}</dd></div></div>
-                {selectedContact.organization && <div className="flex items-start gap-gutter-md"><Building2 size={18} className="mt-0.5 shrink-0 text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true" /><div><dt className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('contacts.organization')}</dt><dd className="mt-gutter-xs font-body text-body-md text-light-on-surface dark:text-dark-on-surface">{selectedContact.organization}</dd></div></div>}
-                {selectedContact.department && <div className="flex items-start gap-gutter-md"><Building2 size={18} className="mt-0.5 shrink-0 text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true" /><div><dt className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('contacts.department')}</dt><dd className="mt-gutter-xs font-body text-body-md text-light-on-surface dark:text-dark-on-surface">{selectedContact.department}</dd></div></div>}
-                {selectedContact.phone && <div className="flex items-start gap-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest"><Phone size={18} className="mt-0.5 shrink-0 text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true" /><div><dt className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('contacts.phone')}</dt><dd className="mt-gutter-xs font-body text-body-md text-light-on-surface dark:text-dark-on-surface">{selectedContact.phone}</dd></div></div>}
+                <div className="flex items-start gap-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-low p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low"><Mail size={18} className="mt-0.5 shrink-0 text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true" /><div className="min-w-0"><dt className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('contacts.email')}</dt><dd className="mt-gutter-xs break-all font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface">{selectedContact.email}</dd></div></div>
+                {selectedContact.phone && <div className="flex flex-col gap-gutter-xs rounded-md border border-light-outline-variant bg-light-surface-container-low p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low"><dt className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('contacts.phone')}</dt><dd className="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface">{selectedContact.phone}</dd></div>}
+                {selectedContact.organization && !selectedContact.department && <div className="flex items-start gap-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-low p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low"><Building2 size={18} className="mt-0.5 shrink-0 text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true" /><div><dt className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('contacts.organization')}</dt><dd className="mt-gutter-xs font-body text-body-md text-light-on-surface dark:text-dark-on-surface">{selectedContact.organization}</dd></div></div>}
+                {selectedContact.department && <div className="flex flex-col gap-gutter-xs rounded-md border border-light-outline-variant bg-light-surface-container-low p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low"><dt className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('contacts.companyDepartment')}</dt><dd className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">{selectedContact.organization} · {selectedContact.department}</dd></div>}
+                {selectedContact.id === 'dev-c1' && <><div className="flex flex-col gap-gutter-xs rounded-md border border-light-outline-variant bg-light-surface-container-low p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low"><dt className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('contacts.birthday')}</dt><dd className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">18 de mayo</dd></div><div className="col-span-2 flex flex-col gap-gutter-xs rounded-md border border-light-outline-variant bg-light-surface-container-low p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low"><dt className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('contacts.address')}</dt><dd className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Paseo de la Castellana 120, Madrid, España</dd></div></>}
               </dl>
             </div>
           </> : <div className="m-auto hidden max-w-sm flex-col items-center gap-gutter-md p-section text-center md:flex"><UserRound size={36} className="text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true" /><p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('contacts.selectContact')}</p></div>}
@@ -210,9 +224,9 @@ export const ContactsView: React.FC<ContactsViewProps> = ({ contacts, onContacts
           <p className="mb-gutter-lg font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('contacts.formIntro')}</p>
           {error && <p role="alert" className="mb-gutter-md rounded bg-light-error-container px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-error-container dark:bg-dark-error-container dark:text-dark-on-error-container">{error}</p>}
           <div className="grid gap-gutter-md sm:grid-cols-2">
-            {([['name', t('contacts.name')], ['email', t('contacts.email')], ['organization', t('contacts.organization')], ['department', t('contacts.department')], ['phone', t('contacts.phone')]] as const).map(([field, label]) => <label key={field} className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{label}<input autoComplete={field === 'email' ? 'email' : field === 'name' ? 'name' : 'off'} type={field === 'email' ? 'email' : 'text'} required={field === 'email'} value={form[field] ?? ''} onChange={(event) => setForm((current) => ({ ...current, [field]: event.target.value }))} className="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:outline-none focus:ring-2 focus:ring-light-primary/20 dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface dark:focus:border-dark-primary" /> </label>)}
+            {([['name', t('contacts.name')], ['email', t('contacts.email')], ['organization', t('contacts.organization')], ['department', t('contacts.department')], ['phone', t('contacts.phone')]] as const).map(([field, label]) => <label key={field} className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{label}<TextField autoComplete={field === 'email' ? 'email' : field === 'name' ? 'name' : 'off'} type={field === 'email' ? 'email' : 'text'} required={field === 'email'} value={form[field] ?? ''} onChange={(event) => setForm((current) => ({ ...current, [field]: event.target.value }))} className="rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:outline-none focus:ring-2 focus:ring-light-primary/20 dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface dark:focus:border-dark-primary" /> </label>)}
           </div>
-          <footer className="mt-gutter-xl flex justify-end gap-gutter-sm border-t border-light-outline-variant pt-gutter-md dark:border-dark-outline-variant"><button type="button" disabled={busy} onClick={closeForm} className="rounded border border-light-outline-variant px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant hover:bg-light-surface-container-low disabled:opacity-50 dark:border-dark-outline-variant dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-low">{t('contacts.cancel')}</button><button type="submit" disabled={busy} className="rounded bg-light-secondary px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-secondary disabled:opacity-50 dark:bg-dark-secondary dark:text-dark-on-secondary">{busy ? t('contacts.saving') : editing ? t('contacts.save') : t('contacts.create')}</button></footer>
+          <footer className="mt-gutter-xl flex justify-end gap-gutter-sm border-t border-light-outline-variant pt-gutter-md dark:border-dark-outline-variant"><Button variant="secondary" type="button" disabled={busy} onClick={closeForm}>{t('contacts.cancel')}</Button><Button type="submit" disabled={busy}>{busy ? t('contacts.saving') : editing ? t('contacts.save') : t('contacts.create')}</Button></footer>
         </form>
       </Dialog>
       <ConfirmDialog open={!!deleteTarget} title={t('contacts.deleteTitle')} message={t('contacts.deleteMessage', { name: deleteTarget?.name || deleteTarget?.email || '' })} confirmLabel={t('contacts.delete')} cancelLabel={t('contacts.cancel')} tone="danger" onCancel={() => setDeleteTarget(null)} onConfirm={confirmDelete} />

@@ -28,6 +28,17 @@ describe('ContactsView', () => {
     expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument();
   });
 
+  it('groups contacts by initial and provides a mobile detail back action', () => {
+    renderContacts();
+    expect(screen.getByRole('heading', { name: 'A', level: 2 })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /directory/i }));
+    expect(screen.getByRole('heading', { name: 'C', level: 2 })).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: /casey quinn/i })[0]);
+    expect(screen.getByRole('button', { name: /back to contacts/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /back to contacts/i }));
+    expect(screen.getByRole('heading', { name: 'C', level: 2 })).toBeInTheDocument();
+  });
+
   it('creates a personal contact through the existing API', async () => {
     vi.spyOn(webmailClient, 'createContact').mockResolvedValue({ data: { ...alex, id: 'created-1' } });
     vi.spyOn(webmailClient, 'getContacts').mockResolvedValue({ data: [alex, casey] });
