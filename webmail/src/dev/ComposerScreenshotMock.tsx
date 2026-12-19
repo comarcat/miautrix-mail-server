@@ -42,7 +42,7 @@ export function ComposerScreenshotMock() {
     accounts={accounts}
     defaultAccountId="mb-elena"
     contacts={contacts}
-    initialState={{ mode: 'new', to: mobile ? 'carlos.ruiz@miautrix.com' : 'carlos.ruiz@miautrix.com, sofia.navarro@miautrix.com', subject: mobile ? '' : 'Ventanas de mantenimiento v2.7', bodyHtml: mobile ? mobileBody : desktopBody, fromAddress: 'elena.vargas@miautrix.com', attachments: [{ id: 'att-maintenance-calendar', name: mobile ? 'Ventanas_v27.pdf' : 'Ventanas_Mantenimiento_v27.pdf', size: 655360, contentType: 'application/pdf', blobId: '/api/v1/webmail/attachments/att-maintenance-calendar' }] }}
+    initialState={{ mode: 'new', to: mobile ? 'carlos.ruiz@miautrix.com' : 'carlos.ruiz@miautrix.com, sofia.navarro@miautrix.com', subject: mobile ? 'Planificación despliegue v2.7 y PWA' : 'Planificación despliegue Miautrix Webmail v2.7 y PWA', bodyHtml: mobile ? mobileBody : desktopBody, fromAddress: 'elena.vargas@miautrix.com', attachments: [{ id: 'att-maintenance-calendar', name: mobile ? 'Ventanas_v27.pdf' : 'Ventanas_Mantenimiento_v27.pdf', size: 655360, contentType: 'application/pdf', blobId: '/api/v1/webmail/attachments/att-maintenance-calendar' }] }}
     onDiscardClick={() => undefined}
     onSendClick={async () => undefined}
   />;

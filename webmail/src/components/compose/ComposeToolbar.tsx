@@ -9,8 +9,8 @@ interface Props {
 
 export function ComposeToolbar({ plainMode, onTogglePlain, onCommand, onItalic, onLink, onAttach, onImage }: Props) {
   const { t } = useI18n();
-  return <div className="compose-toolbar flex items-center gap-gutter-xs px-gutter-md py-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low overflow-x-auto" role="toolbar" aria-label={t('compose.formatting')}>
-    <Button type="button" variant="ghost" aria-pressed={plainMode} onClick={onTogglePlain}>{plainMode ? t('compose.richText') : t('compose.plainText')}</Button>
+  return <div className="compose-toolbar flex items-center gap-gutter-xs px-gutter-md py-gutter-sm border-y border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low overflow-x-auto" role="toolbar" aria-label={t('compose.formatting')}>
+    <Button className="hidden" type="button" variant="ghost" aria-pressed={plainMode} onClick={onTogglePlain}>{plainMode ? t('compose.richText') : t('compose.plainText')}</Button>
     <button type="button" className="wm-tool-btn" disabled={plainMode} title={t('compose.bold')} aria-label={t('compose.bold')}
       onMouseDown={(event) => { event.preventDefault(); onCommand('bold'); }}>
       <Bold aria-hidden="true" />

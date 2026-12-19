@@ -400,6 +400,7 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
       onClose={() => void handleSaveDraftAndClose().catch((error) => setStatus(t('compose.draftSaveFailed', { error: error.message })))} onAttach={() => fileInputRef.current?.click()} saving={isUploadingAttachments} />
     <main className="compose-content flex-1 py-gutter-xl px-gutter-lg">
       <div className="compose-card max-w-4xl mx-auto bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant rounded-lg overflow-hidden flex flex-col">
+        <div className="flex items-center justify-end px-gutter-lg py-gutter-xs"><span className="rounded-full bg-light-surface-container-low dark:bg-dark-surface-container px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{status}</span></div>
         <ComposeIdentityHeader accounts={accounts} identities={identities} defaultAccountId={defaultAccountId} selectedAddress={fromAddress}
           signatureId={signatureId} signatures={signatures} signatureByIdentity={signatureByIdentity} onIdentity={switchIdentity}
           onSignature={(value) => { dirtyRef.current = true; setSignatureId(value); setSignatureByIdentity((current) => ({ ...current, [fromAddress]: value })); }} />
