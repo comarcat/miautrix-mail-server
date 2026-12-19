@@ -36,7 +36,12 @@ export const visualScreens = [
   { id: "09", state: "reachable", view: "calendar" }, { id: "10", state: "reachable", view: "calendar" },
   { id: "11", state: "reachable", view: "settings" }, { id: "12", state: "reachable", view: "settings" },
   { id: "13", state: "reachable", view: "contacts" }, { id: "14", state: "reachable", view: "contacts" },
-  { id: "15", state: "reachable", view: "read" }, ...Array.from({ length: 14 }, (_, i) => ({ id: String(i + 16).padStart(2, "0"), state: (["16", "18", "21"].includes(String(i + 16).padStart(2, "0")) ? "reachable" : "pending"), view: "state-specific" })),
+  { id: "15", state: "reachable", view: "read" }, ...Array.from({ length: 14 }, (_, i) => {
+    const id = i + 16;
+    const securityScreen = [16, 18, 21].includes(id);
+    const calendarScreen = id === 17 || id === 29;
+    return { id: String(id).padStart(2, "0"), state: securityScreen || calendarScreen ? "reachable" : "pending", view: calendarScreen ? "calendar" : "state-specific" };
+  }),
   { id: "31", state: "reachable", view: "password-sessions" },
 ] as const;
 
