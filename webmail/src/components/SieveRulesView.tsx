@@ -49,6 +49,9 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
   onRulesChanged,
 }) => {
   const { language, setLanguage, theme, setTheme, t } = useI18n();
+  const settingsFixture = import.meta.env.DEV
+    ? (window.history.state as { settingsFixture?: { screen?: string; signatureName?: string; signatureHtml?: string; subject?: string; message?: string; days?: number } } | null)?.settingsFixture
+    : undefined;
   const [activeSettingsSection, setActiveSettingsSection] = useState<string | null>(() => {
     const hashSection = window.location.hash.match(/^#settings-([\w-]+)$/)?.[1];
     if (hashSection) return hashSection;
@@ -88,13 +91,13 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
   );
   const [isSavingFlagAlerts, setIsSavingFlagAlerts] = useState(false);
   const [signatures, setSignatures] = useState<MailSignature[]>([]);
-  const [signatureName, setSignatureName] = useState("");
-  const [signatureContent, setSignatureContent] = useState("");
-  const [signatureHtml, setSignatureHtml] = useState("");
+  const [signatureName, setSignatureName] = useState(settingsFixture?.signatureName ?? "");
+  const [signatureContent, setSignatureContent] = useState(settingsFixture?.signatureHtml?.replace(/<br\s*\/?\s*>/gi, "\n").replace(/<[^>]+>/g, "") ?? "");
+  const [signatureHtml, setSignatureHtml] = useState(settingsFixture?.signatureHtml ?? "");
   const [editingSignatureId, setEditingSignatureId] = useState<string | null>(
     null,
   );
-  const [signatureDefault, setSignatureDefault] = useState(false);
+  const [signatureDefault, setSignatureDefault] = useState(settingsFixture?.screen === "signatures-ooo");
   const [ruleError, setRuleError] = useState("");
   const [folderOptions, setFolderOptions] = useState<Mailbox[]>([]);
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
@@ -334,7 +337,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
             <ChangePasswordView required={false} onChanged={async () => undefined} />
             <MfaSecuritySettings />
           </section>
-          <div id="settings-folders" className={activeSettingsSection === "folders" ? "" : "hidden"}><FolderSettings mailboxId={mailboxId} /></div>
+          <div id="settings-folders" className={activeSettingsSection === "folders" ? "" : "hidden"}><FolderSettings mailboxId={mailboxId} initialDeleteFolderId={settingsFixture?.screen === "folders" ? "p-facturas" : undefined} /></div>
           <section id="settings-rules" className={["rules", "generalLanguage", "signatures", "flagAlerts"].includes(activeSettingsSection ?? "") ? "" : "hidden"} aria-label={t("settings.rules")}>
           <header id="settings-ruleHeading" className={`mb-gutter-md flex flex-col gap-gutter-xs ${activeSettingsSection === "rules" ? "" : "hidden"}`}>
             <h2 className="font-headline text-headline-md text-light-primary dark:text-dark-primary">{t("rules.pageTitle")}</h2>
@@ -539,7 +542,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
             </div>
             </div>
           </div>
-          {activeSettingsSection === "signatures" && <OutOfOfficeSettings mailboxId={mailboxId} />}
+          {activeSettingsSection === "signatures" && <OutOfOfficeSettings mailboxId={mailboxId} initialFixture={settingsFixture?.screen === "signatures-ooo" ? settingsFixture : undefined} />}
 
           <div id="settings-ruleEditor" className={`${activeSettingsSection === "rules" ? "flex" : "hidden"} min-w-0 flex-col gap-gutter-md rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest`}>
             <h3 className="font-headline text-title-lg text-light-primary dark:text-dark-primary">

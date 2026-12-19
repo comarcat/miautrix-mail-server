@@ -409,6 +409,8 @@ export const en = {
   "settings.oooDaysBetween": "Days between replies",
   "settings.oooFromDate": "Dec 24, 2026",
   "settings.oooUntilDate": "Jan 4, 2027",
+  "compose.identityPickerLabel": "Select sending identity",
+  "compose.signatureForIdentity": "Signature: {name}",
   "signature.assignAddress": "Assign to sending address",
   "signature.preview": "Preview · sanitized HTML",
   "signature.new": "New signature",

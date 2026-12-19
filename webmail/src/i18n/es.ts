@@ -410,6 +410,8 @@ export const es = {
   "settings.oooDaysBetween": "Días entre respuestas",
   "settings.oooFromDate": "24 dic 2026",
   "settings.oooUntilDate": "04 ene 2027",
+  "compose.identityPickerLabel": "Seleccionar identidad de envío",
+  "compose.signatureForIdentity": "Firma: {name}",
   "signature.assignAddress": "Asignar a dirección de envío",
   "signature.preview": "Vista previa · HTML sanitizado",
   "signature.new": "Nueva firma",

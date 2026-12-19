@@ -5,10 +5,10 @@ import { useI18n } from "../../i18n";
 import { webmailClient } from "../WebmailApiClient";
 import { ConfirmDialog, Select } from "../ui";
 
-type Props = { mailboxId: string };
+type Props = { mailboxId: string; initialDeleteFolderId?: string };
 const systemRoles = new Set(["inbox", "sent", "drafts", "archive", "junk", "trash"]);
 
-export function FolderSettings({ mailboxId }: Props) {
+export function FolderSettings({ mailboxId, initialDeleteFolderId }: Props) {
   const { t } = useI18n();
   const [folders, setFolders] = useState<Mailbox[]>([]);
   const [name, setName] = useState("");
@@ -24,9 +24,9 @@ export function FolderSettings({ mailboxId }: Props) {
   };
   useEffect(() => {
     let active = true;
-    if (mailboxId) void webmailClient.getFolders(mailboxId).then(result => { if (active) setFolders(result.data); }).catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : t("settings.folderError")); });
+    if (mailboxId) void webmailClient.getFolders(mailboxId).then(result => { if (active) { setFolders(result.data); if (initialDeleteFolderId) setDeleteTarget(result.data.find(folder => folder.id === initialDeleteFolderId) ?? null); } }).catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : t("settings.folderError")); });
     return () => { active = false; };
-  }, [mailboxId, t]);
+  }, [mailboxId, t, initialDeleteFolderId]);
   const act = async (operation: () => Promise<unknown>) => {
     try { setError(""); await operation(); await refresh(); }
     catch (e) { setError(e instanceof Error ? e.message : t("settings.folderError")); }
@@ -88,7 +88,7 @@ export function FolderSettings({ mailboxId }: Props) {
         <h2 id="personal-folders-title" className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("settings.personalFolders")}</h2>
         <div className="divide-y divide-light-outline-variant rounded-md border border-light-outline-variant bg-light-surface-container-lowest dark:divide-dark-outline-variant dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest">{renderTree(null)}</div>
       </section>
-      <ConfirmDialog open={!!deleteTarget} title={t("settings.deleteFolder")} message={t("settings.deleteFolderConfirm", { name: deleteTarget?.name ?? "" })} tone="danger" onCancel={() => setDeleteTarget(null)} onConfirm={() => { if (deleteTarget) void act(() => webmailClient.deleteFolder(mailboxId, deleteTarget.id)); setDeleteTarget(null); }} />
+      <ConfirmDialog open={!!deleteTarget} titleId="delete-folder-title" title={t("settings.deleteFolder")} message={t("settings.deleteFolderConfirm", { name: deleteTarget?.name ?? "" })} tone="danger" onCancel={() => setDeleteTarget(null)} onConfirm={() => { if (deleteTarget) void act(() => webmailClient.deleteFolder(mailboxId, deleteTarget.id)); setDeleteTarget(null); }} />
     </div>
   </main>;
 }

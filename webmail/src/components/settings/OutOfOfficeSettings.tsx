@@ -5,13 +5,15 @@ import { Switch } from "../ui";
 import { vacationScript } from "../vacationScript";
 
 type Script = { id: string; name: string; content: string; isActive?: boolean; is_active?: boolean };
-export function OutOfOfficeSettings({ mailboxId }: { mailboxId: string }) {
+type InitialFixture = { subject?: string; message?: string; days?: number };
+
+export function OutOfOfficeSettings({ mailboxId, initialFixture }: { mailboxId: string; initialFixture?: InitialFixture }) {
   const { t } = useI18n();
   const [scripts, setScripts] = useState<Script[]>([]);
   const [enabled, setEnabled] = useState(false);
-  const [subject, setSubject] = useState("");
-  const [message, setMessage] = useState("");
-  const [days, setDays] = useState(7);
+  const [subject, setSubject] = useState(initialFixture?.subject ?? "");
+  const [message, setMessage] = useState(initialFixture?.message ?? "");
+  const [days, setDays] = useState(initialFixture?.days ?? 7);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 

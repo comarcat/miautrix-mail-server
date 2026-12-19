@@ -12,6 +12,7 @@ export interface DialogProps {
   ariaLabel?: string;
   initialFocus?: "dialog" | "first-control";
   testId?: string;
+  titleId?: string;
 }
 
 const focusableSelector = [
@@ -33,8 +34,10 @@ export function Dialog({
   ariaLabel,
   initialFocus = "dialog",
   testId,
+  titleId: providedTitleId,
 }: DialogProps) {
-  const titleId = useId();
+  const generatedTitleId = useId();
+  const titleId = providedTitleId ?? generatedTitleId;
   const [dialogElement, setDialogElement] = useState<HTMLElement | null>(null);
   const { t } = useI18n();
 

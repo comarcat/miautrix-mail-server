@@ -12,6 +12,7 @@ export interface ConfirmDialogProps {
   tone?: "default" | "danger";
   requireText?: string;
   input?: { label: string; initialValue?: string; placeholder?: string };
+  titleId?: string;
   onConfirm: (value?: string) => void | Promise<void>;
   onCancel: () => void;
 }
@@ -30,6 +31,7 @@ function ConfirmDialogContent({
   tone = "default",
   requireText,
   input,
+  titleId,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -47,6 +49,7 @@ function ConfirmDialogContent({
     <Dialog
       open={open}
       title={title}
+      titleId={titleId}
       onClose={onCancel}
       initialFocus="first-control"
       className="ui-confirm-dialog"
