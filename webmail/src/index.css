@@ -1,4 +1,4 @@
-@layer theme, base, legacy, components, utilities;
+@layer theme, base, components, utilities;
 
 @import "@fontsource/work-sans/400.css";
 @import "@fontsource/work-sans/500.css";
@@ -10,9 +10,33 @@
 @import "@fontsource/source-code-pro/400.css";
 @import "@fontsource/source-code-pro/500.css";
 @import "./styles/tokens.css";
-@import "./styles/legacy.css";
 @import "./components/ui/ui.css" layer(components);
-@import "./components/pwa/pwa.css" layer(components);
+
+/* Remaining legacy class hooks still used by sanitized-message and invite UI. */
+@layer components {
+  .sanitization-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    padding: 8px 12px;
+    border: 1px solid var(--surface-container-high);
+    border-radius: var(--radius-sm);
+    background: var(--surface-canvas);
+    color: var(--neutral-body);
+    font-size: 13px;
+  }
+
+  .contact-picker-badge {
+    padding: 2px 6px;
+    border: 1px solid var(--neutral-border);
+    border-radius: 999px;
+    background: var(--surface-canvas);
+    color: var(--deep-navy);
+    font-size: 11px;
+    text-transform: uppercase;
+  }
+}
 
 @layer base {
 :root {

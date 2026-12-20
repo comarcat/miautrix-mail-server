@@ -134,7 +134,7 @@ export function Shell({
             flaggedCount={flaggedVirtualCount}
           />
         )}
-        <main className={`min-h-0 min-w-0 flex-1 overflow-hidden ${hideMobileMailChrome ? "pb-0" : "pb-16 md:pb-0"} [&_.wm-mobile-compose]:hidden [&_.wm-mobile-inbox-heading]:hidden [&_.mobile-folder-toggle]:hidden md:[&_.wm-sidebar]:hidden md:[&_.wm-ribbon-group:first-child]:hidden`}>
+        <main className={`min-h-0 min-w-0 flex-1 overflow-hidden ${hideMobileMailChrome ? "pb-0" : "pb-16 md:pb-0"}`}>
           {children}
         </main>
       </div>
