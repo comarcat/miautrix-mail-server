@@ -1,6 +1,6 @@
 # PLAN v2.7: nueva UI del webmail (solo frontend)
 
-Estado: EN CURSO — integración E2–E7 lista; QA E8 y revisión de cierre pendientes (2026-12-14). Handoff actual: [`HANDOFF-v2.7.md`](HANDOFF-v2.7.md).
+Estado: EN CURSO — reconstrucción visual integrada en `v27-rebuild` (2026-12-19), pendiente revisión del dueño. Ver [`HANDOFF-v2.7-rebuild.md`](HANDOFF-v2.7-rebuild.md); el alcance sigue en [`HANDOFF-v2.7.md`](HANDOFF-v2.7.md).
 
 ## Regla de la versión
 - La 2.7 es **solo UI**. No hay cambios en el servidor, ni migraciones, ni endpoints nuevos.
