@@ -105,17 +105,17 @@
       "id": "11",
       "state": "reachable",
       "route": "settings",
-      "ssim": 0.6837801366654318,
-      "diffPercent": 7.200014467592593,
+      "ssim": 0.7265278188484151,
+      "diffPercent": 6.634837962962963,
       "result": "FAIL"
     },
     {
       "id": "12",
       "state": "reachable",
       "route": "settings",
-      "ssim": 0.6115225549127592,
-      "diffPercent": 8.372491008237615,
-      "result": "FAIL"
+      "ssim": 0.8525394568891052,
+      "diffPercent": 4.0663069961712495,
+      "result": "PASS"
     },
     {
       "id": "13",
@@ -129,8 +129,8 @@
       "id": "14",
       "state": "reachable",
       "route": "contacts",
-      "ssim": 0.7623322693924726,
-      "diffPercent": 6.738020652047802,
+      "ssim": 0.8559318173311807,
+      "diffPercent": 4.543160459450052,
       "result": "PASS"
     },
     {

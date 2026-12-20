@@ -18,10 +18,10 @@ Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910
 | 08 | 0.7398 | 7.75% | — | — | reachable | FAIL |
 | 09 | 0.7690 | 6.35% | — | — | reachable | PASS |
 | 10 | 0.6580 | 11.05% | — | — | reachable | FAIL |
-| 11 | 0.6838 | 7.20% | — | — | reachable | FAIL |
-| 12 | 0.6115 | 8.37% | — | — | reachable | FAIL |
+| 11 | 0.7265 | 6.63% | — | — | reachable | FAIL |
+| 12 | 0.8525 | 4.07% | — | — | reachable | PASS |
 | 13 | 0.8246 | 5.31% | — | — | reachable | PASS |
-| 14 | 0.7623 | 6.74% | — | — | reachable | PASS |
+| 14 | 0.8559 | 4.54% | — | — | reachable | PASS |
 | 15 | 0.6236 | 14.41% | — | — | reachable | FAIL |
 | 16 | 0.5537 | 9.23% | — | — | reachable | FAIL |
 | 17 | 0.5598 | 36.76% | 0.3643 | 18.30% | reachable | FAIL |
