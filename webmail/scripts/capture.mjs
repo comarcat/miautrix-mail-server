@@ -307,7 +307,8 @@ async function captureOne({ capture, options }) {
     const touchSettings = { enabled: capture.width < 500 };
     if (capture.width < 500) touchSettings.maxTouchPoints = 1;
     await cdp.send('Emulation.setTouchEmulationEnabled', touchSettings, options.timeoutMs);
-    const preferencesScript = `localStorage.setItem('miautrix.lang', ${JSON.stringify(capture.language)}); localStorage.setItem('miautrix.theme', ${JSON.stringify(capture.theme)});`;
+    const storageSetup = Object.entries(capture.localStorage ?? {}).map(([key, value]) => `localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(String(value))});`).join(' ');
+    const preferencesScript = `localStorage.setItem('miautrix.lang', ${JSON.stringify(capture.language)}); localStorage.setItem('miautrix.theme', ${JSON.stringify(capture.theme)}); ${storageSetup}`;
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: preferencesScript }, options.timeoutMs);
     const loadEvent = cdp.waitFor('Page.loadEventFired', options.timeoutMs);
     // Attach a rejection handler before the navigation command can time out, avoiding an

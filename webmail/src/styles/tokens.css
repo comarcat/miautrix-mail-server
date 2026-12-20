@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
+@custom-variant md (@media (min-width: 768px) and (min-height: 501px));
+@custom-variant max-md (@media (width < 768px) or (height <= 500px));
 
 @theme {
   --color-light-primary: #000f22;

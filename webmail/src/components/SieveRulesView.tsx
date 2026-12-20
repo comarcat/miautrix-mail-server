@@ -303,7 +303,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
   if (mockScreen === "20") return <StitchSettingsLayout section="signatures"><div className="bg-light-surface-container-lowest"><StitchSignaturePanel signatures={signatures} name={signatureName} content={signatureContent} html={signatureHtml} isDefault={signatureDefault} editingId={editingSignatureId} onName={setSignatureName} onContent={setSignatureContent} onHtml={setSignatureHtml} onDefault={setSignatureDefault} onSave={(event) => void handleSaveSignature(event)} onNew={resetSignatureForm} onEdit={handleEditSignature} onDelete={setDeleteSignatureId} /><div className="-mt-gutter-xl pl-gutter-xl"><OutOfOfficeSettings mailboxId={mailboxId} initialFixture={settingsFixture?.screen === "signatures-ooo" ? settingsFixture : undefined} /></div></div></StitchSettingsLayout>;
 
   return (
-    <div className="settings-page min-h-full bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface" data-active-section={activeSettingsSection ?? ""}>
+    <div className="settings-page flex h-full min-h-0 flex-1 flex-col overflow-y-auto bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface" data-active-section={activeSettingsSection ?? ""}>
       
       <main className="min-w-0 bg-light-surface px-gutter-lg py-gutter-sm dark:bg-dark-surface md:bg-light-surface-container-lowest dark:md:bg-dark-surface-container-lowest md:px-0 md:py-0">
         <div className="flex w-full flex-col gap-gutter-md md:gap-gutter-xl">

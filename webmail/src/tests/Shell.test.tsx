@@ -3,8 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import { Shell } from "../app/Shell";
 import { I18nProvider } from "../i18n";
 
-function renderShell(activeTab: "inbox" | "calendar" | "contacts" | "rules", width: number, mobileMailOverlayOpen = false) {
+function renderShell(activeTab: "inbox" | "calendar" | "contacts" | "rules", width: number, mobileMailOverlayOpen = false, height = 768) {
   Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+  Object.defineProperty(window, "innerHeight", { configurable: true, value: height });
   return render(
     <I18nProvider>
       <Shell
@@ -46,6 +47,12 @@ describe("Shell responsive navigation", () => {
     expect(screen.getByRole("button", { name: "Open folders and mailboxes" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Compose" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Inbox" })).toBeInTheDocument();
+  });
+
+  it("uses compact navigation for a short landscape viewport", () => {
+    renderShell("inbox", 915, false, 412);
+    expect(screen.getByRole("navigation", { name: "Mobile navigation" })).toBeInTheDocument();
+    expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
   });
 
   it("hides mail chrome while a reader or selection overlay is open", () => {

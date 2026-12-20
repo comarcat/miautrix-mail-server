@@ -623,7 +623,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   });
 
   return (
-    <section className="flex min-h-full flex-col bg-light-surface dark:bg-dark-surface">
+    <section className="flex h-full min-h-0 flex-col bg-light-surface dark:bg-dark-surface">
       <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)]">
         <aside className="hidden flex-col gap-gutter-lg border-r border-light-outline-variant bg-light-surface-container-low p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low lg:flex">
           <button type="button" onClick={newEvent} className="inline-flex items-center justify-center gap-gutter-sm rounded bg-light-secondary px-gutter-lg py-gutter-sm font-label text-label-lg text-light-on-secondary hover:brightness-95 dark:bg-dark-secondary dark:text-dark-on-secondary"><Plus size={18} />{t('calendar.newEvent')}</button>

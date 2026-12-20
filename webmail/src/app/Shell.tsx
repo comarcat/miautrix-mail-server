@@ -63,11 +63,11 @@ export function Shell({
   pwa: PwaState;
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 768);
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 767 || window.innerHeight <= 500);
   const hideMobileMailChrome = activeTab === "inbox" && mobileMailOverlayOpen;
 
   useEffect(() => {
-    const update = () => setIsMobile(window.innerWidth <= 768);
+    const update = () => setIsMobile(window.innerWidth <= 767 || window.innerHeight <= 500);
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
   }, []);
