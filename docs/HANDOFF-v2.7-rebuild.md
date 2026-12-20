@@ -52,3 +52,24 @@ Text rendering alone costs about 0.1 SSIM, so the practical ceiling is about 0.8
 - Briefs and fix rounds: Orca chat scratch `v27r/` (owner's machine).
 - Orca run: `run_eafc6b936656`; worktrees `v27r-*`.
 - Per-package reports: `ui/v2.7-build/visual/r*/`.
+
+## R8 — owner QA rounds (2026-12-20 UTC)
+
+The owner tested the preview at /qa-v27/ against real data on a desktop and an Android phone. The fixes, from commits c94a12d to d559825, are:
+
+- **Panes and splitter.** The inbox and contacts 3-column panes no longer overlap. The splitter drives the list track and clamps to the container width.
+- **Reader width.** The reader is fluid, and the contacts header spans the full width.
+- **Compact layout.** One rule decides compact mode: `COMPACT_LAYOUT_QUERY` in `app/useCompactLayout.ts`. The Tailwind variants `compact`, `desk`, `wide-desk` and `extra-desk` in `styles/tokens.css` replace `md:` and `lg:`. Phone landscape now renders the mobile layout.
+- **Mobile.** The reader scrolls past the fixed footer. Settings scrolls and has a section list. The search field and the filter chips no longer overlap.
+- **Update banner.** It compares the running bundle with `${BASE_URL}version.json`, which a Vite plugin emits and the service worker does not cache, instead of the API sha. Dismissing it applies only to that deployed build.
+- **Notifications.** The prompt's "Later" choice persists. "Enable" requests permission, with a Safari callback fallback.
+- **Install app.** Settings has an "Install app" row.
+- **Dark theme.** HTML email is shown on a light canvas. The Settings panels are fixed. A contrast audit script finds 0 offenders.
+- **Background refresh.** It runs on the auto-refresh interval (5 minutes by default) and after send, delete, move, archive, spam and bulk actions. It pauses while hidden or offline, coalesces overlapping refreshes, and drops stale or other-folder responses.
+
+**Status:** 141/141 tests pass; build and lint are green. The preview at /qa-v27/ is at d559825; earlier previews are kept as `qa-v27.prev-*`.
+
+**Next:**
+1. The owner does the final check and closes v2.7.
+2. With approval: push `v27-rebuild`, open a PR to main, and run a production deploy with `deploy-release.ps1`, dry run first.
+3. Upload the ITFlow notes in `docs/itflow-pending/` (on main's working tree).
