@@ -32,14 +32,14 @@ describe('SanitizedMessageBody isolation', () => {
 
     localStorage.setItem('miautrix.theme', 'dark');
     rerender(<SanitizedMessageBody htmlContent="<p>Unstyled message</p>" />);
-    expect(getByTestId('sanitized-email-body').getAttribute('srcdoc')).toContain('background-color:#102034;color:#d3e4fe');
+    expect(getByTestId('sanitized-email-body').getAttribute('srcdoc')).toContain('background-color:#ffffff;color:#0b1c30');
   });
 
   it('preserves explicit foreground and background styles in email content', () => {
     localStorage.setItem('miautrix.theme', 'dark');
     render(<SanitizedMessageBody htmlContent={'<p style="background-color:#ffffff;color:#102030">Styled message</p>'} />);
     const srcdoc = screen.getByTestId('sanitized-email-body').getAttribute('srcdoc') ?? '';
-    expect(srcdoc).toContain('background-color:#102034;color:#d3e4fe');
+    expect(srcdoc).toContain('background-color:#ffffff;color:#0b1c30');
     expect(srcdoc).toContain('style="background-color:#ffffff;color:#102030"');
   });
 

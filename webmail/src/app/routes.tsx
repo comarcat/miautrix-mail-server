@@ -22,6 +22,8 @@ import { ViewLoadBoundary } from "../components/ViewLoadBoundary";
 import { usePwaRuntime } from "../pwa/usePwaRuntime";
 import { PwaInstallPrompt } from "../components/pwa/PwaInstallPrompt";
 import { PwaNotificationPrompt } from "../components/pwa/PwaNotificationPrompt";
+import { dismissedVersionKey, hasNewWebmailVersion } from "../pwa/version";
+import { notificationDismissalKey, shouldShowNotificationPrompt } from "../pwa/notifications";
 import { SystemNotices } from "../components/SystemNotices";
 import { Button } from "../components/ui/Button";
 import { Dialog } from "../components/ui/Dialog";
@@ -126,10 +128,7 @@ const AppContent: React.FC = () => {
   const { sessionExpired, setSessionExpired, isAuthenticated, setIsAuthenticated, isInitializing, setIsInitializing, currentUserEmail, setCurrentUserEmail, currentUserId, setCurrentUserId, currentUserRoles, setCurrentUserRoles, mustChangePassword, setMustChangePassword } = useSession();
   const [newVersionAvailable, setNewVersionAvailable] = useState(false);
   const [showDeviceNotice, setShowDeviceNotice] = useState(false);
-  const [notificationPromptOpen, setNotificationPromptOpen] = useState(() => {
-    const mockScreen = import.meta.env.DEV && new URLSearchParams(window.location.search).get("screen") === "27";
-    return mockScreen || (typeof Notification !== "undefined" && Notification.permission === "default" && localStorage.getItem("miautrix.pwa.notifications-dismissed") !== "1");
-  });
+  const [notificationPromptOpen, setNotificationPromptOpen] = useState(false);
   const [mockExpiredDialogOpen, setMockExpiredDialogOpen] = useState(() => import.meta.env.DEV && new URLSearchParams(window.location.search).get("screen") === "28");
   const [mockQueuedToastOpen, setMockQueuedToastOpen] = useState(() => import.meta.env.DEV && new URLSearchParams(window.location.search).get("screen") === "28");
 
@@ -202,20 +201,23 @@ const AppContent: React.FC = () => {
   }, [isAuthenticated, currentUserId]);
 
   useEffect(() => {
+    if (!isAuthenticated || typeof Notification === "undefined" || Notification.permission !== "default") {
+      setNotificationPromptOpen(false);
+      return;
+    }
+    const key = notificationDismissalKey(currentUserId, currentUserEmail);
+    setNotificationPromptOpen(shouldShowNotificationPrompt(Notification.permission, localStorage.getItem(key)));
+  }, [isAuthenticated, currentUserId, currentUserEmail]);
+
+  useEffect(() => {
     if (!isAuthenticated) return;
     const checkVersion = async () => {
       try {
-        const response = await webmailClient.getSystemVersion();
         const bundleId = import.meta.env.VITE_BUILD_ID ?? "dev";
-        const apiId = response.data.git_sha;
-        setNewVersionAvailable(
-          bundleId !== "dev" &&
-            apiId !== "dev" &&
-            !(
-              apiId.toLowerCase().startsWith(bundleId.toLowerCase()) ||
-              bundleId.toLowerCase().startsWith(apiId.toLowerCase())
-            ),
-        );
+        const response = await fetch(`${import.meta.env.BASE_URL}version.json`, { cache: "no-store" });
+        if (!response.ok) return;
+        const deployed = await response.json() as { build_id?: string };
+        setNewVersionAvailable(hasNewWebmailVersion(bundleId, deployed.build_id ?? "", localStorage.getItem(dismissedVersionKey(bundleId))));
       } catch {
         // Version checks are advisory and should not interrupt webmail use.
       }
@@ -1145,8 +1147,8 @@ const AppContent: React.FC = () => {
       mobileInboxFilter={mobileInboxFilter}
       onMobileInboxFilterChange={setMobileInboxFilter}
     >
-      {notificationPromptOpen && <PwaNotificationPrompt onDismiss={() => { localStorage.setItem("miautrix.pwa.notifications-dismissed", "1"); setNotificationPromptOpen(false); }} />}
-      {(newVersionAvailable || pwa.updateWaiting || !pwa.isOnline) && <SystemNotices offline={!pwa.isOnline} updateAvailable={newVersionAvailable || pwa.updateWaiting} onReload={pwa.updateWaiting ? pwa.activateWaitingWorker : () => window.location.reload()} />}
+      {notificationPromptOpen && <PwaNotificationPrompt onDismiss={() => { localStorage.setItem(notificationDismissalKey(currentUserId, currentUserEmail), "1"); setNotificationPromptOpen(false); }} onEnable={() => { void Notification.requestPermission().finally(() => { localStorage.setItem(notificationDismissalKey(currentUserId, currentUserEmail), "1"); setNotificationPromptOpen(false); }); }} />}
+      {(newVersionAvailable || pwa.updateWaiting || !pwa.isOnline) && <SystemNotices offline={!pwa.isOnline} updateAvailable={newVersionAvailable || pwa.updateWaiting} onDismissUpdate={() => { const id = import.meta.env.VITE_BUILD_ID ?? "dev"; localStorage.setItem(dismissedVersionKey(id), id); setNewVersionAvailable(false); }} onReload={pwa.updateWaiting ? pwa.activateWaitingWorker : () => window.location.reload()} />}
       {showDeviceNotice && (
         <div className="sanitization-banner" role="status">
           <span>Conecta tus dispositivos</span>
@@ -1269,6 +1271,10 @@ const AppContent: React.FC = () => {
       )}
       {activeTab === "rules" && (
         <>
+          <section aria-label={t("settings.installApp")} className="mx-auto mb-gutter-md flex w-full max-w-4xl items-center justify-between gap-gutter-md rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest">
+            <div><h2 className="font-headline text-title-sm text-light-on-surface dark:text-dark-on-surface">{t("settings.installApp")}</h2><p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{pwa.standalone ? t("pwa.installedStatus") : t("settings.installAppHelp")}</p></div>
+            {!pwa.standalone && <PwaInstallPrompt installPrompt={pwa.installPrompt} ios={pwa.ios} showInstructions onInstall={() => void pwa.promptInstall()} onDismiss={() => undefined} />}
+          </section>
           <SieveRulesView
             initialRules={rules}
             mailboxId={selectedMailboxAccount}

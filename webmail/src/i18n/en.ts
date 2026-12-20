@@ -454,6 +454,8 @@ export const en = {
   "settings.visualTheme": "Visual theme",
   "settings.visualThemeDescription": "Switch between light, dark, or your system setting.",
   "settings.pwaNotifications": "PWA notifications",
+  "settings.installApp": "Install app",
+  "settings.installAppHelp": "Add Miautrix Mail to this device.",
   "settings.notificationsActive": "Active",
   "settings.oooFrom": "From",
   "settings.oooUntil": "Until",

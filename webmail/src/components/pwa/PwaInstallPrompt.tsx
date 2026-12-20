@@ -11,12 +11,14 @@ export function PwaInstallPrompt({
   onInstall,
   onDismiss,
   presentation = "inline",
+  showInstructions = false,
 }: {
   installPrompt: BeforeInstallPromptEvent | null;
   ios: boolean;
   onInstall: () => void;
   onDismiss: () => void;
   presentation?: "inline" | "sheet";
+  showInstructions?: boolean;
 }) {
   const { t } = useI18n();
   const Download = shellIcons.install_desktop;
@@ -26,23 +28,23 @@ export function PwaInstallPrompt({
   const CloudOff = shellIcons.cloudOff;
   const Verified = shellIcons.verified;
   const [instructionsOpen, setInstructionsOpen] = useState(false);
-  if (!installPrompt && !ios) return null;
+  if (!installPrompt && !ios && !showInstructions) return null;
 
   const card = (
     <div className={`flex flex-col text-light-on-surface dark:text-dark-on-surface ${presentation === "sheet" ? "gap-gutter-md p-gutter-sm" : "gap-gutter-lg p-gutter-md"}`}>
           <div className="mx-auto h-1 w-10 rounded-full bg-light-outline-variant" />
           <div className="flex items-center gap-gutter-md">
             <div className="flex size-14 shrink-0 items-center justify-center rounded-md bg-light-primary-container text-light-on-primary"><Verified size={30} className="text-dark-secondary" aria-hidden="true" /></div>
-            <div><h3 className="font-headline text-title-md text-light-primary">{t("pwa.installSheetTitle")}</h3><p className="font-mono text-mono-sm text-light-on-surface-variant">mail.miautrix.com · PWA</p></div>
+            <div><h3 className="font-headline text-title-md text-light-primary dark:text-dark-on-surface">{t("pwa.installSheetTitle")}</h3><p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">mail.miautrix.com · PWA</p></div>
           </div>
-          <ul className="flex flex-col gap-gutter-sm text-light-on-surface">
-            <li className="flex items-center gap-gutter-sm"><Plus size={18} className="text-light-secondary" aria-hidden="true" />{t("pwa.installBenefitHome")}</li>
-            <li className="flex items-center gap-gutter-sm"><CloudOff size={18} className="text-light-secondary" aria-hidden="true" />{t("pwa.installBenefitOffline")}</li>
-            <li className="flex items-center gap-gutter-sm"><Bell size={18} className="text-light-secondary" aria-hidden="true" />{t("pwa.installBenefitNotifications")}</li>
+          <ul className="flex flex-col gap-gutter-sm text-light-on-surface dark:text-dark-on-surface">
+            <li className="flex items-center gap-gutter-sm"><Plus size={18} className="text-light-secondary dark:text-dark-on-secondary" aria-hidden="true" />{t("pwa.installBenefitHome")}</li>
+            <li className="flex items-center gap-gutter-sm"><CloudOff size={18} className="text-light-secondary dark:text-dark-on-secondary" aria-hidden="true" />{t("pwa.installBenefitOffline")}</li>
+            <li className="flex items-center gap-gutter-sm"><Bell size={18} className="text-light-secondary dark:text-dark-on-secondary" aria-hidden="true" />{t("pwa.installBenefitNotifications")}</li>
           </ul>
           <div className="grid grid-cols-2 gap-gutter-sm">
           <Button variant="secondary" className="h-9 min-h-9 py-0" onClick={onDismiss}>{t("pwa.notNow")}</Button>
-          {ios ? (
+          {ios || !installPrompt ? (
             <Button data-pwa-install variant="secondary" className="h-9 min-h-9 py-0" onClick={() => setInstructionsOpen(true)}>{t("pwa.installInstructions")}</Button>
           ) : (
             <Button data-pwa-install className="h-9 min-h-9 py-0" onClick={onInstall}><Download size={16} aria-hidden="true" />{t("pwa.install")}</Button>

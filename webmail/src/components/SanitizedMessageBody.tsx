@@ -25,8 +25,8 @@ export const SanitizedMessageBody: React.FC<SanitizedMessageBodyProps> = ({
   const csp = allowRemoteImages
     ? "default-src 'none'; img-src data: cid: https: http:; style-src 'unsafe-inline'"
     : "default-src 'none'; img-src data:; style-src 'unsafe-inline'";
-  const canvasBackground = darkTheme ? "#102034" : "#ffffff";
-  const canvasText = darkTheme ? "#d3e4fe" : "#0b1c30";
+  const canvasBackground = "#ffffff";
+  const canvasText = "#0b1c30";
   const srcDoc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>html,body{margin:0;padding:0;overflow-wrap:anywhere;background-color:${canvasBackground};color:${canvasText};font:15px/23px Manrope,sans-serif}p{margin:0 0 12px}img{max-width:100%;height:auto}@media(max-width:600px){html,body{font-size:14px;line-height:21px}p{margin-bottom:10px}}</style></head><body>${cleanHtml}</body></html>`;
 
   const handleFrameLoad = useCallback(() => {
@@ -69,7 +69,7 @@ export const SanitizedMessageBody: React.FC<SanitizedMessageBodyProps> = ({
         srcDoc={srcDoc}
         onLoad={handleFrameLoad}
         data-testid="sanitized-email-body"
-        className={beforeBody ? "mt-gutter-lg" : undefined}
+        className={`${beforeBody ? "mt-gutter-lg" : ""} ${darkTheme ? "rounded-lg border border-dark-outline-variant bg-white p-2" : ""}`}
         style={{ display: 'block', width: '100%', border: 0, minHeight: '1px' }}
       />
     </div>
