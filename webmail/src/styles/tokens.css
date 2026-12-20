@@ -1,8 +1,10 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
-@custom-variant md (@media (min-width: 768px) and (min-height: 501px));
-@custom-variant max-md (@media (width < 768px) or (height <= 500px));
+@custom-variant compact (@media (width <= 767px) or ((height <= 500px) and (orientation: landscape)));
+@custom-variant desk (@media (width >= 768px) and ((height > 500px) or (orientation: portrait)));
+@custom-variant wide-desk (@media (width >= 1024px) and ((height > 500px) or (orientation: portrait)));
+@custom-variant extra-desk (@media (width >= 1280px) and ((height > 500px) or (orientation: portrait)));
 
 @theme {
   --color-light-primary: #000f22;

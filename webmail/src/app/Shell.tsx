@@ -1,10 +1,11 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { InboxFoldersSidebarProps } from "../components/mail/InboxFoldersSidebar";
 import type { BeforeInstallPromptEvent } from "../pwa/types";
 import { BottomNav } from "./shell/BottomNav";
 import { MobileDrawer } from "./shell/MobileDrawer";
 import { Sidebar } from "./shell/Sidebar";
 import { TopBar, type ShellTab } from "./shell/TopBar";
+import { useCompactLayout } from "./useCompactLayout";
 
 type FolderSidebarProps = Omit<
   InboxFoldersSidebarProps,
@@ -63,14 +64,8 @@ export function Shell({
   pwa: PwaState;
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 767 || window.innerHeight <= 500);
+  const isMobile = useCompactLayout();
   const hideMobileMailChrome = activeTab === "inbox" && mobileMailOverlayOpen;
-
-  useEffect(() => {
-    const update = () => setIsMobile(window.innerWidth <= 767 || window.innerHeight <= 500);
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, []);
 
   const navigate = (tab: ShellTab) => {
     onNavigate(tab);
@@ -134,7 +129,7 @@ export function Shell({
             flaggedCount={flaggedVirtualCount}
           />
         )}
-        <main className={`min-h-0 min-w-0 flex-1 overflow-hidden ${hideMobileMailChrome ? "pb-0" : "pb-16 md:pb-0"}`}>
+        <main className={`min-h-0 min-w-0 flex-1 overflow-hidden ${hideMobileMailChrome ? "pb-0" : "pb-16 desk:pb-0"}`}>
           {children}
         </main>
       </div>

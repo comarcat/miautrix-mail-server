@@ -12,8 +12,8 @@ interface Props {
 export function ComposeIdentityHeader({ accounts, identities, selectedAddress, signatureId, signatures, onIdentity, onSignature }: Props) {
   const { t } = useI18n();
   const selectedIdentityValue = accounts.find((account) => account.address === selectedAddress)?.id ?? selectedAddress;
-  return <div className="px-gutter-lg py-[10px] border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low grid grid-cols-1 md:grid-cols-[1fr_auto] items-center gap-gutter-md">
-    <label className="grid grid-cols-[56px_minmax(0,1fr)] md:grid-cols-[56px_minmax(0,1fr)] items-center gap-gutter-md"><span className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('compose.from')}:</span>
+  return <div className="px-gutter-lg py-[10px] border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low grid grid-cols-1 desk:grid-cols-[1fr_auto] items-center gap-gutter-md">
+    <label className="grid grid-cols-[56px_minmax(0,1fr)] desk:grid-cols-[56px_minmax(0,1fr)] items-center gap-gutter-md"><span className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('compose.from')}:</span>
       <Select className="h-8 min-h-0 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container px-gutter-md py-0 font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface focus:border-light-primary dark:focus:border-dark-primary" aria-label={t('compose.from')} value={selectedIdentityValue} onChange={(event) => onIdentity(event.target.value)}>
         {accounts.map((account) => <option key={account.id} value={account.id}>
           {account.name && account.name !== account.address ? `${account.name} <${account.address}>` : account.address}

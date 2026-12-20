@@ -9,7 +9,7 @@ import { InboxFoldersSidebar } from "./mail/InboxFoldersSidebar";
 import { BulkMoveDialog } from "./mail/BulkMoveDialog";
 import { ReadingPane } from "./mail/ReadingPane";
 import { InboxLayout } from "./mail/InboxLayout";
-import { LIST_WIDTH_DEFAULT, LIST_WIDTH_MIN, maxListWidth } from "./mail/helpers";
+import { LIST_WIDTH_MIN } from "./mail/helpers";
 import { useInboxController } from "./mail/useInboxController";
 import { InboxActionMenus } from "./mail/InboxActionMenus";
 import { useEffect } from "react";
@@ -34,11 +34,11 @@ export const InboxView: React.FC<InboxViewProps> = (props) => {
     setBulkMoveOpen, page, selectedMessageId, setSelectedMessageId,
     setContextMenu, groupByFlag, setGroupByFlag,
     showInfoDialog, longPressTimer,
-    suppressNextRowClick, listWidth, setListWidth, isResizingList,
+    suppressNextRowClick, listWidth, isResizingList,
     selectedIds, setSelectedIds, clearSelection, toggleSelectAllVisible,
     handleCheckboxClick, filteredMessages, currentFolder,
     unreadCount, groupedMessages,
-    handleResizerPointerDown, handleResizerPointerMove,
+    handleResizerPointerDown, handleResizerPointerMove, onListContainerWidthChange, resetListWidth, listWidthMax,
     handleResizerPointerUp, handleResizerKeyDown,
     allVisibleSelected, handleBulkMarkRead, handleBulkMove,
     moveDisplayedToFolder, requestToolbarDelete, openFlagMenu,
@@ -48,9 +48,9 @@ export const InboxView: React.FC<InboxViewProps> = (props) => {
   useEffect(() => { onMobileChromeVisibilityChange?.(mobileReadingOpen || selectedIds.length > 0); }, [mobileReadingOpen, selectedIds.length, onMobileChromeVisibilityChange]);
   return (
     <div className={`flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-light-surface font-body dark:bg-dark-surface ${isResizingList ? "select-none" : ""}`}>
-      {selectedIds.length > 0 && <header className="sticky top-0 z-20 flex shrink-0 flex-col gap-gutter-xs bg-light-primary-container px-gutter-md py-gutter-sm text-light-on-primary dark:bg-dark-primary-container dark:text-dark-primary md:hidden"><div className="flex min-h-9 items-center justify-between gap-gutter-sm"><div className="flex items-center gap-gutter-sm"><button type="button" aria-label={t("common.clear")} onClick={clearSelection} className="inline-flex h-9 w-9 items-center justify-center rounded hover:bg-light-primary"><icons.close size={19}/></button><h1 className="font-headline text-title-md tabular-nums">{t("mail.selectedCount", { count: selectedIds.length })}</h1></div><button type="button" onClick={toggleSelectAllVisible} className="rounded bg-light-primary px-gutter-sm py-gutter-xs font-label text-label-md text-light-on-primary">{t("mail.selectAll")}</button></div><nav className="grid h-16 grid-cols-5 gap-gutter-xs border-t border-light-on-primary-container/30 pt-gutter-xs text-center" role="toolbar" aria-label={t("mail.bulkActions")}><button type="button" disabled={!canWriteCurrentMailbox} onClick={() => void Promise.all(selectedIds.map((id) => onArchiveSelected(id))).then(clearSelection)} className="flex flex-col items-center justify-center gap-0.5 font-label text-label-sm"><mailActions.archive size={18}/>{t("mail.archive")}</button><button type="button" aria-label={t("mail.moveToFolder")} disabled={!canWriteCurrentMailbox} onClick={() => setBulkMoveOpen(true)} className="flex flex-col items-center justify-center gap-0.5 rounded bg-light-secondary font-label text-label-sm text-light-on-secondary"><mailActions.move size={18}/>{t("mail.moveShort")}</button><button type="button" disabled={!canWriteCurrentMailbox} onClick={() => handleBulkMarkRead(true)} className="flex flex-col items-center justify-center gap-0.5 font-label text-label-sm"><mailActions.markRead size={18}/>{t("mail.markReadShort")}</button><button type="button" disabled={!canWriteCurrentMailbox} onClick={() => openFlagMenu(selectedIds)} className="flex flex-col items-center justify-center gap-0.5 font-label text-label-sm"><mailActions.flag size={18}/>{t("mail.flag")}</button><button type="button" disabled={!canWriteCurrentMailbox} onClick={requestToolbarDelete} className="flex flex-col items-center justify-center gap-0.5 font-label text-label-sm"><mailActions.delete size={18}/>{t("common.delete")}</button></nav></header>}
+      {selectedIds.length > 0 && <header className="sticky top-0 z-20 flex shrink-0 flex-col gap-gutter-xs bg-light-primary-container px-gutter-md py-gutter-sm text-light-on-primary dark:bg-dark-primary-container dark:text-dark-primary desk:hidden"><div className="flex min-h-9 items-center justify-between gap-gutter-sm"><div className="flex items-center gap-gutter-sm"><button type="button" aria-label={t("common.clear")} onClick={clearSelection} className="inline-flex h-9 w-9 items-center justify-center rounded hover:bg-light-primary"><icons.close size={19}/></button><h1 className="font-headline text-title-md tabular-nums">{t("mail.selectedCount", { count: selectedIds.length })}</h1></div><button type="button" onClick={toggleSelectAllVisible} className="rounded bg-light-primary px-gutter-sm py-gutter-xs font-label text-label-md text-light-on-primary">{t("mail.selectAll")}</button></div><nav className="grid h-16 grid-cols-5 gap-gutter-xs border-t border-light-on-primary-container/30 pt-gutter-xs text-center" role="toolbar" aria-label={t("mail.bulkActions")}><button type="button" disabled={!canWriteCurrentMailbox} onClick={() => void Promise.all(selectedIds.map((id) => onArchiveSelected(id))).then(clearSelection)} className="flex flex-col items-center justify-center gap-0.5 font-label text-label-sm"><mailActions.archive size={18}/>{t("mail.archive")}</button><button type="button" aria-label={t("mail.moveToFolder")} disabled={!canWriteCurrentMailbox} onClick={() => setBulkMoveOpen(true)} className="flex flex-col items-center justify-center gap-0.5 rounded bg-light-secondary font-label text-label-sm text-light-on-secondary"><mailActions.move size={18}/>{t("mail.moveShort")}</button><button type="button" disabled={!canWriteCurrentMailbox} onClick={() => handleBulkMarkRead(true)} className="flex flex-col items-center justify-center gap-0.5 font-label text-label-sm"><mailActions.markRead size={18}/>{t("mail.markReadShort")}</button><button type="button" disabled={!canWriteCurrentMailbox} onClick={() => openFlagMenu(selectedIds)} className="flex flex-col items-center justify-center gap-0.5 font-label text-label-sm"><mailActions.flag size={18}/>{t("mail.flag")}</button><button type="button" disabled={!canWriteCurrentMailbox} onClick={requestToolbarDelete} className="flex flex-col items-center justify-center gap-0.5 font-label text-label-sm"><mailActions.delete size={18}/>{t("common.delete")}</button></nav></header>}
       {/* 3-Column Layout: Folders Sidebar -> Message List -> Reading Pane */}
-      <InboxLayout listWidth={listWidth} className={mobileReadingOpen ? "max-md:[&>aside]:hidden max-md:[&>section]:hidden" : ""}>
+      <InboxLayout listWidth={listWidth} onContainerWidthChange={onListContainerWidthChange} className={mobileReadingOpen ? "compact:[&>aside]:hidden compact:[&>section]:hidden" : ""}>
         {/* Left Sidebar */}
         {!hideFoldersSidebar && <InboxFoldersSidebar
           mailboxes={mailboxes}
@@ -59,7 +59,7 @@ export const InboxView: React.FC<InboxViewProps> = (props) => {
           currentFolderId={currentFolderId}
           canWriteCurrentMailbox={canWriteCurrentMailbox}
           canManagePersonalFolders={canManagePersonalFolders}
-          className={folderDrawerOpen ? "!fixed !inset-y-0 !left-0 !z-40 !block !w-[min(300px,84vw)] !translate-x-0 shadow-xl" : "max-md:hidden"}
+          className={folderDrawerOpen ? "!fixed !inset-y-0 !left-0 !z-40 !block !w-[min(300px,84vw)] !translate-x-0 shadow-xl" : "compact:hidden"}
           folderError={folderError}
           quotaUsedBytes={quotaUsedBytes}
           quotaBytes={quotaBytes}
@@ -71,7 +71,7 @@ export const InboxView: React.FC<InboxViewProps> = (props) => {
           onDeleteFolderWithConfirm={deleteFolderWithConfirm}
           showInfoDialog={showInfoDialog}
         />}
-        {!hideFoldersSidebar && folderDrawerOpen && <button type="button" className="fixed inset-0 z-30 bg-light-primary/40 md:hidden" aria-label={t("mail.closeFolders")} onClick={() => setFolderDrawerOpen(false)} />}
+        {!hideFoldersSidebar && folderDrawerOpen && <button type="button" className="fixed inset-0 z-30 bg-light-primary/40 desk:hidden" aria-label={t("mail.closeFolders")} onClick={() => setFolderDrawerOpen(false)} />}
 
         {/* Center Message List */}
         <MessageList style={{ width: listWidth, flex: `0 0 ${listWidth}px` }}>
@@ -128,20 +128,20 @@ export const InboxView: React.FC<InboxViewProps> = (props) => {
 
         {/* Splitter: drag to resize the message list column. */}
         <div
-          className="hidden w-1 cursor-col-resize bg-transparent hover:bg-light-secondary/40 md:block"
+          className="hidden w-1 cursor-col-resize bg-transparent hover:bg-light-secondary/40 desk:block"
           role="separator"
           aria-orientation="vertical"
           aria-label={t("mail.resizeMessageList")}
           aria-valuenow={listWidth}
           aria-valuemin={LIST_WIDTH_MIN}
-          aria-valuemax={maxListWidth()}
+          aria-valuemax={listWidthMax}
           tabIndex={0}
           title={t("mail.resizeMessageListHint")}
           onPointerDown={handleResizerPointerDown}
           onPointerMove={handleResizerPointerMove}
           onPointerUp={handleResizerPointerUp}
           onPointerCancel={handleResizerPointerUp}
-          onDoubleClick={() => setListWidth(LIST_WIDTH_DEFAULT)}
+          onDoubleClick={resetListWidth}
           onKeyDown={handleResizerKeyDown}
         />
 

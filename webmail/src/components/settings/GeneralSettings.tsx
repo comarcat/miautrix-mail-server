@@ -20,7 +20,7 @@ export function GeneralSettings({ language, setLanguage, theme, setTheme, refres
   const { t } = useI18n();
   const GlyphDrag = shellIcons.drag_indicator;
   return <>
-    <main className="hidden bg-light-surface-container-lowest pt-gutter-xl md:block">
+    <main className="hidden bg-light-surface-container-lowest pt-gutter-xl desk:block">
     <div className="flex w-full max-w-[768px] flex-col gap-gutter-xl">
       <section className="flex flex-col gap-gutter-md">
         <div><h1 className="m-0 font-headline text-headline-md text-light-primary">{t("settings.generalLanguage")}</h1><p className="font-body text-body-md text-light-on-surface-variant">{t("settings.generalDescription")}</p></div>

@@ -12,6 +12,7 @@ import { ComposeEditor } from './compose/ComposeEditor';
 import { ComposeImageTools } from './compose/ComposeImageTools';
 import { useComposerDraft } from './compose/useComposerDraft';
 import { composeIcons } from './ui/icons';
+import { useCompactLayout } from '../app/useCompactLayout';
 
 interface ComposerAccount { id: string; mailboxId?: string; address: string; name?: string }
 export interface ComposeInitialState {
@@ -50,12 +51,11 @@ const signatureHtml = (signature?: MailSignature | null) => {
 const stripSignature = (html: string) => { const el = document.createElement('div'); el.innerHTML = html; el.querySelectorAll('[data-miautrix-signature="true"]').forEach((n) => n.remove()); return el.innerHTML; };
 const signatureBlocks = (html: string) => { const root = document.createElement('div'); root.innerHTML = html; return [...root.querySelectorAll('[data-miautrix-signature="true"]')].map((node) => { node.removeAttribute('class'); node.removeAttribute('style'); return node.outerHTML; }).join(''); };
 const cleanSignaturePresentation = (html: string) => { const root = document.createElement('div'); root.innerHTML = html; root.querySelectorAll('[data-miautrix-signature="true"]').forEach((node) => { node.removeAttribute('class'); node.removeAttribute('style'); }); return root.innerHTML; };
-const styleSignatureInEditor = (editor: HTMLDivElement | null) => {
+const styleSignatureInEditor = (editor: HTMLDivElement | null, isCompact: boolean) => {
   if (!editor) return;
   const blocks = [...editor.querySelectorAll<HTMLElement>('[data-miautrix-signature="true"]')];
   blocks.forEach((block, index) => {
-    const isMobile = window.matchMedia?.('(max-width: 767px)').matches ?? window.innerWidth < 768;
-    block.style.display = index < blocks.length - 1 || isMobile ? 'none' : '';
+    block.style.display = index < blocks.length - 1 || isCompact ? 'none' : '';
     if (index === blocks.length - 1) {
       block.style.borderTop = '1px solid var(--outline-variant, #c4c6ce)';
       block.style.paddingTop = '12px';
@@ -75,6 +75,7 @@ const insertSignatureBeforeQuote = (html: string, signature?: MailSignature | nu
 
 export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAccountId, initialState, contacts = [], onDiscardClick, onSendClick, onSent }) => {
   const { t } = useI18n();
+  const isCompact = useCompactLayout();
   const initialFromId = initialState?.fromAddress
     ? accounts.find((account) => account.address.toLowerCase() === initialState.fromAddress?.toLowerCase())?.id
       ?? defaultAccountId
@@ -126,9 +127,9 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
     setBodyHtml(safeHtml);
     if (bodyRef.current) {
       bodyRef.current.innerHTML = safeHtml;
-      styleSignatureInEditor(bodyRef.current);
+      styleSignatureInEditor(bodyRef.current, isCompact);
     }
-  }, []);
+  }, [isCompact]);
   const finalHtml = useCallback(() => cleanSignaturePresentation(insertSignatureBeforeQuote(currentHtml(), selectedSignature)), [currentHtml, selectedSignature]);
   const currentRecipientValue = () => contactPickerTarget === 'cc' ? cc : contactPickerTarget === 'bcc' ? bcc : to;
   const applyContactSelection = (emails: string[]) => {
@@ -167,11 +168,11 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
     setEditorHtml(insertSignatureBeforeQuote(cleanBody, selectedSignature));
   }, [signatureEdited, currentHtml, selectedSignature, signatureId, signatures.length, selectedAccount?.id, fromAddress, setEditorHtml]);
   useEffect(() => {
-    const updateSignaturePresentation = () => styleSignatureInEditor(bodyRef.current);
+    const updateSignaturePresentation = () => styleSignatureInEditor(bodyRef.current, isCompact);
     updateSignaturePresentation();
     window.addEventListener('resize', updateSignaturePresentation);
     return () => window.removeEventListener('resize', updateSignaturePresentation);
-  }, [bodyHtml]);
+  }, [bodyHtml, isCompact]);
 
   const saveDraft = useCallback(async () => {
     if (!selectedAccount) return null;
@@ -487,33 +488,33 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
     commitBodyHtml();
   };
   const subjectField = <div className="px-gutter-lg py-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center gap-gutter-md">
-    <label htmlFor="subject-input" className="hidden md:block w-14 shrink-0 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('compose.subject')}:</label>
+    <label htmlFor="subject-input" className="hidden desk:block w-14 shrink-0 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t('compose.subject')}:</label>
     <input id="subject-input" type="text" aria-label={t('compose.subject')} value={subject} placeholder={t('compose.subject')} className="w-full bg-transparent border-none p-0 font-headline text-title-md font-semibold text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant focus:ring-0" onChange={(event) => { dirtyRef.current = true; setSubject(event.target.value); }} />
   </div>;
-  return <div className={`h-dvh md:h-auto min-h-dvh md:min-h-screen overflow-hidden flex flex-col bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased ${dragClass}`}
+  return <div className={`h-dvh desk:h-auto min-h-dvh desk:min-h-screen overflow-hidden flex flex-col bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased ${dragClass}`}
     onDragOver={(event) => { event.preventDefault(); setDraggingFiles(true); }}
     onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDraggingFiles(false); }}
     onDrop={(event) => { event.preventDefault(); setDraggingFiles(false); pickFiles(event.dataTransfer.files); }}>
-    <header className="sticky top-0 z-20 h-14 shrink-0 px-gutter-md md:px-gutter-lg border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest flex items-center justify-between gap-gutter-sm md:gap-gutter-lg">
-      <div className="flex items-center gap-gutter-sm md:gap-gutter-md">
-        <button type="button" onClick={() => void handleSaveDraftAndClose()} aria-label={t('compose.close')} className="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant hover:bg-light-surface-container"><BackIcon className="hidden md:block w-5 h-5" aria-hidden="true" /><CloseIcon className="md:hidden w-5 h-5" aria-hidden="true" /></button>
-        <div className="flex items-center gap-gutter-sm"><h1 className="m-0 font-headline text-title-md text-light-primary dark:text-dark-primary whitespace-nowrap">{t('nav.newMessage')}</h1><span role="status" className="hidden md:inline-flex font-label text-label-sm px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant">{status}</span></div>
+    <header className="sticky top-0 z-20 h-14 shrink-0 px-gutter-md desk:px-gutter-lg border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest flex items-center justify-between gap-gutter-sm desk:gap-gutter-lg">
+      <div className="flex items-center gap-gutter-sm desk:gap-gutter-md">
+        <button type="button" onClick={() => void handleSaveDraftAndClose()} aria-label={t('compose.close')} className="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant hover:bg-light-surface-container"><BackIcon className="hidden desk:block w-5 h-5" aria-hidden="true" /><CloseIcon className="desk:hidden w-5 h-5" aria-hidden="true" /></button>
+        <div className="flex items-center gap-gutter-sm"><h1 className="m-0 font-headline text-title-md text-light-primary dark:text-dark-primary whitespace-nowrap">{t('nav.newMessage')}</h1><span role="status" className="hidden desk:inline-flex font-label text-label-sm px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant">{status}</span></div>
       </div>
-      <div className="flex items-center gap-gutter-xs md:gap-gutter-sm">
-        <button type="button" aria-label={t('compose.discard')} title={t('compose.discard')} onClick={() => setDiscardOpen(true)} className="inline-flex items-center justify-center w-9 h-9 md:w-auto md:h-auto md:gap-gutter-xs md:px-gutter-md md:py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-error font-label text-label-md hover:bg-light-error-container"><DeleteIcon className="w-4 h-4" aria-hidden="true" /><span className="hidden md:inline">{t('compose.discard')}</span></button>
-        <button type="button" aria-label={t('compose.saveDraft')} title={t('compose.saveDraft')} disabled={isUploadingAttachments} onClick={() => void handleSaveDraftAndClose().catch((error) => setStatus(t('compose.draftSaveFailed', { error: error.message })))} className="inline-flex items-center justify-center w-9 h-9 md:w-auto md:h-auto md:gap-gutter-xs md:px-gutter-md md:py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-md hover:bg-light-surface-container-low"><SaveIcon className="w-4 h-4" aria-hidden="true" /><span className="hidden md:inline">{t('compose.saveDraft')}</span></button>
-        <button type="button" aria-label={t('compose.attach')} title={t('compose.attach')} onClick={() => fileInputRef.current?.click()} className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant"><AttachIcon className="w-5 h-5" aria-hidden="true" /></button>
-        <button type="button" aria-label={t('compose.sendMessage')} onClick={() => void handleSend()} className="inline-flex items-center gap-gutter-xs md:gap-gutter-sm px-gutter-md md:px-gutter-lg py-gutter-xs md:py-gutter-sm rounded bg-light-secondary text-light-on-secondary font-label text-label-md md:text-label-lg hover:opacity-90"><SendIcon className="w-4 h-4 md:w-5 md:h-5" aria-hidden="true" /><span className="md:hidden">{t('compose.send')}</span><span className="hidden md:inline">{t('compose.sendMessage')}</span></button>
+      <div className="flex items-center gap-gutter-xs desk:gap-gutter-sm">
+        <button type="button" aria-label={t('compose.discard')} title={t('compose.discard')} onClick={() => setDiscardOpen(true)} className="inline-flex items-center justify-center w-9 h-9 desk:w-auto desk:h-auto desk:gap-gutter-xs desk:px-gutter-md desk:py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-error font-label text-label-md hover:bg-light-error-container"><DeleteIcon className="w-4 h-4" aria-hidden="true" /><span className="hidden desk:inline">{t('compose.discard')}</span></button>
+        <button type="button" aria-label={t('compose.saveDraft')} title={t('compose.saveDraft')} disabled={isUploadingAttachments} onClick={() => void handleSaveDraftAndClose().catch((error) => setStatus(t('compose.draftSaveFailed', { error: error.message })))} className="inline-flex items-center justify-center w-9 h-9 desk:w-auto desk:h-auto desk:gap-gutter-xs desk:px-gutter-md desk:py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-md hover:bg-light-surface-container-low"><SaveIcon className="w-4 h-4" aria-hidden="true" /><span className="hidden desk:inline">{t('compose.saveDraft')}</span></button>
+        <button type="button" aria-label={t('compose.attach')} title={t('compose.attach')} onClick={() => fileInputRef.current?.click()} className="desk:hidden inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant"><AttachIcon className="w-5 h-5" aria-hidden="true" /></button>
+        <button type="button" aria-label={t('compose.sendMessage')} onClick={() => void handleSend()} className="inline-flex items-center gap-gutter-xs desk:gap-gutter-sm px-gutter-md desk:px-gutter-lg py-gutter-xs desk:py-gutter-sm rounded bg-light-secondary text-light-on-secondary font-label text-label-md desk:text-label-lg hover:opacity-90"><SendIcon className="w-4 h-4 desk:w-5 desk:h-5" aria-hidden="true" /><span className="desk:hidden">{t('compose.send')}</span><span className="hidden desk:inline">{t('compose.sendMessage')}</span></button>
       </div>
     </header>
-    <main className="flex-1 py-0 md:py-gutter-xl px-0 md:px-gutter-lg flex flex-col md:flex-row md:justify-center min-h-0 overflow-auto">
-      <div className="w-full flex-1 md:flex-initial md:max-w-[992px] mx-auto self-stretch md:self-start md:-translate-x-12 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border-0 md:border border-light-outline-variant dark:border-dark-outline-variant rounded-none md:rounded-lg overflow-hidden flex flex-col">
-        <div className="hidden md:block"><ComposeIdentityHeader accounts={accounts} identities={identities} defaultAccountId={defaultAccountId} selectedAddress={fromAddress} signatureId={signatureId} signatures={signatures} signatureByIdentity={signatureByIdentity} onIdentity={switchIdentity} onSignature={(value) => { dirtyRef.current = true; setSignatureId(value); setSignatureByIdentity((current) => ({ ...current, [fromAddress]: value })); }} /></div>
-        <button type="button" className="md:hidden px-gutter-lg py-gutter-xs border-b border-light-outline-variant flex items-center gap-gutter-sm text-left" onClick={() => setIdentityDialogOpen(true)}><span className="w-12 font-label text-label-md text-light-on-surface-variant">{t('compose.from')}</span><span className="flex-1 font-mono text-mono-sm text-light-on-surface truncate">{fromAddress}</span><span className="text-light-on-surface-variant" aria-hidden="true">⌄</span></button>
+    <main className="flex-1 py-0 desk:py-gutter-xl px-0 desk:px-gutter-lg flex flex-col desk:flex-row desk:justify-center min-h-0 overflow-auto">
+      <div className="w-full flex-1 desk:flex-initial desk:max-w-[992px] mx-auto self-stretch desk:self-start desk:-translate-x-12 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border-0 desk:border border-light-outline-variant dark:border-dark-outline-variant rounded-none desk:rounded-lg overflow-hidden flex flex-col">
+        <div className="hidden desk:block"><ComposeIdentityHeader accounts={accounts} identities={identities} defaultAccountId={defaultAccountId} selectedAddress={fromAddress} signatureId={signatureId} signatures={signatures} signatureByIdentity={signatureByIdentity} onIdentity={switchIdentity} onSignature={(value) => { dirtyRef.current = true; setSignatureId(value); setSignatureByIdentity((current) => ({ ...current, [fromAddress]: value })); }} /></div>
+        <button type="button" className="desk:hidden px-gutter-lg py-gutter-xs border-b border-light-outline-variant flex items-center gap-gutter-sm text-left" onClick={() => setIdentityDialogOpen(true)}><span className="w-12 font-label text-label-md text-light-on-surface-variant">{t('compose.from')}</span><span className="flex-1 font-mono text-mono-sm text-light-on-surface truncate">{fromAddress}</span><span className="text-light-on-surface-variant" aria-hidden="true">⌄</span></button>
         <ComposeRecipients contacts={contacts} to={to} cc={cc} bcc={bcc} showCc={showCc} showBcc={showBcc} onTo={setTo} onCc={setCc} onBcc={setBcc} onCcToggle={() => setShowCc((value) => !value)} onBccToggle={() => setShowBcc((value) => !value)} onContacts={setContactPickerTarget} markDirty={() => { dirtyRef.current = true; }} labels={{ to: t('compose.recipientTo'), cc: t('compose.recipientCc'), bcc: t('compose.recipientBcc'), subject: t('compose.subject'), contacts: t('compose.contacts'), recipientsPlaceholder: t('compose.recipientsPlaceholder'), ccBcc: t('compose.ccBcc'), hideCc: t('compose.hideCc'), hideBcc: t('compose.hideBcc') }} />
         {subjectField}
-        <div className="hidden md:flex px-gutter-lg py-gutter-sm border-b border-light-outline-variant bg-light-surface-container-low items-center justify-between gap-gutter-md"><div className="flex items-center gap-gutter-xs">{formatting.map((item, i) => <React.Fragment key={item.icon}>{(i === 3 || i === 5) && <div className="h-4 w-px bg-light-outline-variant mx-gutter-xs" />}{renderFormatButton(item)}</React.Fragment>)}</div><button type="button" aria-pressed={plainMode} onClick={() => { setEditorHtml(textToHtml(htmlToText(currentHtml()))); setPlainMode((value) => !value); dirtyRef.current = true; }} className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm text-light-on-surface-variant"><NotesIcon className="w-4 h-4" aria-hidden="true" />{plainMode ? t('compose.richText') : t('compose.plainText')}</button></div>
-        <div className="flex-1 min-h-[240px] md:min-h-[280px] flex flex-col justify-between">
+        <div className="hidden desk:flex px-gutter-lg py-gutter-sm border-b border-light-outline-variant bg-light-surface-container-low items-center justify-between gap-gutter-md"><div className="flex items-center gap-gutter-xs">{formatting.map((item, i) => <React.Fragment key={item.icon}>{(i === 3 || i === 5) && <div className="h-4 w-px bg-light-outline-variant mx-gutter-xs" />}{renderFormatButton(item)}</React.Fragment>)}</div><button type="button" aria-pressed={plainMode} onClick={() => { setEditorHtml(textToHtml(htmlToText(currentHtml()))); setPlainMode((value) => !value); dirtyRef.current = true; }} className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm text-light-on-surface-variant"><NotesIcon className="w-4 h-4" aria-hidden="true" />{plainMode ? t('compose.richText') : t('compose.plainText')}</button></div>
+        <div className="flex-1 min-h-[240px] desk:min-h-[280px] flex flex-col justify-between">
           <ComposeEditor editorRef={bodyRef} wrapRef={editorWrapRef} plainMode={plainMode} placeholder={t('compose.typeBody')} initialHtml={DOMPurify.sanitize(initialState?.bodyHtml ?? textToHtml(initialState?.body ?? ''))} onInput={() => { dirtyRef.current = true; setSignatureEdited(signatureBlocks(currentHtml()) !== signatureBlocks(signatureHtml(selectedSignature))); setBodyHtml(currentHtml()); }} onContextMenu={handleEditorContextMenu}>
             <ComposeImageTools open={!!contextMenu} value={imageWidthPercentInput} error={imageWidthPercentError} onChange={handleImagePercentChange} onApply={applyContextMenuWidth} onAuto={resetImageWidth} onClose={() => setContextMenu(null)} />
           </ComposeEditor>
@@ -521,7 +522,7 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
         <ComposeAttachments {...attachmentProps} showDropzone dropzoneLabel={t('compose.dropFiles')} selectFilesLabel={t('compose.selectFiles')} limitLabel={t('compose.attachmentLimit')} onChooseFiles={() => fileInputRef.current?.click()} />
       </div>
     </main>
-    <footer className="md:hidden sticky bottom-0 px-gutter-md py-gutter-sm border-t border-light-outline-variant bg-light-surface-container-low flex items-center justify-between gap-gutter-sm">
+    <footer className="desk:hidden sticky bottom-0 px-gutter-md py-gutter-sm border-t border-light-outline-variant bg-light-surface-container-low flex items-center justify-between gap-gutter-sm">
       <div className="flex items-center gap-gutter-xs">{[formatting[0], formatting[1], formatting[3], formatting[5], formatting[6]].map((item) => renderFormatButton(item, true))}</div>
       <button type="button" aria-pressed={plainMode} aria-label={plainMode ? t('compose.richText') : t('compose.plainText')} title={plainMode ? t('compose.richText') : t('compose.plainText')} onClick={() => { setEditorHtml(textToHtml(htmlToText(currentHtml()))); setPlainMode((value) => !value); dirtyRef.current = true; }} className="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface"><NotesIcon className="w-5 h-5" aria-hidden="true" /></button>
       <span role="status" className="max-w-32 truncate font-label text-label-sm text-light-on-surface-variant">{status}</span>

@@ -12,7 +12,7 @@ const items = [
 const navClassName = [
   "fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-4",
   "border-t border-light-outline-variant bg-light-surface-container-lowest",
-  "dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest md:hidden",
+  "dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest desk:hidden",
 ].join(" ");
 
 const composeClassName = [
@@ -20,7 +20,7 @@ const composeClassName = [
   "rounded-lg bg-light-secondary px-gutter-lg py-gutter-md font-label",
   "text-label-lg text-light-on-secondary shadow-lg transition-opacity",
   "duration-state-change hover:opacity-90 dark:bg-dark-secondary",
-  "dark:text-dark-on-secondary md:hidden",
+  "dark:text-dark-on-secondary desk:hidden",
 ].join(" ");
 
 export function BottomNav({

@@ -3,6 +3,7 @@ import { CalendarDays, CheckCircle2, Clock3, HelpCircle, MapPin, Pencil, Send, T
 import type { CalendarEvent } from '../types';
 import { Button, Dialog } from './ui';
 import { useI18n } from '../i18n';
+import { useCompactLayout } from '../app/useCompactLayout';
 
 interface CalendarEventDialogProps {
   event: CalendarEvent;
@@ -24,11 +25,12 @@ export const CalendarEventDialog: React.FC<CalendarEventDialogProps> = ({
   onResend, onAcceptProposal, onDeclineProposal, onOpenRsvp, anchorRect,
 }) => {
   const { t, language } = useI18n();
+  const isCompact = useCompactLayout();
   const locale = language === 'es' ? 'es-ES' : 'en-US';
   const organizer = event.isOwn !== false;
   const myAttendee = event.attendees?.find((attendee) => attendee.email.toLowerCase() === currentUserEmail.toLowerCase());
   const date = new Date(event.startTime);
-  const popover = anchorRect && window.innerWidth >= 768;
+  const popover = anchorRect && !isCompact;
   const popoverPosition: React.CSSProperties | undefined = popover ? {
     position: 'fixed',
     top: Math.max(8, Math.min(anchorRect.bottom + 33, window.innerHeight - 488)),

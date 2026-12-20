@@ -130,10 +130,10 @@ export async function hydrateMessageDetail(message: EmailMessage) {
     .catch(() => message);
 }
 
-export function maxListWidth() {
+export function maxListWidth(containerWidth = typeof window === "undefined" ? 1024 : window.innerWidth) {
   return Math.max(
     LIST_WIDTH_MIN,
-    Math.min(900, Math.round(window.innerWidth * 0.7)),
+    Math.min(900, Math.floor(containerWidth - 424)),
   );
 }
 

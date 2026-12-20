@@ -52,7 +52,7 @@ export function Sidebar({
   return (
     <aside
       role="presentation"
-      className={`${mobile ? "fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] shadow-xl" : "hidden w-[260px] shrink-0 border-r md:flex"} min-h-0 flex-col gap-gutter-lg overflow-y-auto border-light-outline-variant bg-light-surface-container-low p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low`}
+      className={`${mobile ? "fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] shadow-xl" : "hidden w-[260px] shrink-0 border-r desk:flex"} min-h-0 flex-col gap-gutter-lg overflow-y-auto border-light-outline-variant bg-light-surface-container-low p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low`}
     >
       {mobile && (
         <div className="flex items-center justify-between">

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { brand } from "../../brand";
 import { PwaInstallPrompt } from "../../components/pwa/PwaInstallPrompt";
 import { shellIcons as icons } from "../../components/ui/icons";
+import { useCompactLayout } from "../useCompactLayout";
 import { useI18n } from "../../i18n";
 import type { BeforeInstallPromptEvent } from "../../pwa/types";
 
@@ -110,8 +111,9 @@ export function TopBar(props: TopBarProps) {
     ? [["all", "Todos"], ["unread", "No leídos"], ["attachments", "Adjuntos"], ["flagged", "Banderas"]]
     : [["all", "All"], ["unread", "Unread"], ["attachments", "Attachments"], ["flagged", "Flagged"]];
   const mockInstallScreen = import.meta.env.DEV && new URLSearchParams(window.location.search).get("screen") === "27";
-  const [menuOpen, setMenuOpen] = useState<"none" | "account" | "pwa">(() => mockInstallScreen && window.innerWidth >= 768 ? "pwa" : "none");
-  const [mobilePwaOpen, setMobilePwaOpen] = useState(() => mockInstallScreen && window.innerWidth < 768);
+  const isCompact = useCompactLayout();
+  const [menuOpen, setMenuOpen] = useState<"none" | "account" | "pwa">(() => mockInstallScreen && !isCompact ? "pwa" : "none");
+  const [mobilePwaOpen, setMobilePwaOpen] = useState(() => mockInstallScreen && isCompact);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const active = (tab: ShellTab) =>
     activeTab === tab || (tab === "inbox" && activeTab === "compose");
@@ -162,7 +164,7 @@ export function TopBar(props: TopBarProps) {
 
   return (
     <>
-      <header className="z-20 hidden h-14 shrink-0 items-center justify-between gap-gutter-lg border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest md:flex">
+      <header className="z-20 hidden h-14 shrink-0 items-center justify-between gap-gutter-lg border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest desk:flex">
         <div className="flex shrink-0 items-center gap-6">
           {logo}
           <nav
@@ -255,7 +257,7 @@ export function TopBar(props: TopBarProps) {
         </div>
       </header>
 
-      {showMobileHeader && <header className="sticky top-0 z-20 flex h-[92px] shrink-0 flex-col justify-between border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest md:hidden">
+      {showMobileHeader && <header className="sticky top-0 z-20 flex h-[92px] shrink-0 flex-col justify-between border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest desk:hidden">
         <div className="flex items-center justify-between gap-gutter-sm">
           <div className="flex min-w-0 items-center gap-gutter-sm">
             <button
@@ -300,7 +302,7 @@ export function TopBar(props: TopBarProps) {
               </button>
               {mobilePwaOpen && <PwaInstallPrompt presentation="sheet" installPrompt={pwa.prompt} ios={pwa.ios} onInstall={pwa.install} onDismiss={() => { setMobilePwaOpen(false); pwa.dismiss(); }} />}
             </>}
-            <div className="relative md:hidden">
+            <div className="relative desk:hidden">
               <button
                 type="button"
                 aria-label={t("nav.account")}

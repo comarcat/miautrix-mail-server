@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { EmailMessage } from "../../types";
-import { formatInboxTimestamp, groupMessagesByDate } from "./helpers";
+import { formatInboxTimestamp, groupMessagesByDate, maxListWidth } from "./helpers";
 
 const message = (id: string, receivedAt: string) => ({ id, receivedAt }) as EmailMessage;
+
+describe("maxListWidth", () => {
+  it("keeps the reader at least 420px wide and caps the list at 900px", () => {
+    expect(maxListWidth(900)).toBe(476);
+    expect(maxListWidth(500)).toBe(260);
+    expect(maxListWidth(1600)).toBe(900);
+  });
+});
 
 describe("groupMessagesByDate", () => {
   it("uses translated relative labels and the selected language for older dates", () => {

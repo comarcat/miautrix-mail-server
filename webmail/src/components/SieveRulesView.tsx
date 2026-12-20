@@ -17,6 +17,7 @@ import { StitchSettingsLayout } from "./settings/StitchSettingsContent";
 import { StitchSignaturePanel } from "./settings/StitchSignaturePanel";
 import { PasswordSessionsCard } from "./settings/security/PasswordSessionsCard";
 import { useSecurityPreview } from "./settings/security/useSecurityPreview";
+import { useCompactLayout } from "../app/useCompactLayout";
 import type { Mailbox } from "../types";
 import { settingsIcons } from "./ui/icons";
 const SettingsChevron = settingsIcons.chevronRight;
@@ -51,6 +52,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
   onRulesChanged,
 }) => {
   const { language, setLanguage, theme, setTheme, t } = useI18n();
+  const isCompact = useCompactLayout();
   const mockScreen = import.meta.env.DEV && new URLSearchParams(window.location.search).get("mock") === "1"
     ? new URLSearchParams(window.location.search).get("screen")
     : null;
@@ -66,7 +68,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
     if (hashSection) return hashSection;
     if (mockScreen === "20") return "signatures";
     if (mockScreen === "25") return "folders";
-    return typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px)").matches ? null : "generalLanguage";
+    return isCompact ? null : "generalLanguage";
   });
   const [rules, setRules] = useState<SieveFilterRule[]>(initialRules);
   const [newRuleName, setNewRuleName] = useState(() => initialRule?.name ?? "");
@@ -305,27 +307,27 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
   return (
     <div className="settings-page flex h-full min-h-0 flex-1 flex-col overflow-y-auto bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface" data-active-section={activeSettingsSection ?? ""}>
       
-      <main className="min-w-0 bg-light-surface px-gutter-lg py-gutter-sm dark:bg-dark-surface md:bg-light-surface-container-lowest dark:md:bg-dark-surface-container-lowest md:px-0 md:py-0">
-        <div className="flex w-full flex-col gap-gutter-md md:gap-gutter-xl">
-          <header className="flex items-center justify-between gap-gutter-md border-b border-light-outline-variant pb-gutter-md dark:border-dark-outline-variant md:hidden"><h1 className="m-0 font-headline text-title-md text-light-primary dark:text-dark-primary">{t("settings.title")}</h1><span className="truncate font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{currentUserEmail}</span></header>
-          <div className="grid min-w-0 gap-gutter-xl lg:grid-cols-[260px_minmax(0,1fr)]">
-            <aside className={`settings-section-list bg-transparent px-0 py-gutter-sm md:min-h-screen md:bg-light-surface-container-low md:px-gutter-sm md:py-gutter-md dark:md:bg-dark-surface-container-low ${activeSettingsSection ? "hidden md:block" : "block"}`} aria-label={t("settings.preferences")}>
+      <main className="min-w-0 bg-light-surface px-gutter-lg py-gutter-sm dark:bg-dark-surface desk:bg-light-surface-container-lowest dark:desk:bg-dark-surface-container-lowest desk:px-0 desk:py-0">
+        <div className="flex w-full flex-col gap-gutter-md desk:gap-gutter-xl">
+          <header className="flex items-center justify-between gap-gutter-md border-b border-light-outline-variant pb-gutter-md dark:border-dark-outline-variant desk:hidden"><h1 className="m-0 font-headline text-title-md text-light-primary dark:text-dark-primary">{t("settings.title")}</h1><span className="truncate font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{currentUserEmail}</span></header>
+          <div className="grid min-w-0 gap-gutter-xl wide-desk:grid-cols-[260px_minmax(0,1fr)]">
+            <aside className={`settings-section-list bg-transparent px-0 py-gutter-sm desk:min-h-screen desk:bg-light-surface-container-low desk:px-gutter-sm desk:py-gutter-md dark:desk:bg-dark-surface-container-low ${activeSettingsSection ? "hidden desk:block" : "block"}`} aria-label={t("settings.preferences")}>
               <span className="mb-gutter-sm block px-gutter-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("settings.preferences")}</span>
-              <div className="mb-[20px] divide-y divide-light-outline-variant rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md dark:divide-dark-outline-variant dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest md:hidden">
+              <div className="mb-[20px] divide-y divide-light-outline-variant rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md dark:divide-dark-outline-variant dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest desk:hidden">
                 <div className="flex min-h-11 items-center justify-between gap-gutter-sm"><label htmlFor="mobile-language" className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">{t("language")}</label><Select id="mobile-language" className="max-w-40 border-0 bg-transparent px-0" value={language} onChange={(event) => setLanguage(event.target.value as "es" | "en")}><option value="es">{t("language.es")}</option><option value="en">{t("language.en")}</option></Select></div>
                 <div className="flex min-h-11 items-center justify-between gap-gutter-sm"><span className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">{t("nav.theme")}</span><div className="flex items-center gap-1">{(["light", "dark"] as const).map((option, index) => <React.Fragment key={option}>{index > 0 && <span aria-hidden="true" className="text-light-on-surface-variant">/</span>}<button type="button" aria-pressed={theme === option} onClick={() => setTheme(option)} className={`min-h-9 px-gutter-sm font-label text-label-sm ${theme === option ? "text-light-primary dark:text-dark-primary" : "text-light-on-surface-variant dark:text-dark-on-surface-variant"}`}>{t(`theme.${option}` as "theme.light" | "theme.dark")}</button></React.Fragment>)}</div></div>
                 <div className="flex min-h-11 items-center justify-between gap-gutter-sm"><span className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">{t("settings.pwaNotifications")}</span><Chip className="rounded-full bg-light-secondary-container px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container">{t("settings.notificationsActive")}</Chip></div>
               </div>
-              <span className="mb-gutter-sm block px-gutter-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant md:hidden">{t("settings.accountSecurity")}</span>
-              <nav className="flex flex-col gap-0 rounded-md border border-light-outline-variant bg-light-surface-container-lowest dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest md:mt-gutter-sm md:gap-gutter-xs md:border-0 md:bg-transparent dark:md:bg-transparent" aria-label={t("settings.preferences")}>
-                {settingsSections.map(([key, icon]) => { const Icon = settingsIcons[icon as keyof typeof settingsIcons]; return <a key={key} href={`#settings-${key}`} aria-current={activeSettingsSection === key ? "page" : undefined} onClick={() => setActiveSettingsSection(key)} className={`${["generalLanguage", "folders", "flagAlerts"].includes(key) ? "hidden md:flex" : "flex"} min-h-11 items-center gap-gutter-sm border-b border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-md last:border-b-0 hover:bg-light-surface-container dark:border-dark-outline-variant dark:hover:bg-dark-surface-container md:min-h-9 md:py-0 md:rounded md:border-0 ${activeSettingsSection === key ? "bg-light-surface-container-high text-light-primary dark:bg-dark-surface-container-high dark:text-dark-primary" : "text-light-on-surface-variant dark:text-dark-on-surface-variant"}`}><Icon className="size-5 shrink-0" aria-hidden="true" /><span>{t(key === "security" ? "settings.mobileSecurity" : key === "devices" ? "settings.mobileDevices" : key === "rules" ? "settings.mobileRules" : `settings.${key}` as "settings.generalLanguage" | "settings.folders" | "settings.security" | "settings.devices" | "settings.rules" | "settings.signatures" | "settings.flagAlerts")}</span><SettingsChevron className="ml-auto size-4 md:hidden" aria-hidden="true" /></a>; })}
+              <span className="mb-gutter-sm block px-gutter-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant desk:hidden">{t("settings.accountSecurity")}</span>
+              <nav className="flex flex-col gap-0 rounded-md border border-light-outline-variant bg-light-surface-container-lowest dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest desk:mt-gutter-sm desk:gap-gutter-xs desk:border-0 desk:bg-transparent dark:desk:bg-transparent" aria-label={t("settings.preferences")}>
+                {settingsSections.map(([key, icon]) => { const Icon = settingsIcons[icon as keyof typeof settingsIcons]; return <a key={key} href={`#settings-${key}`} aria-current={activeSettingsSection === key ? "page" : undefined} onClick={() => setActiveSettingsSection(key)} className={`flex min-h-11 items-center gap-gutter-sm border-b border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-md last:border-b-0 hover:bg-light-surface-container dark:border-dark-outline-variant dark:hover:bg-dark-surface-container desk:min-h-9 desk:py-0 desk:rounded desk:border-0 ${activeSettingsSection === key ? "bg-light-surface-container-high text-light-primary dark:bg-dark-surface-container-high dark:text-dark-primary" : "text-light-on-surface-variant dark:text-dark-on-surface-variant"}`}><Icon className="size-5 shrink-0" aria-hidden="true" /><span>{t(key === "security" ? "settings.mobileSecurity" : key === "devices" ? "settings.mobileDevices" : key === "rules" ? "settings.mobileRules" : `settings.${key}` as "settings.generalLanguage" | "settings.folders" | "settings.security" | "settings.devices" | "settings.rules" | "settings.signatures" | "settings.flagAlerts")}</span><SettingsChevron className="ml-auto size-4 desk:hidden" aria-hidden="true" /></a>; })}
               </nav>
               <SettingsSignOut onSignOut={() => void webmailClient.logout().finally(() => window.location.reload())} />
               
             </aside>
-            <div className={`settings-section-content min-w-0 flex-col gap-gutter-xl ${activeSettingsSection === "folders" ? "" : "lg:max-w-[896px]"} ${activeSettingsSection ? "flex" : "hidden md:flex"}`}>
+            <div className={`settings-section-content min-w-0 flex-col gap-gutter-xl ${activeSettingsSection === "folders" ? "" : "wide-desk:max-w-[896px]"} ${activeSettingsSection ? "flex" : "hidden desk:flex"}`}>
           <>
-          <button type="button" className="settings-back inline-flex min-h-11 items-center gap-gutter-sm self-start rounded border border-light-outline-variant px-gutter-md font-label text-label-md dark:border-dark-outline-variant md:hidden" onClick={() => setActiveSettingsSection(null)}>{t("settings.backToSections")}</button>
+          <button type="button" className="settings-back inline-flex min-h-11 items-center gap-gutter-sm self-start rounded border border-light-outline-variant px-gutter-md font-label text-label-md dark:border-dark-outline-variant desk:hidden" onClick={() => setActiveSettingsSection(null)}>{t("settings.backToSections")}</button>
           <section id="settings-security" className={activeSettingsSection === "security" ? "" : "hidden"} aria-label={t("settings.security")}>
             <header className="mb-gutter-xl">
               <h1 className="font-headline text-headline-md text-light-primary dark:text-dark-primary">{t("password.sessionsTitle")}</h1>
@@ -391,7 +393,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
               </div>
             )}
             <form className="flex min-w-0 flex-col gap-gutter-md" onSubmit={handleAddRule}>
-              <div className="grid min-w-0 grid-cols-1 gap-gutter-md md:grid-cols-4">
+              <div className="grid min-w-0 grid-cols-1 gap-gutter-md desk:grid-cols-4">
                 <div>
                   <label
                     className="mb-1 block font-label text-label-sm text-light-on-surface dark:text-dark-on-surface"

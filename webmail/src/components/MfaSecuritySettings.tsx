@@ -54,8 +54,8 @@ export function MfaSecuritySettings({ initialSetup, initialRecoveryCodes }: { in
     const anchor = document.createElement("a"); anchor.href = url; anchor.download = "miautrix-recovery-codes.txt"; anchor.click(); URL.revokeObjectURL(url);
   };
 
-  return <section className="grid w-full max-w-[768px] grid-cols-1 gap-gutter-xl rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-xl dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest lg:grid-cols-2" aria-label={setup ? t("mfa.headerTitle") : undefined} aria-labelledby={!setup ? "security-mfa-title" : undefined}>
-    <div className="flex min-w-0 flex-col gap-gutter-lg lg:border-r lg:border-light-outline-variant lg:pr-gutter-xl dark:lg:border-dark-outline-variant">
+  return <section className="grid w-full max-w-[768px] grid-cols-1 gap-gutter-xl rounded-lg border border-light-outline-variant bg-light-surface-container-lowest p-gutter-xl dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest wide-desk:grid-cols-2" aria-label={setup ? t("mfa.headerTitle") : undefined} aria-labelledby={!setup ? "security-mfa-title" : undefined}>
+    <div className="flex min-w-0 flex-col gap-gutter-lg wide-desk:border-r wide-desk:border-light-outline-variant wide-desk:pr-gutter-xl dark:wide-desk:border-dark-outline-variant">
       <div>
         <span className="font-label text-label-sm text-light-secondary dark:text-dark-secondary">{t("mfa.stepOne")}</span>
         {!setup && <><h2 id="security-mfa-title" className="mt-gutter-xs font-headline text-headline-md text-light-primary dark:text-dark-primary">{t("mfa.title")}</h2><p className="mt-gutter-xs font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{status?.enabled ? t("mfa.enabled") : t("mfa.disabled")}</p></>}

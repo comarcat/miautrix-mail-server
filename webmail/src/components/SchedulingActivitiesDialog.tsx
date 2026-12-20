@@ -313,14 +313,14 @@ export const SchedulingActivitiesDialog: React.FC<SchedulingActivitiesDialogProp
           {error && <div role="alert" className="rounded border border-light-error-container bg-light-error-container px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-error-container dark:border-dark-error-container dark:bg-dark-error-container dark:text-dark-on-error-container min-[500px]:col-span-2">{error}</div>}
 
           <input
-            className="input-base self-start min-[500px]:row-start-1 min-[500px]:col-start-1 md:h-10"
+            className="input-base self-start min-[500px]:row-start-1 min-[500px]:col-start-1 desk:h-10"
             placeholder={t('calendar.editor.title')}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             required
           />
           <textarea
-            className="input-base min-[500px]:row-start-5 min-[500px]:col-start-1 md:h-14"
+            className="input-base min-[500px]:row-start-5 min-[500px]:col-start-1 desk:h-14"
             placeholder={t('calendar.editor.agenda')}
             rows={3}
             value={description}
@@ -354,7 +354,7 @@ export const SchedulingActivitiesDialog: React.FC<SchedulingActivitiesDialogProp
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-gutter-sm sm:grid-cols-2 min-[500px]:row-start-3 min-[500px]:col-start-1 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-gutter-sm sm:grid-cols-2 min-[500px]:row-start-3 min-[500px]:col-start-1 desk:grid-cols-3">
             <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               {t('calendar.editor.location')}
               <select className="input-base" value={location} onChange={(e) => handleLocationChange(e.target.value)}>

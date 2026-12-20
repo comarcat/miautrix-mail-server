@@ -17,17 +17,17 @@ type Props = {
 
 export function StitchSettingsLayout({ section, children }: { section: string; children: React.ReactNode }) {
   const links = [["generalLanguage", "settings", "General e idioma"], ["folders", "folder", "Carpetas"], ["security", "verified_user", "Seguridad y MFA"], ["devices", "devices", "Dispositivos y PWA"], ["rules", "filter_alt", "Reglas y Sieve"], ["signatures", "draw", "Firmas y fuera de oficina"], ["flagAlerts", "flag", "Alertas de bandera"]];
-  return <div className="settings-page flex h-full min-h-0 flex-1 overflow-y-auto bg-light-surface text-light-on-surface"><div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)]"><aside className="hidden min-h-0 flex-col gap-gutter-sm border-r border-light-outline-variant bg-light-surface-container-low p-gutter-md md:flex"><span className="px-gutter-sm font-label text-label-md text-light-on-surface-variant">Configuración</span><nav aria-label="Secciones de ajustes"><ul className="flex flex-col gap-gutter-xs">{links.map(([key, icon, label]) => { const Glyph = shellIcons[icon as keyof typeof shellIcons]; return <li key={key}><a href={`#settings-${key}`} aria-current={section === key ? "page" : undefined} className={`flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded ${section === key ? "bg-light-surface-container-highest text-light-primary font-label text-label-lg" : "text-light-on-surface-variant hover:bg-light-surface-container font-body text-body-md"}`}><Glyph className="size-5" aria-hidden="true" /><span>{label}</span></a></li>; })}</ul></nav></aside>{children}</div></div>;
+  return <div className="settings-page flex h-full min-h-0 flex-1 overflow-y-auto bg-light-surface text-light-on-surface"><div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 desk:grid-cols-[220px_minmax(0,1fr)]"><aside className="hidden min-h-0 flex-col gap-gutter-sm border-r border-light-outline-variant bg-light-surface-container-low p-gutter-md desk:flex"><span className="px-gutter-sm font-label text-label-md text-light-on-surface-variant">Configuración</span><nav aria-label="Secciones de ajustes"><ul className="flex flex-col gap-gutter-xs">{links.map(([key, icon, label]) => { const Glyph = shellIcons[icon as keyof typeof shellIcons]; return <li key={key}><a href={`#settings-${key}`} aria-current={section === key ? "page" : undefined} className={`flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded ${section === key ? "bg-light-surface-container-highest text-light-primary font-label text-label-lg" : "text-light-on-surface-variant hover:bg-light-surface-container font-body text-body-md"}`}><Glyph className="size-5" aria-hidden="true" /><span>{label}</span></a></li>; })}</ul></nav></aside>{children}</div></div>;
 }
 
 /** Stitch 11/12 settings content, rendered inside the production App/Shell. */
 export function StitchSettingsContent({ email, language, setLanguage, theme, setTheme, refreshInterval, setRefreshInterval, rule, openSection }: Props) {
   const isMobile = window.localStorage.getItem("miautrix_webmail_visual_screen") === "12";
   if (isMobile) return <>
-    <header className="sticky top-0 z-20 bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-lg py-gutter-md flex items-center justify-between md:hidden">
+    <header className="sticky top-0 z-20 bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-lg py-gutter-md flex items-center justify-between desk:hidden">
       <h1 className="font-headline text-title-md text-light-primary">Ajustes</h1><span className="font-mono text-mono-sm text-light-on-surface-variant">{email}</span>
     </header>
-    <main className="flex-1 px-gutter-lg py-gutter-md flex flex-col gap-gutter-lg md:hidden">
+    <main className="flex-1 px-gutter-lg py-gutter-md flex flex-col gap-gutter-lg desk:hidden">
       <section className="flex flex-col gap-gutter-sm">
         <span className="font-label text-label-md text-light-on-surface-variant">Preferencias</span>
         <div className="rounded-md border border-light-outline-variant bg-light-surface-container-lowest divide-y divide-light-outline-variant">

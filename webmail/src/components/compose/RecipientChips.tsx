@@ -42,7 +42,7 @@ export function RecipientChips({ label, value, contacts, onChange, onContacts, o
         const initials = name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase();
         return <span className={`inline-flex items-center gap-gutter-xs px-gutter-sm py-0 rounded-full ${isValidAddress(email) ? 'bg-light-surface-container dark:bg-dark-surface-container-high' : 'bg-light-error-container text-light-error'} text-light-on-surface dark:text-dark-on-surface font-body text-body-sm`} key={email}>
         <span className="w-5 h-5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container inline-flex items-center justify-center font-label text-label-sm">{initials}</span>
-        {contact?.name ? <span>{contact.name}</span> : <span className="font-mono text-mono-sm">{email}</span>}<span className="hidden md:inline font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{contact ? email : ''}</span><button type="button" className="w-4 h-4 inline-flex items-center justify-center rounded-full text-light-on-surface-variant hover:text-light-error" aria-label={`${t('compose.removeRecipient')}: ${email}`} onClick={() => { onDirty(); onChange(chips.filter((item) => item !== email).join(', ')); }}>×</button>
+        {contact?.name ? <span>{contact.name}</span> : <span className="font-mono text-mono-sm">{email}</span>}<span className="hidden desk:inline font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{contact ? email : ''}</span><button type="button" className="w-4 h-4 inline-flex items-center justify-center rounded-full text-light-on-surface-variant hover:text-light-error" aria-label={`${t('compose.removeRecipient')}: ${email}`} onClick={() => { onDirty(); onChange(chips.filter((item) => item !== email).join(', ')); }}>×</button>
       </span>; })}
       <input
         className="flex-1 min-w-20 bg-transparent border-none p-0 font-body text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant focus:ring-0"
@@ -68,6 +68,6 @@ export function RecipientChips({ label, value, contacts, onChange, onContacts, o
         >{contact.name || contact.email}<small>{contact.email}</small></button>)}
       </div>}
     </div>
-    <button className="hidden md:inline-flex shrink-0 items-center gap-gutter-xs font-label text-label-sm text-light-tertiary-container dark:text-dark-tertiary hover:underline" type="button" onClick={onContacts}><ContactsIcon className="w-4 h-4" aria-hidden="true" />{contactsLabel ?? t('compose.contacts')}</button>
+    <button className="hidden desk:inline-flex shrink-0 items-center gap-gutter-xs font-label text-label-sm text-light-tertiary-container dark:text-dark-tertiary hover:underline" type="button" onClick={onContacts}><ContactsIcon className="w-4 h-4" aria-hidden="true" />{contactsLabel ?? t('compose.contacts')}</button>
   </div>;
 }

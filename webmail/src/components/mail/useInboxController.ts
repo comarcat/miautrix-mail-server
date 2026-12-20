@@ -67,6 +67,8 @@ export function useInboxController(props: InboxViewProps) {
 
   // Message list column width, draggable via the splitter next to it.
   const [listWidth, setListWidth] = useState<number>(readStoredListWidth);
+  const [listContainerWidth, setListContainerWidth] = useState(() => typeof window === "undefined" ? 1024 : window.innerWidth);
+  const listWidthMax = maxListWidth(listContainerWidth);
   const [isResizingList, setIsResizingList] = useState(false);
 
   useEffect(() => {
@@ -75,13 +77,10 @@ export function useInboxController(props: InboxViewProps) {
     }
   }, [listWidth]);
 
-  // Keep the column within bounds if the window shrinks below the stored width.
-  useEffect(() => {
-    const onResize = () =>
-      setListWidth((w) => clamp(w, LIST_WIDTH_MIN, maxListWidth()));
-    window.addEventListener("resize", onResize);
-  return () => window.removeEventListener("resize", onResize);
-  }, []);
+  const onListContainerWidthChange = React.useCallback((width: number) => {
+    setListContainerWidth(width);
+    setListWidth((current) => clamp(current, LIST_WIDTH_MIN, maxListWidth(width)));
+  }, [setListWidth]);
 
   const filteredMessages = listMessages;
   const { selectedIds, setSelectedIds, clearSelection, toggleSelectAll: toggleSelectAllVisible, handleCheckboxClick } = useInboxSelection(filteredMessages);
@@ -151,7 +150,7 @@ export function useInboxController(props: InboxViewProps) {
       clamp(
         start.width + (e.clientX - start.x),
         LIST_WIDTH_MIN,
-        maxListWidth(),
+        maxListWidth(listContainerWidth),
       ),
     );
   };
@@ -169,15 +168,17 @@ export function useInboxController(props: InboxViewProps) {
     const step = e.shiftKey ? 50 : 16;
     if (e.key === "ArrowLeft") {
       e.preventDefault();
-      setListWidth((w) => clamp(w - step, LIST_WIDTH_MIN, maxListWidth()));
+      setListWidth((w) => clamp(w - step, LIST_WIDTH_MIN, maxListWidth(listContainerWidth)));
     } else if (e.key === "ArrowRight") {
       e.preventDefault();
-      setListWidth((w) => clamp(w + step, LIST_WIDTH_MIN, maxListWidth()));
+      setListWidth((w) => clamp(w + step, LIST_WIDTH_MIN, maxListWidth(listContainerWidth)));
     } else if (e.key === "Home") {
       e.preventDefault();
-      setListWidth(LIST_WIDTH_DEFAULT);
+      setListWidth(clamp(LIST_WIDTH_DEFAULT, LIST_WIDTH_MIN, maxListWidth(listContainerWidth)));
     }
   };
+
+  const resetListWidth = () => setListWidth(clamp(LIST_WIDTH_DEFAULT, LIST_WIDTH_MIN, maxListWidth(listContainerWidth)));
 
   // A right-click on a row inside a multi-row selection acts on the whole selection.
   const actionTargetIds = (messageId: string) =>
@@ -366,7 +367,7 @@ export function useInboxController(props: InboxViewProps) {
     selectedIds, setSelectedIds, clearSelection, toggleSelectAllVisible,
     handleCheckboxClick, filteredMessages, currentMessage, allFolders, currentFolder,
     unreadCount, dateGroupedMessages, flagGroupedMessages, groupedMessages,
-    resizeStartRef, handleResizerPointerDown, handleResizerPointerMove,
+    resizeStartRef, handleResizerPointerDown, handleResizerPointerMove, onListContainerWidthChange, resetListWidth, listWidthMax,
     handleResizerPointerUp, handleResizerKeyDown, actionTargetIds,
     allVisibleSelected, handleBulkMarkRead, handleBulkMove, handleBulkDelete,
     moveDisplayedToFolder, requestToolbarDelete, openFlagMenu, applyFlag,

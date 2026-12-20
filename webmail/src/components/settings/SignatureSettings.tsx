@@ -39,11 +39,11 @@ export function SignatureSettings({ signatures, name, content, html, isDefault, 
           </div>)}
         </div>
         <form onSubmit={onSave} className="flex flex-col gap-gutter-sm rounded-md border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg">
-          <div className="grid gap-gutter-md md:grid-cols-2">
+          <div className="grid gap-gutter-md desk:grid-cols-2">
             <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant">{t("signature.name")}<input value={name} onChange={(event) => onName(event.target.value)} className="h-8 min-h-0 rounded border border-light-outline-variant px-gutter-md font-body text-body-md" /></label>
             <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-light-on-surface-variant">{t("signature.assignAddress")}<Select className="!h-8 !min-h-0 !py-0 !leading-5" disabled><option>{t("settings.signatureAddressPrimary")}</option><option>{t("settings.signatureAddressAlias")}</option></Select></label>
           </div>
-          <div className="grid min-w-0 gap-gutter-md md:grid-cols-2">
+          <div className="grid min-w-0 gap-gutter-md desk:grid-cols-2">
             <div className="flex min-w-0 flex-col overflow-hidden rounded border border-light-outline-variant">
               <div className="flex items-center gap-gutter-xs border-b border-light-outline-variant bg-light-surface-container-low px-gutter-sm py-gutter-xs">{toolbar.map(([icon, key, command]) => { const Glyph = composeIcons[icon]; return <button type="button" key={icon} aria-label={t(key)} title={t(key)} onClick={() => { editorRef.current?.focus(); document.execCommand(command); if (editorRef.current) { onHtml(editorRef.current.innerHTML); onContent(editorRef.current.innerText); } }} className="inline-flex size-8 items-center justify-center rounded hover:bg-light-surface-container"><Glyph className="size-4" aria-hidden="true" /></button>; })}</div>
               <div ref={editorRef} aria-label={t("settings.signatureContent")} contentEditable suppressContentEditableWarning className="min-h-[108px] p-gutter-md font-body text-body-sm text-light-on-surface focus:outline-none" onInput={(event) => { onHtml(event.currentTarget.innerHTML); onContent(event.currentTarget.innerText); }} dangerouslySetInnerHTML={{ __html: editorHtml }} />
