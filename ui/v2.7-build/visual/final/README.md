@@ -51,3 +51,12 @@ The gate is SSIM ≥ 0.75 and diff ≤ 12%. Extra captures are 01, 07, 09, 11 an
 | 28 | System notices | 0.6435 | 23.55% | DEFERRED TO OWNER REVIEW | System notice layout remains for owner review. |
 | 29 | Calendar event details | 0.6325 | 11.85% | DEFERRED TO OWNER REVIEW | Calendar event details differ from the reference; production actions are live and the screen remains for owner review. |
 | 31 | Security and sessions | 0.5841 | 8.84% | DEFERRED TO OWNER REVIEW | Production security section renders unconditionally; the full shared layout lowers similarity. Active sessions are a v2.8 backend feature. |
+
+## Production safety checks
+
+- Fixture-string scan of `webmail/dist` for `Carlos Ruiz`, `Norte S.A.` and `miautrix_webmail_mock`: zero hits.
+- Main JavaScript bundle: 328.90 kB; Vite's 500 kB chunk warning threshold remains in effect.
+- `localStorage` mock-key and `visual_screen` scans in source outside `src/dev` and tests: zero hits. The `miautrix_webmail_visual_screen` fixture key is written only by `src/dev/mockApi.ts`.
+- `wm-`, `msg-` and `compose-header-action` scan in TSX: zero hits. The remaining live legacy class hooks are `.sanitization-banner` and `.contact-picker-badge`, retained in the documented component layer in `src/index.css`.
+- Development-only code search hits outside `src/dev` and tests: `main.tsx:8`; `app/routes.tsx:57,64,71,130-177,343,1299-1307`; `app/shell/TopBar.tsx:112`; `components/SieveRulesView.tsx:56`; `components/compose/ComposeIdentityHeader.tsx:16`; `components/mail/useInboxController.ts:90`; `components/mail/ReadingPane.tsx:33`; `i18n/provider.tsx:14,25`; `pwa/usePwaRuntime.ts:22,25,65`. These are DEV-gated screenshot-fixture loaders/seeds, dev locale and state selection, or the service-worker development guard; Vite removes DEV branches from production output.
+- Verification: `pnpm --filter webmail build` passed; `pnpm --filter webmail test` passed (29 files, 115 tests); `pnpm --filter webmail lint` exited 0 with three existing React ref warnings in `ComposerView.tsx`.
