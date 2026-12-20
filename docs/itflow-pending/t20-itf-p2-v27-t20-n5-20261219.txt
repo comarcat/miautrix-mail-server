@@ -1,0 +1,35 @@
+PENDIENTE NO ENVIADO — nota interna ITFlow
+
+Proyecto: 2, itflow-mail
+Ticket: 20 — MST-16, Desarrollo v2.7
+operation_id para carga futura: itf-p2-v27-t20-n5-20261219
+Fecha de preparación: 2026-12-20 UTC
+Reemplaza el estado de las notas n3 y n4 donde contradigan esta nota: v27-integration quedó sustituida por v27-rebuild.
+
+Desarrollo #5 — reconstrucción visual v2.7 y cierre
+
+1) Reconstrucción R0–R7. Tiempo de reloj y de agentes, no tiempo humano: commits desde 2026-12-19 19:54 UTC hasta 2026-12-20 00:55 UTC. Incluye una pausa por el límite de uso de Codex, reiniciado por el propietario.
+- R0a: fixtures, reloj congelado (14 dic 2026 14:20 CET) y gate visual `visual-compare.mjs` (SSIM + pixelmatch, hojas de contacto). R0b: shell nuevo (TopBar, Sidebar, BottomNav, MobileDrawer).
+- R1 correo, R2 redacción, R3 calendario, R4 contactos, R5a ajustes, R5b seguridad/MFA y R6 login/PWA/avisos: cada uno portó la estructura HTML de Stitch a JSX.
+- R7: se eliminó legacy.css y se restauraron trabajos perdidos en merges (rutas de login de R6, editor de reglas de R5b, etiquetas de ajustes). Galería `ui/v2.7-build/visual/final/`.
+- Resultado R7: 10 pantallas ≥ 0.75 SSIM, 7 cerca (0.71–0.75), 12 por debajo (aplazadas a revisión del propietario) y la 26 como desviación aprobada. 115 tests, build y lint correctos.
+
+2) Preview para el propietario en https://mail.miautrix.tech/qa-v27/. La primera publicación salió en blanco: Git Bash convirtió la base `/qa-v27/` en una ruta de Windows. Se recompiló sin conversión de rutas y quedó verificada.
+
+3) R8: correcciones de la QA del propietario, commits 2026-12-20 02:27–03:54 UTC.
+- Escritorio: las 3 columnas de Correo y Contactos se encimaban y el separador no hacía nada. Ahora la lista sigue el ancho del separador, acotado al contenedor real. El visor usa todo el ancho disponible y la cabecera de contactos ocupa todo el ancho.
+- Móvil: el visor ya permite llegar al final, por encima de la barra de Responder. Configuración tiene scroll y una lista de secciones. La búsqueda ya no tapa los filtros, y los avisos empujan el contenido en vez de taparlo.
+- Teléfono en horizontal: una sola regla de "compacto" (ancho < 768, o alto ≤ 500 en horizontal), compartida entre JS y Tailwind (variantes compact/desk/wide-desk/extra-desk).
+- Aviso de nueva versión: compara con `version.json` del bundle publicado, no con el SHA del API. Así se corrige el error del backlog de v2.6 en el que el aviso no se quitaba nunca. El cierre se guarda por versión publicada.
+- Notificaciones: "Más tarde" persiste, y "Activar" pide permiso, con compatibilidad para Safari antiguo.
+- PWA: fila "Instalar app" en Configuración (instalación directa, instrucciones para iOS, o "Instalada").
+- Tema oscuro: los correos HTML se muestran sobre lienzo claro, con el asunto legible. Se corrigieron los paneles blancos de General y de Firmas/Fuera de oficina. Una auditoría automática de contraste en Configuración, Correo, Contactos, Calendario, Login y la ventana de instalación quedó en 0 problemas.
+- Refresco asíncrono sin recargar: cada N minutos según el ajuste (5 por defecto), y al momento después de enviar, eliminar, mover, archivar, marcar como spam o aplicar una acción masiva. Se pausa con la pestaña oculta y sin conexión. Las respuestas viejas o de otra carpeta se descartan, y un correo eliminado no reaparece.
+- Revisiones Sonnet: 3 rondas, todos los hallazgos corregidos.
+
+4) Estado final: rama local `v27-rebuild` = d559825, sin subir a GitHub. 141/141 tests, build OK (bundle principal ~332 kB), lint con exit 0 (solo advertencias preexistentes). Preview qa-v27 = d559825; las versiones anteriores quedan guardadas en el servidor para revertir. Producción sin cambios: sigue en v2.6.0.
+- Aplazado a v2.8, porque necesita backend: lista de sesiones, grupos de contactos, contraseña olvidada, calendarios compartidos y push real.
+- El 2026-12-19 el propietario indicó que v2.7 se cierra con esta última ronda (R8c), pendiente de que revise el preview final. El push, el PR y el despliegue a producción requieren su aprobación aparte.
+
+Agentes y modelos: codificación Orca Codex gpt-6-luna medium; coordinación y decisiones Claude Opus; revisiones de código Claude Sonnet; lecturas Claude Haiku.
+Tiempo humano: no informado ni imputado. No registrar el tiempo de ejecución de los modelos como tiempo de trabajo.

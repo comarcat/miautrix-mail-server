@@ -2,7 +2,16 @@
 
 All notable changes to this project are documented here.
 
-## [Unreleased] — v2.7
+## [2.7.0] - 2026-12-20
+
+New webmail UI and installable PWA. Frontend only: no migrations, no new or changed `.env` settings, no server changes. Deploy without `-RunMigrations`. Rollback to v2.6.0 is safe. Handoff: `docs/HANDOFF-v2.7.md` (rebuild detail in `docs/HANDOFF-v2.7-rebuild.md`).
+
+- Rebuild every webmail screen from the 31 Stitch references (shell, mail, compose, calendar, contacts, settings, security/MFA, login, PWA, notices); remove `legacy.css` and `pwa.css`; add a visual-diff gate (`pnpm --filter webmail visual`) with reference fixtures.
+- Detect new webmail versions from the deployed bundle's `version.json` instead of the API git sha (fixes the permanent reload banner); per-build dismissal; the service worker never caches `version.json`.
+- One compact-layout rule shared by JS and Tailwind (`compact`/`desk` variants); phone landscape uses the mobile layout; resizable inbox list that cannot overlap the reader; fluid reading pane; full-width contacts detail.
+- Background refresh of the message list and folder counts on the auto-refresh interval (default 5 minutes) and after send, delete, move, archive, spam and bulk actions; paused while hidden or offline; stale and other-folder responses are discarded.
+- Settings: mobile section list and scrolling, "Install app" row (prompt, iOS instructions, installed state), notification permission prompt that persists "Later" and requests permission on Enable.
+- Dark theme: HTML email rendered on a light canvas, readable subject, fixed Settings panels; automated contrast audit at 0 offenders.
 
 - Add responsive webmail shell with desktop and mobile navigation, persistent theme and language preferences, and local brand configuration.
 - Add typed Spanish and English catalogs, bundled design fonts, Tailwind CSS v4 build tooling, light and dark design tokens, and shared accessible UI primitives.

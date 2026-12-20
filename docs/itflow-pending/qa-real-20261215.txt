@@ -1,0 +1,93 @@
+PENDIENTE NO ENVIADO — nota interna ITFlow
+
+Proyecto: 2, itflow-mail
+Ticket: 20 — MST-16, Development
+operation_id para carga futura: itf-p2-v27-t20-n4
+QA real de interfaz v2.7; esta nota es un borrador offline, no se ha cargado en ITFlow.
+Fecha de observación: 2026-12-15 UTC
+
+Preparación y límites
+
+- El commit fuente 5ff0474c0c12b2465a46f283bae5aa2a01381749 está presente en el objeto Git del repositorio principal.
+- La ruta de trabajo indicada previamente para `v27-integration` mostraba el checkout vacío como borrado por Git (estado `D` para sus archivos). No se restauró, limpió ni modificó esa ruta.
+- Se creó el worktree independiente `v27-live-qa` desde el SHA indicado, en rama `v27-live-qa`. Se usó `--setup skip`; no se lanzó agente.
+- El handoff fuente confirma que la UI 2.7 estaba integrada en `e422e47` y que la QA pendiente era contra backend de producción. La configuración de la UI usa `/api/v1` relativo y el Vite config no define proxy.
+- La única URL de servicio identificada en los scripts es `https://mail.miautrix.tech`. GET anónimo a `/api/v1/auth/me` y `/api/v1/system/info` devolvió HTTP 403 con `text/html`, no una respuesta reconocible del API. Se registran como bloqueados por una página HTML de borde/protección; no cuentan como health, API válida ni autenticación.
+- Sin un backend de prueba y una sesión/cuenta de prueba confirmados no se conectó la UI, no se usaron credenciales y no se modificó ningún dato. No se enviaron correos, ni se realizaron acciones autenticadas, cambios de cuenta/MFA, deploy o migración.
+- La URL `http://127.0.0.1:5196/` del informe previo es un preview con fixtures simulados; no se reutilizó como evidencia contra backend real.
+
+Pendiente para continuar
+
+- Confirmar un host de prueba/backend autorizado y una cuenta/sesión de prueba existente. Si solo está disponible producción, acordar primero el alcance y seguir en modo de lectura.
+- Resolver el 403 HTML del host antes de atribuir salud al API.
+- Preparar proxy local temporal y reversible para el Vite preview de este worktree, en cuanto el backend permitido y su política de CORS/TLS estén confirmados.
+- Registrar por separado observaciones de backend real, bloqueos de autorización y resultados anteriores con fixtures. No mezclar los tres tipos de evidencia.
+- Mantener este borrador bajo 20.000 caracteres. No registrar contraseñas, tokens, cuerpos reales de correo ni datos personales.
+
+Sin horas de trabajo: no se proporcionó una duración humana.
+
+Preparación del preview local (guardado, sin cuenta real)
+
+- Se crearon dependencias del paquete `webmail` en este worktree desde el store local de pnpm: `pnpm install --offline --frozen-lockfile --filter webmail` terminó correctamente, 129 paquetes reutilizados y 0 descargados. El lockfile quedó sin cambios.
+- Se inició Vite en `http://127.0.0.1:5207/`, rama `v27-live-qa`, HEAD `5ff0474c0c12b2465a46f283bae5aa2a01381749`.
+- Config temporal ignorada por Git: `webmail/node_modules/.qa-vite-config.mjs`. No modifica la configuración de release. No hay target en `QA_REAL_API_TARGET` ni confirmación `QA_REAL_API_CONFIRMED=1`; el middleware intercepta `/api` y `/api/*` y responde 503 JSON `qa_backend_not_confirmed`. No hace fallback a la página HTML de Vite ni llama backend alguno.
+- Verificación HTTP local: `/` → 200 `text/html`; `/api` → 503 JSON; `/api/v1/auth/me` → 503 JSON; `/images/LogoIcon.png` → 200 `image/png`, 65.743 bytes. Esta es verificación del guard/preview local, no salud del backend.
+- Se abrió la UI en Orca, pestaña `bf55fffd-67c0-4668-a615-24a158ba1ea3`, Worktree principal, URL `http://127.0.0.1:5207/`. La preferencia de idioma se cambió por el control visible a Español. El URL está limpio, sin parámetros mock; no se añadieron fixtures ni datos. El formulario de inicio está visible; no se enviaron credenciales. En el origen de este puerto no había token ni refresh token guardados.
+- El GET anónimo previo al host documentado de producción sigue registrado arriba como 403 `text/html`; no se usa como endpoint real verificado. No hay QA autenticada ni resultados de backend.
+
+Backend confirmado y respuesta del proxy
+
+- El propietario confirmó `https://mail.miautrix.tech` como backend correcto. El Vite preview se reinició con proxy explícito a ese host y confirmación `QA_REAL_API_CONFIRMED=1`; solo se cambiaron variables locales del proceso, no código fuente.
+- GET directo a `/api/v1/auth/me` y `/api/v1/system/version`: HTTP 403, `text/html`, `Server: cloudflare`, `cf-ray` presente, título `Attention Required! | Cloudflare`.
+- La navegación normal de Orca a `/api/v1/system/version` mostró “Sorry, you have been blocked” y “You are unable to access miautrix.tech”. No se intentó resolver el bloqueo ni copiar/crear cookies, tokens o cabeceras de evasión.
+- GET a los mismos dos paths a través de `http://127.0.0.1:5207/api/...` también devolvió HTTP 403 `text/html` de Cloudflare. El API no está alcanzable como JSON; el 403 no se considera un `401` de API ni una sesión verificada.
+- La pestaña local sigue en el login ES sin parámetros mock; no hay token ni refresh token local. No se envió el formulario, no se usó cuenta ni contraseña y no hubo lecturas de correo ni mutaciones.
+- No continuar con inicio de sesión hasta que el propietario resuelva el bloqueo Cloudflare o proporcione una ruta autorizada que devuelva la respuesta normal del API. Mantener el preview local disponible para revisar el login.
+
+Cloudflare correlation sample (one read-only request)
+
+- 2026-12-15 16:07:02 UTC — GET via local proxy `/api/v1/auth/me`: HTTP 403, `text/html; charset=UTF-8`, `Server: cloudflare`, title `Attention Required! | Cloudflare`, `cf-ray: a6a6b2f63db95edc-YVR`, `cf-mitigated` absent. This is a single request for provider-side diagnostics; no client IP, cookies, or response body were recorded.
+
+Checkpoint QA preview / aprobación — 2026-12-15 20:31 UTC
+
+Estado real: QA REAL NO PASÓ; no hubo autenticación ni acceso a buzones. La UI local en `http://127.0.0.1:5207/login` respondió 200, pero el GET `/api/v1/auth/me` por el proxy confirmado a `https://mail.miautrix.tech` respondió 403 de Cloudflare. El UI sigue sin ser prueba conectada ni sesión lista. Se comprobó además el Computer Use actual; el acceso de escritorio devolvió `GetCursorPos failed: Access is denied`; no se leyó perfil/cookies ni se movieron tokens. El propietario indica que su navegador habitual sí alcanza el host.
+
+Hay un preview temporal preparado en la subruta `https://mail.miautrix.tech/qa-v27/` para usar el contexto normal del navegador y el API same-origin. El paquete de 185 archivos está en `C:/Users/miauadmin/AppData/Local/Temp/2/miautrix-webmail-v27-qa-20261215.zip` (21.213.801 bytes), SHA-256 `604a5f0c28bc6197d311066c3f2f59a5d23d0f60738903ff8e00c88163c2f224`. El plan, manifiesto por archivo y ruta/checksum de reversión están en `v27-live-qa/docs/qa-preview-plan-20261215.md` y `v27-live-qa/docs/qa-preview-plan-20261215-artifact-manifest.json`. Revisión de rutas solo lectura: el child `qa-v27` no existía; la raíz web activa se resolvió a `/opt/miautrix-mail/releases/v2.6.0-570323f-202612131248/webmail`; la ubicación API `/api/` es separada. El contenido del upstream API no se consultó.
+
+**Aprobación pendiente:** el propietario debe autorizar explícitamente la excepción temporal de publicar esta release inmutable en `/qa-v27/` y definir si ejecutará el comando acotado o autoriza al agente. La pregunta se envió por el flujo de aprobación del usuario y aún no hay respuesta. Mientras tanto, no se cargó el ZIP, no se escribió nada en el servidor, no se hizo rollback ni se envió nada a ITFlow.
+
+Borrador interno ITFlow únicamente: `operation_id` propuesto `itf-p2-v27-t20-n4`; **PENDIENTE NO ENVIADO**. No reutilizar n3. Sin credenciales, tokens, cuerpos reales de correo ni datos personales. Este checkpoint no declara aprobado el despliegue ni exitoso el QA real.
+
+Aprobación explícita de publicación temporal — 2026-12-15 21:53 UTC
+
+El propietario respondió: “Sí, publícala tú como excepción de QA”. Alcance aprobado en esta acción: publicar el artefacto inmutable únicamente en `https://mail.miautrix.tech/qa-v27/`, como excepción temporal de QA. No es una autorización general de despliegue. El plan aprobado especifica 185 archivos, ZIP SHA-256 `604a5f0c28bc6197d311066c3f2f59a5d23d0f60738903ff8e00c88163c2f224`, y exige la raíz resuelta `/opt/miautrix-mail/releases/v2.6.0-570323f-202612131248/webmail` y el child nuevo/ausente `qa-v27`.
+
+Fase: **PUBLICACIÓN AUTORIZADA EN PROCESO**. En el momento de este registro la publicación física no está confirmada. Este agente solo actualiza estas notas: no ha ejecutado SSH, SCP, API ni escrituras remotas. Esperar el resultado del publicador antes de registrar éxito o falla.
+
+Fase de QA separada: **QA REAL AUTENTICADO NO EJECUTADO**. La cuenta no se autenticó; no hubo acceso a buzones ni envío. El preview local `http://127.0.0.1:5207/` sigue respondiendo con bloqueo 403 de Cloudflare en `/api/v1/auth/me`; no declararlo listo ni conectado. Tras una publicación verificada, la prueba UI aún requiere el flujo normal del navegador y la intervención manual del usuario para cualquier credencial.
+
+ITFlow sigue siendo un borrador offline: `itf-p2-v27-t20-n4`, **PENDIENTE NO ENVIADO**. No se envió nota, respuesta ni cambio de estado. No registrar credenciales, tokens, cuerpos reales ni datos personales.
+
+Checkpoint de publicación y smoke manual confirmado por usuario — 2026-12-16 01:04:37 UTC
+
+**PUBLICADO VERIFICADO.** Según el resultado reportado por el publicador, el preview quedó instalado en `https://mail.miautrix.tech/qa-v27/` bajo la excepción temporal aprobada para esta única ruta. Se compararon hashes de los 185 archivos remotos y coincidieron con el artefacto; el marcador `.qa-preview-artifact` contiene el SHA-256 esperado `604a5f0c28bc6197d311066c3f2f59a5d23d0f60738903ff8e00c88163c2f224`. La raíz activa fue la release esperada `v2.6.0-570323f-202612131248/webmail`, y el hash del `index.html` de la raíz antes/después fue idéntico (`6d3301b23362e14cf135d105a7dec86639a5a2ef5e1942c79bfd9d8f3a15da91`). No se cambió el sitio raíz.
+
+**QA REAL — smoke manual de visualización del buzón: PASS confirmado por el usuario.** Al abrir el preview desde su navegador habitual, el usuario informó textualmente: “Veo el buzón correctamente”. Registro de esa confirmación: 2026-12-16 01:04:37 UTC. Esto prueba que la ruta de preview abre en el contexto normal del navegador y el usuario ve el buzón. No equivale a validar todos los endpoints o flujos de la aplicación.
+
+El 403 de Cloudflare documentado en checkpoints anteriores fue del proxy local `127.0.0.1:5207`; describe ese intento previo y no contradice el resultado actual en el navegador habitual. Los registros anteriores de “sin autenticación” corresponden al periodo anterior a esta sesión manual y quedan como historial, no como estado actual. No se copiaron cookies/tokens ni se introdujeron contraseñas por agente.
+
+Cobertura pendiente, sin prueba reportada todavía: búsqueda, apertura de contactos/calendario, lectura/descarga de adjuntos, actualización/service worker, MFA, envío de mensaje y demás flujos/API. No asumirlos aprobados a partir de la vista del buzón. Esperar el feedback manual del usuario sobre la UI; no correr scripts de correo ni hacer llamadas a servidor.
+
+El borrador ITFlow continúa offline: `itf-p2-v27-t20-n4`, **PENDIENTE NO ENVIADO**. No hubo envío de nota/respuesta ni cambio del ticket. No registrar credenciales, tokens, cuerpos reales ni datos personales.
+
+Checkpoint de estado vigente y cobertura — 2026-12-16 01:14 UTC
+
+**PUBLICADO VERIFICADO** (según el informe final del publicador): 185/185 hashes del preview coinciden, el marcador contiene el hash esperado y la raíz productiva conserva el mismo `index.html` antes/después (`6d3301b23362e14cf135d105a7dec86639a5a2ef5e1942c79bfd9d8f3a15da91`). El directorio QA quedó con permisos 755 y sus archivos 644. El ZIP temporal local exacto fue eliminado; no queda un archivo pendiente de limpieza. No se cambió Nginx ni el código.
+
+La lectura HTTP del preview confirmó 200 para HTML, JS, CSS, logo, favicon, manifest y service worker. El manifest respondió con `application/octet-stream`, pero su JSON se validó y `scope`/`start_url` resuelven dentro de `/qa-v27/`. La instalabilidad PWA en navegador no se probó; no inferir fallo ni éxito de instalación.
+
+**Smoke manual autenticado de lectura del buzón: PASS**, confirmado por el propietario en Chrome habitual a las 2026-12-16 01:04:37 UTC: “Veo el buzón correctamente” (inglés reportado: “I see Inbox”). Este resultado reemplaza como estado vigente la fase inicial previa a la publicación; aquellos apuntes de 403 del proxy local y de QA aún no autenticado son históricos y describen ese intento inicial. No representan una falla del preview publicado ni validan flujos adicionales.
+
+No hay validación automatizada o manual registrada de búsqueda, contactos/calendario, adjuntos, instalación/actualización PWA, MFA, envío u otros flujos/API. Un intento de obtener conteos de la API protegida se abortó antes de consultar logs porque no se pudo confirmar una única instancia de host (`host-server-count-not-one`); los conteos siguen **no disponibles**, no son cero. Sin cambios Nginx. No se leyeron endpoints API, credenciales, origen privado ni cuerpos de mensajes.
+
+Operación ITFlow: el borrador offline `itf-p2-v27-t20-n4` sigue **PENDIENTE NO ENVIADO**; no se envió ni alteró ticket. Este estado vigente conserva la evidencia y el alcance limitado del smoke manual sin declarar una QA completa.

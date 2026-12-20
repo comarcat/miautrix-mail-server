@@ -1,6 +1,6 @@
 # HANDOFF v2.7: visual rebuild (2026-12-19)
 
-**Status:** visual rebuild integrated on the local branch `v27-rebuild` @ `fd944cc`. It has not been pushed or merged into main, it has no PR, and it has not been deployed. This document supersedes the visual status in `HANDOFF-v2.7.md`; that file's scope rules still apply.
+**Status:** closed by the owner on 2026-12-19 and merged to main as v2.7.0. The current status is in `HANDOFF-v2.7.md`.
 
 ## Why
 The owner rejected the visual QA of v2.7 (`v27-integration` @ 5ff0474) because the UI did not resemble the Stitch references. A review scored fidelity at about 1.5/5:

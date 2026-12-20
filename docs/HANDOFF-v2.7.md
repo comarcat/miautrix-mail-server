@@ -1,57 +1,33 @@
-# Handoff — Miautrix Webmail v2.7 UI
+# HANDOFF v2.7.0: nueva UI del webmail + PWA
 
-**Status:** E2–E7 are integrated; E8 source fixes and focused visual/offline evidence are accepted on `v27-integration` at `e422e47`. UI scope is nearly complete; this is not a formal release readiness sign-off because production-backend QA remains. No backend/API/migration work was added, and nothing has been merged to `main` or deployed.
+**Estado:** CERRADA por el dueño el 2026-12-19 (hora local) tras la QA en el preview `/qa-v27/`, en escritorio y en Android con la app instalada. Rama `v27-rebuild` unida a `main` y subida a `origin/main`; despliegue a producción en curso (ver "Despliegue"). Sin migraciones, sin cambios de `.env` y sin cambios de servidor. Rollback: v2.6.0 (`v2.6.0-570323f-202612131248`).
 
-## Resume here
+Este documento reemplaza el estado anterior (2026-12-14, `v27-integration`). El detalle de la reconstrucción está en [`HANDOFF-v2.7-rebuild.md`](HANDOFF-v2.7-rebuild.md) y el alcance en [`PLAN-v2.7.md`](PLAN-v2.7.md).
 
-1. Use `C:/Users/miauadmin/orca/workspaces/miautrix-mail-server/v27-integration`, branch `v27-integration`.
-2. Current source is `e422e47` (`Fix E8 base path and offline view recovery`), on `9a56647` (`Split authenticated webmail views for v2.7`), after E7 merge `06f360f` and capture harness merge `e94f667`.
-3. The QA gallery and evidence live under `ui/v2.7-build/integration/`; see `index.html` and `READMEQA.md`. E4's 47 baseline screenshots and 8 focused post-fix captures are complete; E2 added 8 post-logo Login captures and offline→online lazy-view recovery evidence.
-4. Remaining work is review/coverage only: manual screenshots for E2 search/attachment/bulk, per-panel E6 visual evidence, MFA against a real backend account, service-worker update-banner lifecycle, and a writable shared-sender fixture. Do not call those verified.
+## Qué se entregó
+- **Webmail nuevo** portado de las 31 pantallas Stitch (`ui/v2.7-stitch/`): shell nuevo (TopBar, Sidebar, BottomNav, MobileDrawer), Correo, Redacción, Calendario, Contactos, Ajustes, Seguridad/MFA, Login, PWA y avisos. Tailwind v4 con tokens de diseño, tema claro/oscuro, ES/EN.
+- **PWA instalable** (manifest, iconos, service worker solo con assets versionados) y fila "Instalar app" en Ajustes. Avisos de sin conexión, sesión caducada y nueva versión.
+- **Aviso de nueva versión** basado en `version.json` del bundle publicado (generado por un plugin de Vite y excluido del service worker). Corrige el bug del backlog de v2.6, en el que el aviso comparaba con el SHA del API y no se quitaba nunca.
+- **Layout responsive** con una sola regla de modo compacto (`COMPACT_LAYOUT_QUERY` en `app/useCompactLayout.ts`, variantes Tailwind `compact`, `desk`, `wide-desk` y `extra-desk` en `styles/tokens.css`). El teléfono en horizontal usa la vista móvil.
+- **Refresco asíncrono** de la lista y de los contadores: cada N minutos según el ajuste (5 por defecto) y después de enviar, eliminar, mover, archivar, marcar como spam o aplicar acciones masivas. Se pausa con la pestaña oculta o sin conexión, y descarta las respuestas viejas o de otra carpeta.
+- **Tema oscuro legible:** los correos HTML se muestran sobre lienzo claro. Una auditoría automática de contraste (`webmail/scripts/`) da 0 problemas.
+- `legacy.css` y `pwa.css` eliminados. Vistas con carga diferida; bundle principal de unos 332 kB.
 
-## Integrated scope
+## Verificación
+- `pnpm --filter webmail test`: 141/141 (33 archivos). Build y lint correctos; las advertencias de lint son las preexistentes.
+- Gate visual (SSIM ≥ 0.75, diff ≤ 12 %): galería en `ui/v2.7-build/visual/final/`, con las evidencias de las rondas R8 en `ui/v2.7-build/visual/r8*/`. La pantalla 26 (redacción a página completa) es una desviación aprobada. Las pantallas que quedaron por debajo del gate las aceptó el dueño en la QA en vivo.
+- QA del dueño con datos reales en `/qa-v27/`: escritorio, Android en vertical y horizontal, y la PWA instalada en Android.
+- 3 revisiones de código con Sonnet (layout, PWA/avisos y refresco); todos los hallazgos se corrigieron.
 
-- E2 inbox: search, list/reading pane, attachment preview, mailbox permissions, message actions and bulk operations.
-- E3 composer: recipient chips, responsive identity/recipient layout, Cc/Cco controls and signatures.
-- E4 calendar: month/week/agenda and event workflows.
-- E5 contacts: directory/personal contacts, details and editing workflows.
-- E6 settings/auth: settings sections, password, MFA recovery, devices, rules, folders, signatures, out-of-office and alerts.
-- E7 PWA: manifest/icons, base-aware service worker, install flow, offline/session-expired/update notices. The worker caches versioned static app assets only; no message content is cached.
-- E8: Orca/Edge capture CLI (`webmail/scripts/capture.mjs`), explicit capture lists with ready selectors, and lazy-loaded Inbox/Composer/Contacts/Calendar/Rules views. Shell, Login and Change Password remain eager.
-- E8 recovery: an authenticated-view error boundary preserves the eager shell and PWA notices if a lazy import fails. It provides localized reconnect guidance and enables a reload action only while online.
-- E8 fixes: brand image URLs normalize Vite `BASE_URL`; the iPhone/Mac setup action is localized; Calendar week chips use paired light/dark text colors and improved mobile padding.
+## Pasa a v2.8 (necesita servidor)
+Lista de sesiones, grupos e importación de contactos, contraseña olvidada, colores y compartición de calendarios múltiples, orden de reglas, push real de notificaciones, contraseñas de aplicación, firma por identidad, fechas de fuera de oficina, reenvío con adjuntos originales, límite de tamaño de adjuntos expuesto, personalización de marca y revisión de ediciones. Detalle en `PLAN-v2.7.md` ("Pasa a la 2.8").
 
-## Verification at `e422e47`
+## Despliegue
+- `scripts/deploy-release.ps1`: primero dry run, luego despliegue real sin `-RunMigrations` (no hay migraciones). Ver `docs/DEPLOYMENT.md`.
+- El preview `/qa-v27/` vivía dentro del directorio webmail del release v2.6.0. Con el release nuevo deja de estar publicado; ya no hace falta.
+- Después de desplegar, los usuarios con la PWA o la pestaña abiertas verán el aviso "Hay una nueva versión", que se resuelve con Recargar.
 
-- `pnpm --filter webmail test`: 96/96 tests pass, including four BASE_URL normalization cases and an offline lazy-import error-boundary test.
-- `pnpm --filter webmail build` with `WEBMAIL_BASE_PATH=/webmail`: exit 0. Main entry 357.39 kB; feature chunks remain under 60 kB; no chunk exceeds 500 kB and no ineffective dynamic import warning remains.
-- `pnpm --filter webmail lint`: exit 0.
-- `git diff --check`: exit 0. Production bundle contains the normalized `/webmail/` logo URL and `dist/images/LogoIcon.png` exists. E2 confirmed `GET /webmail/images/LogoIcon.png` → `200 image/png`, 65,743 bytes; browser natural size 167×198.
-- Production JavaScript scan of all generated `dist/assets/*.js`: absent `e1-mock-session-token`, `dev-only-one-time-token`, `JBSWY3DPEHPK3PXP`, `MAUI-TRIX-2027`, `Elena Vargas`, fixture event `Quarterly Planning Event`, DEV route keys `pwaPreview`, `mock=e2`, `mockComposer`, `e4-preview=1`, and `e5-preview=1`.
-- Production asset scan: no checked DEV fixture sentinels (`e1-mock-session-token`, `dev-only-one-time-token`, `JBSWY3DPEHPK3PXP`, `MAUI-TRIX-2027`, fixture contact/calendar strings) found.
-- Manual Orca checks on the current integration preview (`http://127.0.0.1:5196/`): E2 search filters to the matching invoice, PDF preview opens an isolated viewer, bulk selection reveals actions, and the From control switches to the fixture alias. E6 Settings → Security & MFA and Devices & PWA load through the lazy settings view. E3 Cco reveals the Bcc textbox. These were browser interactions at Orca's 1935×1289 desktop viewport; target-size screenshots remain in E4's matrix.
-- Combined E2/E3/E4/E5 direct preview routes mounted with expected fixture text and requested language/theme after lazy loading.
-
-## E8 coverage and known limits
-
-The gallery contains 47 declarative matrix PNGs (base `9a56647`, with affected rows refreshed), 8 targeted E4/E6 captures at `e422e47`, 8 post-logo Login variants, and 15 manual states including E2 mobile read and PWA offline→online recovery evidence. Each matrix PNG is exactly 1280×1024 or 390×884; the configured `lang`/theme and text were validated by the harness. E4's affected mobile-week titles still show only about 4–6 characters per 7-day cell at 390px; agenda view shows full titles and the page has no horizontal root overflow.
-
-The E2 local mock mailbox is read-only and exposes the primary identity plus an alias; primary→alias selection was exercised. The writable shared-mailbox identity shown in Stitch frame 26 was unavailable, so that option was not tested. Search, isolated PDF preview and bulk toolbar were exercised on the fixture, but only the mobile reading case has a dedicated stored manual screenshot. E6 Security/MFA and Devices/PWA navigation was interacted with using fake data, but dedicated per-panel screenshot states and real-backend MFA validation remain outstanding. No production update-banner/SW-upgrade lifecycle was tested; the worker cache remains static-assets only. Frame 30 is v2.8 and excluded.
-
-## Base-path and offline checks
-
-The approved logo fix normalizes Vite base values `/`, `./`, `/webmail`, and `/webmail/`; the production build emits `/webmail/images/LogoIcon.png`. E7 confirmed manifest and service-worker paths under `/webmail/`, with service-worker scope `/webmail/`. E2 verified the image over the production subpath and recaptured all 8 login variants. E2 also verified a real lazy-tab failure while offline and successful reload/re-entry when online; the app keeps its shell and offers an online-only reload fallback.
-
-## Evidence and records
-
-- Stitch source screens: `ui/v2.7-stitch/`.
-- E2–E7 reviewed artifacts: `ui/v2.7-build/e2/` through `e7/`.
-- E8 QA list/notes/PNG: `ui/v2.7-build/integration/` (maintained by E4 until artifact handoff).
-- Current project plan: `docs/PLAN-v2.7.md`; changes are listed in `CHANGELOG.md` under `[Unreleased] — v2.7`.
-- Offline ITFlow development note: `docs/itflow-pending/t20-itf-p2-v27-t20-n3.txt` in the main repository. Keep `operation_id=itf-p2-v27-t20-n3`, mark it PENDIENTE NO ENVIADO until the authorized manual upload. The note must stay under 20,000 characters; human hours were not supplied, so do not add a time entry.
-
-## Remaining release gates
-
-1. Review the complete gallery and the exact coverage gaps in `ui/v2.7-build/integration/READMEQA.md`; no full 47-case rerun is needed for documentation-only changes.
-2. If later source changes occur, rerun tests/build/lint, inspect production assets for DEV sentinels, and retain the 500 kB warning threshold.
-3. Update offline ticket note #3 with any final integration hash/review status. The note stays PENDIENTE NO ENVIADO; do not submit or deploy from this branch.
+## Registros
+- Orca run `run_eafc6b936656` (worktrees `v27r-*`); las specs están en el scratch del chat de Orca `v27r/`.
+- ITFlow: los borradores de notas para los tickets 19 y 20 están en `docs/itflow-pending/` (README con el orden de carga), pendientes de subir con `itflow-mail`. El dueño resuelve los tickets en la UI.
+- Roles: código Orca Codex gpt-6-luna medium; decisiones Claude Opus; revisiones Claude Sonnet; lecturas Claude Haiku.

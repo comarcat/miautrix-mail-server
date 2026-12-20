@@ -1,0 +1,19 @@
+PENDIENTE NO ENVIADO — nota interna ITFlow
+
+Proyecto: 2, itflow-mail
+Ticket: 19 — MST-15, Definición v2.7
+operation_id para carga futura: itf-p2-v27-t19-n2-20261219
+Fecha de preparación: 2026-12-20 UTC
+
+Decisiones de definición, 2026-12-19:
+
+- QA visual rechazada por el propietario el 2026-12-19. La UI de v27-integration no se parecía a las referencias Stitch: se había cambiado idioma y CSS, pero no la estructura de las pantallas.
+- Decisión: reconstruir la UI portando la estructura de las 31 pantallas Stitch, no reestilizar. Rama nueva `v27-rebuild` (local, partiendo de la integración anterior). Paquetes R0a/R0b (fixtures, reloj congelado, nuevo shell) → R1–R6 (correo, redacción, calendario, contactos, ajustes, seguridad, login/PWA) → R7 (limpieza de legacy.css, galería) → R8 (correcciones de la QA del propietario).
+- Gate visual: SSIM ≥ 0.75 y diff ≤ 12 % contra los PNG de referencia (0.85 descartado: el renderizado de texto solo ya cuesta ~0.1). La evidencia debe salir de los componentes de producción en el shell real, sin ramas DEV de layout.
+- Reglas de shell: la barra de carpetas, el botón Redactar y el TopBar móvil solo aparecen en Correo. El TopBar de escritorio se mantiene en todas las pestañas.
+- Alcance sin cambios: v2.7 es solo UI. Todo lo que requiera backend (lista de sesiones, grupos de contactos, contraseña olvidada, calendarios compartidos, push real) pasa a v2.8.
+- Desviación aprobada: la pantalla 26 (popup de redacción) se mantiene como página completa en producción.
+- Roles de trabajo: codificación Orca Codex gpt-6-luna medium; decisiones Claude Opus; revisiones Claude Sonnet; lecturas Claude Haiku.
+- Preview de revisión del propietario: https://mail.miautrix.tech/qa-v27/ (no reemplaza producción).
+
+Tiempo humano: no informado ni imputado. No registrar el tiempo de ejecución de los modelos como tiempo de trabajo.
