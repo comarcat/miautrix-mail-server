@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import type {
   Mailbox,
   MailboxAccount,
@@ -31,6 +31,7 @@ import { Toast } from "../components/ui/Toast";
 import { shellIcons } from "../components/ui/icons";
 import { useSession } from "./useSession";
 import { parseRefreshInterval, triggerBackgroundRefresh, useBackgroundRefresh, type RefreshAction } from "./backgroundRefresh";
+import { createMailboxRefreshGate } from "./mailboxRefresh";
 
 const InboxView = React.lazy(() =>
   import("../components/InboxView").then((module) => ({
@@ -173,6 +174,15 @@ const AppContent: React.FC = () => {
   const [selectedMailboxAccount, setSelectedMailboxAccount] =
     useState<string>("");
   const [activeFolderId, setActiveFolderId] = useState<string>("");
+  const selectionRef = useRef({ mailboxId: "", folderId: "" });
+  const mailboxRefresh = useMemo(() => createMailboxRefreshGate<EmailMessage>(
+    (nextMessages) => setMessages(nextMessages),
+  ), []);
+  const setSelection = (mailboxId: string, folderId: string) => {
+    selectionRef.current = { mailboxId, folderId };
+    setSelectedMailboxAccount(mailboxId);
+    setActiveFolderId(folderId);
+  };
   const [folderError, setFolderError] = useState<string | null>(null);
   const [composeInitialState, setComposeInitialState] = useState<ComposeInitialState>(() => {
     const screen26 = import.meta.env.DEV && new URLSearchParams(window.location.search).get("screen") === "26";
@@ -296,6 +306,7 @@ const AppContent: React.FC = () => {
           })),
       );
       setComposerAccounts(identities);
+      selectionRef.current = { mailboxId: primaryMailbox.id, folderId: "" };
       setSelectedMailboxAccount(primaryMailbox.id);
 
       // 2. Fetch Folders and other resources
@@ -337,6 +348,7 @@ const AppContent: React.FC = () => {
       // 3. Fetch messages from Inbox folder
       const inboxFolder = folders.find((f) => f.role === "inbox") || folders[0];
       if (inboxFolder) {
+        selectionRef.current = { mailboxId: primaryMailbox.id, folderId: inboxFolder.id };
         setActiveFolderId(inboxFolder.id);
         const msgRes = await webmailClient
           .getMessages(primaryMailbox.id, inboxFolder.id)
@@ -441,6 +453,7 @@ const AppContent: React.FC = () => {
   ) => {
     const mailboxId = opts.mailboxId ?? selectedMailboxAccount;
     if (!mailboxId) return [];
+    const request = mailboxRefresh.begin();
 
     const retries = opts.retries ?? 0;
     const retryDelayMs = opts.retryDelayMs ?? 250;
@@ -451,13 +464,15 @@ const AppContent: React.FC = () => {
         const msgRes = await webmailClient.getMessages(mailboxId, folderId);
         const data = msgRes.data;
 
+        if (!mailboxRefresh.isLatest(request) || selectionRef.current.mailboxId !== mailboxId || selectionRef.current.folderId !== folderId) return [];
+
         if (opts.retryOnEmpty && data.length === 0 && attempt < retries) {
           attempt++;
           await new Promise((r) => setTimeout(r, retryDelayMs));
           continue;
         }
 
-        setMessages(data);
+        mailboxRefresh.apply(request, selectionRef.current, mailboxId, folderId, data);
         return data;
       } catch (err) {
         if (attempt < retries) {
@@ -473,9 +488,28 @@ const AppContent: React.FC = () => {
   };
 
   const handleFolderChange = async (mailboxId: string, folderId: string) => {
-    setSelectedMailboxAccount(mailboxId);
-    setActiveFolderId(folderId);
+    setSelection(mailboxId, folderId);
     await refreshMessagesForFolder(folderId, { mailboxId });
+  };
+
+  const refreshFolderThenSelect = async (mailboxId: string, sourceFolderId: string, targetFolderId: string, retries = 6) => {
+    mailboxRefresh.invalidate();
+    const request = mailboxRefresh.begin();
+    let data: EmailMessage[] = [];
+    for (let attempt = 0; attempt <= retries; attempt += 1) {
+      try {
+        data = (await webmailClient.getMessages(mailboxId, targetFolderId)).data;
+      } catch {
+        data = [];
+      }
+      if (!mailboxRefresh.isLatest(request) || selectionRef.current.mailboxId !== mailboxId || selectionRef.current.folderId !== sourceFolderId) return;
+      if (data.length > 0 || attempt === retries) break;
+      await new Promise((resolve) => window.setTimeout(resolve, 200));
+    }
+    if (!mailboxRefresh.isLatest(request) || selectionRef.current.mailboxId !== mailboxId || selectionRef.current.folderId !== sourceFolderId) return;
+    setSelection(mailboxId, targetFolderId);
+    mailboxRefresh.apply(request, selectionRef.current, mailboxId, targetFolderId, data);
+    await refreshFoldersForMailbox(mailboxId);
   };
 
   const getMailboxAccount = (mailboxId: string) =>
@@ -646,8 +680,9 @@ const AppContent: React.FC = () => {
         targetMailboxId,
         targetFolderId,
       );
-      requestActionRefresh("move", activeFolderId, selectedMailboxAccount);
-      requestActionRefresh("move", targetFolderId, targetMailboxId);
+      mailboxRefresh.invalidate();
+      requestActionRefresh("move");
+      await refreshFoldersForMailbox(targetMailboxId);
       return;
     }
 
@@ -657,15 +692,14 @@ const AppContent: React.FC = () => {
       messageId,
       targetFolderId,
     );
+    mailboxRefresh.invalidate();
 
     if (targetFolderId !== sourceFolderId) {
-      setActiveFolderId(targetFolderId);
-      const action: RefreshAction = targetFolderId === getFolderIdByRole("archive") ? "archive" : targetFolderId === getFolderIdByRole("junk") ? "spam" : "move";
-      requestActionRefresh(action, targetFolderId, selectedMailboxAccount);
+      await refreshFolderThenSelect(selectedMailboxAccount, sourceFolderId, targetFolderId);
       return;
     }
     const action: RefreshAction = targetFolderId === getFolderIdByRole("archive") ? "archive" : targetFolderId === getFolderIdByRole("junk") ? "spam" : "move";
-    requestActionRefresh(action, sourceFolderId, selectedMailboxAccount);
+    requestActionRefresh(action);
   };
 
   const handleMarkReadMany = async (messageIds: string[], isRead: boolean) => {
@@ -688,6 +722,7 @@ const AppContent: React.FC = () => {
       ),
     );
 
+    mailboxRefresh.invalidate();
     requestActionRefresh("bulk");
   };
 
@@ -711,11 +746,11 @@ const AppContent: React.FC = () => {
     );
 
     if (targetFolderId !== sourceFolderId) {
-      setActiveFolderId(targetFolderId);
-      requestActionRefresh("bulk", targetFolderId, selectedMailboxAccount);
+      await refreshFolderThenSelect(selectedMailboxAccount, sourceFolderId, targetFolderId);
       return;
     }
-    requestActionRefresh("bulk", sourceFolderId, selectedMailboxAccount);
+    mailboxRefresh.invalidate();
+    requestActionRefresh("bulk");
   };
 
   const handleDeleteMessages = async (
@@ -739,6 +774,7 @@ const AppContent: React.FC = () => {
       prev.filter((message) => !messageIds.includes(message.id)),
     );
 
+    mailboxRefresh.invalidate();
     requestActionRefresh("bulk");
   };
 
@@ -786,7 +822,8 @@ const AppContent: React.FC = () => {
     await refreshFoldersForMailbox(selectedMailboxAccount);
   };
 
-  const refreshCurrentData = async (folderId = activeFolderId, mailboxId = selectedMailboxAccount) => {
+  const refreshCurrentData = async () => {
+    const { folderId, mailboxId } = selectionRef.current;
     if (!folderId || !mailboxId) return;
     await Promise.all([
       refreshMessagesForFolder(folderId, { mailboxId }),
@@ -794,11 +831,10 @@ const AppContent: React.FC = () => {
     ]);
   };
 
-  const requestActionRefresh = (action: RefreshAction, folderId = activeFolderId, mailboxId = selectedMailboxAccount) => {
-    triggerBackgroundRefresh(action, () => refreshCurrentData(folderId, mailboxId));
+  const requestRefresh = useBackgroundRefresh(autoRefreshMs, isAuthenticated && !sessionExpired && Boolean(activeFolderId && selectedMailboxAccount), refreshCurrentData);
+  const requestActionRefresh = (action: RefreshAction) => {
+    triggerBackgroundRefresh(action, requestRefresh);
   };
-
-  useBackgroundRefresh(autoRefreshMs, isAuthenticated && Boolean(activeFolderId && selectedMailboxAccount), refreshCurrentData);
   useEffect(() => {
     const onIntervalChanged = () => setAutoRefreshMs(parseRefreshInterval(window.localStorage.getItem("miautrix_webmail_refresh_interval")));
     window.addEventListener("miautrix:webmail:refresh-interval-changed", onIntervalChanged);
@@ -872,7 +908,7 @@ const AppContent: React.FC = () => {
       if (activeFolderId === folderId) {
         const inbox = folders.find((f) => f.role === "inbox") ?? folders[0];
         if (inbox) {
-          setActiveFolderId(inbox.id);
+          setSelection(mailboxId, inbox.id);
           // Load messages for the new folder.
           void refreshMessagesForFolder(inbox.id, { mailboxId });
         }
@@ -896,6 +932,7 @@ const AppContent: React.FC = () => {
       messageId,
       permanent,
     );
+    mailboxRefresh.invalidate();
     requestActionRefresh("delete");
   };
 
@@ -943,6 +980,7 @@ const AppContent: React.FC = () => {
       bodyHtml: msgData.bodyHtml,
     });
 
+    selectionRef.current = { mailboxId: msgData.mailboxId, folderId: activeFolderId };
     setSelectedMailboxAccount(msgData.mailboxId);
     const sentFolder = [
       ...mailboxes,
@@ -952,10 +990,10 @@ const AppContent: React.FC = () => {
         folder.mailboxId === msgData.mailboxId && folder.role === "sent",
     );
     if (sentFolder) {
-      setActiveFolderId(sentFolder.id);
-      requestActionRefresh("send", sentFolder.id, msgData.mailboxId);
+      setSelection(msgData.mailboxId, sentFolder.id);
+      requestActionRefresh("send");
     } else {
-      requestActionRefresh("send", activeFolderId, msgData.mailboxId);
+      requestActionRefresh("send");
     }
     setActiveTab("inbox");
   };

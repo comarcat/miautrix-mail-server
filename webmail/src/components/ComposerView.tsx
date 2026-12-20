@@ -35,7 +35,6 @@ interface ComposerViewProps {
   accounts: ComposerAccount[]; defaultAccountId: string; initialState?: ComposeInitialState; contacts?: Contact[];
   onDiscardClick: () => void;
   onSendClick: (message: { mailboxId: string; from: string; to: string; cc?: string; bcc?: string; subject: string; body: string; bodyHtml?: string }) => Promise<void>;
-  onSent?: () => void;
 }
 
 const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -73,7 +72,7 @@ const insertSignatureBeforeQuote = (html: string, signature?: MailSignature | nu
   return quoteIndex >= 0 ? `${clean.slice(0, quoteIndex)}${sig}${clean.slice(quoteIndex)}` : `${clean}${sig}`;
 };
 
-export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAccountId, initialState, contacts = [], onDiscardClick, onSendClick, onSent }) => {
+export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAccountId, initialState, contacts = [], onDiscardClick, onSendClick }) => {
   const { t } = useI18n();
   const isCompact = useCompactLayout();
   const initialFromId = initialState?.fromAddress
@@ -402,7 +401,6 @@ export const ComposerView: React.FC<ComposerViewProps> = ({ accounts, defaultAcc
 
       if (autosaveRef.current) clearInterval(autosaveRef.current);
       setStatus(t('compose.sent'));
-      onSent?.();
       onDiscardClick();
     } catch (err) {
       setStatus(t('compose.sendFailed', { error: err instanceof Error ? err.message : t('common.unknownError') }));
