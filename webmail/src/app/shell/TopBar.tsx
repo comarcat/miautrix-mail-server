@@ -83,7 +83,7 @@ function AccountMenu({
 
 function Avatar({ email }: { email: string }) {
   return (
-    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-light-primary-container font-label text-label-md text-light-on-primary dark:bg-dark-primary-container dark:text-dark-on-primary">
+    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-light-primary-container font-label text-label-md text-light-on-primary dark:bg-dark-primary-container dark:text-dark-primary">
       {email.slice(0, 2).toUpperCase()}
     </span>
   );
@@ -275,7 +275,7 @@ export function TopBar(props: TopBarProps) {
               <h1 className="m-0 truncate font-headline text-title-md text-light-primary dark:text-dark-primary">
                 {folderTitle}
               </h1>
-              <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-light-primary-container px-gutter-xs font-label text-label-sm tabular-nums text-light-on-primary dark:bg-dark-primary-container dark:text-dark-on-primary">
+              <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-light-primary-container px-gutter-xs font-label text-label-sm tabular-nums text-light-on-primary dark:bg-dark-primary-container dark:text-dark-primary">
                 {unreadCount}
               </span>
             </div>

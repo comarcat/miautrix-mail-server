@@ -1280,6 +1280,7 @@ const AppContent: React.FC = () => {
             mailboxId={selectedMailboxAccount}
             currentUserEmail={currentUserEmail}
             onRulesChanged={(nextRules) => setRules(nextRules)}
+            pwa={pwa}
           />
         </>
       )}

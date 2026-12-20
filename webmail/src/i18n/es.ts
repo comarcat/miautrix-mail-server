@@ -457,6 +457,8 @@ export const es = {
   "settings.pwaNotifications": "Notificaciones PWA",
   "settings.installApp": "Instalar aplicación",
   "settings.installAppHelp": "Añade Miautrix Mail a este dispositivo.",
+  "pwa.iosInstallHelp": "Toca Compartir y después Añadir a pantalla de inicio.",
+  "pwa.androidInstallHelp": "Abre el menú del navegador y elige Instalar aplicación o Añadir a pantalla de inicio.",
   "settings.notificationsActive": "Activas",
   "settings.oooFrom": "Desde",
   "settings.oooUntil": "Hasta",

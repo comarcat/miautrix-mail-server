@@ -18,10 +18,30 @@ describe("rebuilt settings panels", () => {
   it("renders general settings and changes the language", () => {
     const setLanguage = vi.fn();
     const rule: SieveFilterRule = { id: "r1", name: "Move contracts", field: "subject", comparator: "contains", value: "Contract", action: "fileinto", active: true };
-    renderWithI18n(<GeneralSettings language="es" setLanguage={setLanguage} theme="light" setTheme={vi.fn()} refreshInterval="5m" setRefreshInterval={vi.fn()} rule={rule} openSection={vi.fn()} />);
+    renderWithI18n(<GeneralSettings language="es" setLanguage={setLanguage} theme="light" setTheme={vi.fn()} refreshInterval="5m" setRefreshInterval={vi.fn()} rule={rule} openSection={vi.fn()} installPrompt={null} ios={true} standalone={false} onInstall={vi.fn()} />);
     expect(screen.getByRole("heading", { name: /general/i })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/interface language|idioma de la interfaz/i), { target: { value: "en" } });
     expect(setLanguage).toHaveBeenCalledWith("en");
+  });
+
+  it("shows an install action when the browser prompt is available", () => {
+    const onInstall = vi.fn();
+    const prompt = { prompt: vi.fn(), userChoice: Promise.resolve({ outcome: "accepted" as const, platform: "web" }) } as any;
+    renderWithI18n(<GeneralSettings language="en" setLanguage={vi.fn()} theme="light" setTheme={vi.fn()} refreshInterval="5m" setRefreshInterval={vi.fn()} openSection={vi.fn()} installPrompt={prompt} ios={false} standalone={false} onInstall={onInstall} />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Install" })[0]);
+    expect(onInstall).toHaveBeenCalledOnce();
+  });
+
+  it("shows instructions on iOS when there is no browser prompt", () => {
+    renderWithI18n(<GeneralSettings language="en" setLanguage={vi.fn()} theme="light" setTheme={vi.fn()} refreshInterval="5m" setRefreshInterval={vi.fn()} openSection={vi.fn()} installPrompt={null} ios standalone={false} onInstall={vi.fn()} />);
+    fireEvent.click(screen.getAllByRole("button", { name: "How to install" })[0]);
+    expect(screen.getByText(/share.*add to home screen/i)).toBeInTheDocument();
+  });
+
+  it("shows Installed in standalone mode", () => {
+    renderWithI18n(<GeneralSettings language="en" setLanguage={vi.fn()} theme="light" setTheme={vi.fn()} refreshInterval="5m" setRefreshInterval={vi.fn()} openSection={vi.fn()} installPrompt={null} ios={false} standalone onInstall={vi.fn()} />);
+    expect(screen.getAllByText("App installed").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Install" })).not.toBeInTheDocument();
   });
 
   it("renders signatures and edits the signature name", () => {

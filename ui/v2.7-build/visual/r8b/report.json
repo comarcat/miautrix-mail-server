@@ -25,8 +25,8 @@
       "id": "01",
       "state": "reachable",
       "route": "inbox",
-      "ssim": 0.38804846331709636,
-      "diffPercent": 21.00752314814815,
+      "ssim": 0.7086595149856806,
+      "diffPercent": 9.654658564814815,
       "result": "FAIL"
     },
     {
@@ -59,8 +59,8 @@
       "id": "05",
       "state": "reachable",
       "route": "inbox",
-      "ssim": 0.3405779194234604,
-      "diffPercent": 26.796730324074076,
+      "ssim": 0.6059395233003869,
+      "diffPercent": 15.763237847222221,
       "result": "FAIL"
     },
     {
@@ -91,8 +91,8 @@
       "id": "09",
       "state": "reachable",
       "route": "calendar",
-      "ssim": 0.768989040287809,
-      "diffPercent": 6.352502893518519,
+      "ssim": 0.76127553454466,
+      "diffPercent": 7.712962962962963,
       "result": "PASS"
     },
     {
@@ -264,8 +264,8 @@
       "id": "28",
       "state": "reachable",
       "route": "system-notices",
-      "ssim": 0.5760766725893104,
-      "diffPercent": 27.77032696759259,
+      "ssim": 0.6414366088733969,
+      "diffPercent": 23.634765625,
       "result": "FAIL"
     },
     {

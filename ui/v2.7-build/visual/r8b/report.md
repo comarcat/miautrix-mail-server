@@ -8,15 +8,15 @@ Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910
 
 | Screen | SSIM | Diff | Crop SSIM | Crop diff | Reachability | Result |
 |---|---:|---:|---:|---:|---|---|
-| 01 | 0.3880 | 21.01% | — | — | reachable | FAIL |
+| 01 | 0.7087 | 9.65% | — | — | reachable | FAIL |
 | 02 | — | — | — | — | reachable | MISSING |
 | 03 | — | — | — | — | reachable | MISSING |
 | 04 | — | — | — | — | reachable | MISSING |
-| 05 | 0.3406 | 26.80% | — | — | reachable | FAIL |
+| 05 | 0.6059 | 15.76% | — | — | reachable | FAIL |
 | 06 | — | — | — | — | reachable | MISSING |
 | 07 | 0.7872 | 4.33% | — | — | reachable | PASS |
 | 08 | — | — | — | — | reachable | MISSING |
-| 09 | 0.7690 | 6.35% | — | — | reachable | PASS |
+| 09 | 0.7613 | 7.71% | — | — | reachable | PASS |
 | 10 | — | — | — | — | reachable | MISSING |
 | 11 | — | — | — | — | reachable | MISSING |
 | 12 | — | — | — | — | reachable | MISSING |
@@ -35,7 +35,7 @@ Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910
 | 25 | — | — | — | — | reachable | MISSING |
 | 26 | — | — | — | — | reachable | MISSING |
 | 27 | 0.3615 | 24.73% | — | — | reachable | FAIL |
-| 28 | 0.5761 | 27.77% | — | — | reachable | FAIL |
+| 28 | 0.6414 | 23.63% | — | — | reachable | FAIL |
 | 29 | — | — | — | — | reachable | MISSING |
 | 31 | — | — | — | — | reachable | MISSING |
 

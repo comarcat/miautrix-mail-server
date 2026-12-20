@@ -89,7 +89,7 @@ describe('send identities', () => {
         onSendClick={async () => undefined}
       />,
     );
-    expect(screen.getByRole('button', { name: 'From' })).toHaveTextContent('sales@example.test');
+    expect(screen.getByLabelText('From')).toHaveValue('mailbox-1:sales');
   });
 });
 
@@ -119,13 +119,12 @@ describe('composer identity signature and reply-all entry point', () => {
       { id: 'mailbox-1:sales', address: 'sales@example.test', mailboxId: 'mailbox-1' },
     ]} defaultAccountId="mailbox-1" initialState={{ mode: 'replyAll', to: 'one@example.test', cc: 'two@example.test', subject: 'Re: Topic', body: 'Quoted message' }}
       onDiscardClick={() => undefined} onSendClick={async () => undefined} />);
-    const from = screen.getByRole('button', { name: 'From' });
-    const signature = container.querySelectorAll('select')[0] as HTMLSelectElement;
+    const from = screen.getByLabelText('From');
+    const signature = container.querySelectorAll('select')[1] as HTMLSelectElement;
     await waitFor(() => expect(signature.options.length).toBe(3));
     fireEvent.change(signature, { target: { value: 'sales' } });
     expect(container.querySelector('[contenteditable="true"]')?.textContent).toContain('Sales team');
-    fireEvent.click(from);
-    fireEvent.click(screen.getByRole('option', { name: /sales@example.test/ }));
+    fireEvent.change(from, { target: { value: 'mailbox-1:sales' } });
     expect(signature.value).toBe('default');
     expect(screen.getByText('one@example.test')).toBeInTheDocument();
     expect(screen.getByText('two@example.test')).toBeInTheDocument();

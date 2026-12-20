@@ -167,6 +167,12 @@ describe('Webmail SPA UI Flow', () => {
           attachments: [],
         } as any],
       });
+      vi.spyOn(webmailClient, 'getMessageDetail').mockResolvedValue({ data: {
+        id: 'm1', mailboxId: 'mb1', folderId: 'inbox', from: { name: 'Miautrix Security Ops', email: 'security@miautrix.org' },
+        to: [{ name: 'Alex Vance', email: 'alex.vance@miautrix.org' }], subject: 'Quarterly TLS & Security Audit Completed',
+        snippet: 'Security audit summary', bodyHtml: '<p>Security audit summary</p>', bodyText: 'Security audit summary', receivedAt: '2026-09-18T10:00:00Z',
+        isUnread: true, attachments: [],
+      } as any });
       vi.spyOn(webmailClient, 'getContacts').mockResolvedValue({
         data: [
           { id: 'c1', name: 'Miautrix Postmaster', email: 'postmaster@miautrix.org', organization: 'Miautrix', book: 'personal' },
@@ -185,6 +191,23 @@ describe('Webmail SPA UI Flow', () => {
       });
       vi.spyOn(webmailClient, 'getSieveScripts').mockResolvedValue([]);
       vi.spyOn(webmailClient, 'getDeviceNotice').mockResolvedValue(false);
+    });
+
+    it('compares version.json build_id with this bundle and keeps matching builds quiet', async () => {
+      const versionFetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ build_id: import.meta.env.VITE_BUILD_ID ?? 'dev' }) } as Response);
+      render(<App />);
+      await waitFor(() => expect(versionFetch).toHaveBeenCalledWith(expect.stringContaining('version.json'), { cache: 'no-store' }));
+      expect(screen.queryByText('A new version is available')).not.toBeInTheDocument();
+    });
+
+    it('shows a different deployed build, rechecks on focus, and dismisses for this bundle id', async () => {
+      const versionFetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ build_id: 'deployed-other-build' }) } as Response);
+      render(<App />);
+      expect(await screen.findByText('A new version is available')).toBeInTheDocument();
+      fireEvent(window, new Event('focus'));
+      await waitFor(() => expect(versionFetch.mock.calls.filter(([url]) => String(url).includes("version.json")).length).toBeGreaterThanOrEqual(2));
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      expect(screen.queryByText('A new version is available')).not.toBeInTheDocument();
     });
 
     it('shows and dismisses the MFA device notice', async () => {
