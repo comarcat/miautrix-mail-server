@@ -27,9 +27,11 @@ Desarrollo #5 — reconstrucción visual v2.7 y cierre
 - Refresco asíncrono sin recargar: cada N minutos según el ajuste (5 por defecto), y al momento después de enviar, eliminar, mover, archivar, marcar como spam o aplicar una acción masiva. Se pausa con la pestaña oculta y sin conexión. Las respuestas viejas o de otra carpeta se descartan, y un correo eliminado no reaparece.
 - Revisiones Sonnet: 3 rondas, todos los hallazgos corregidos.
 
-4) Estado final: rama local `v27-rebuild` = d559825, sin subir a GitHub. 141/141 tests, build OK (bundle principal ~332 kB), lint con exit 0 (solo advertencias preexistentes). Preview qa-v27 = d559825; las versiones anteriores quedan guardadas en el servidor para revertir. Producción sin cambios: sigue en v2.6.0.
+4) Estado final: 141/141 tests, build OK (bundle principal ~332 kB), lint con exit 0 (solo advertencias preexistentes).
+- El 2026-12-19 el propietario cerró v2.7 después de revisar el preview final en escritorio y en Android con la app instalada.
+- `v27-rebuild` se unió a main y se subió a origin/main (a1d5adc; handoff en b50e748).
+- Desplegada en producción el 2026-12-20 04:10 UTC como v2.7.0-a1d5adc-202612200407. Sin migraciones; antes de desplegar se sacó un backup de la base (20261220T041024Z). Servicios activos, / y /health responden 200, y version.json = a1d5adc. Rollback: v2.6.0.
 - Aplazado a v2.8, porque necesita backend: lista de sesiones, grupos de contactos, contraseña olvidada, calendarios compartidos y push real.
-- El 2026-12-19 el propietario indicó que v2.7 se cierra con esta última ronda (R8c), pendiente de que revise el preview final. El push, el PR y el despliegue a producción requieren su aprobación aparte.
 
 Agentes y modelos: codificación Orca Codex gpt-6-luna medium; coordinación y decisiones Claude Opus; revisiones de código Claude Sonnet; lecturas Claude Haiku.
 Tiempo humano: no informado ni imputado. No registrar el tiempo de ejecución de los modelos como tiempo de trabajo.

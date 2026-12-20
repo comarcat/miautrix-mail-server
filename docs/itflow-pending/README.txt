@@ -1,6 +1,6 @@
 ITFlow pending internal notes — v2.7 (updated 2026-12-20 UTC)
 
-These plain-text notes are drafts only. None has been sent to ITFlow.
+UPLOADED 2026-12-20 04:12 UTC via itflow-mail (all 5 verified): ticket 19 replies 163, 164; ticket 20 replies 165 (n3, condensed), 166 (n4, condensed), 167 (n5, final with deploy). Kept for the record; do not upload again.
 Project 2, MCP server itflow-mail only (never `itflow`). Internal notes only. Do not resolve tickets,
 change status, post public replies, or log model runtime as work time. The owner resolves the tickets in the UI.
 

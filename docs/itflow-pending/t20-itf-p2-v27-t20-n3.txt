@@ -1,0 +1,104 @@
+PENDIENTE NO ENVIADO — nota interna ITFlow
+
+Proyecto: 2, itflow-mail
+Ticket: 20 — MST-16, Development
+operation_id para carga futura: itf-p2-v27-t20-n3
+Nota de desarrollo #3; preparada 2026-12-14 17:49:43 UTC
+Actualizada: 2026-12-14 19:23:36 UTC
+
+Revisión y capturas del trabajo E1–E6 de la interfaz v2.7:
+
+- E1, commit 255fe7d: aún sin integrar; 48 pruebas pasan. La primera ejecución de pruebas agotó el tiempo al correr en paralelo; después la ejecución completa terminó 48/48 verde.
+- E2, commits `f23559c` (helper de fechas/locale, textos mock/tema; 53 pruebas, build OK) y `9757443` (port ReadingPane Stitch/Tailwind/dark, acciones, móvil y seguridad; mapper SPF/DKIM/DMARC omitido si falta API, API tests y banner wait; 55 pruebas, build OK). Pendiente: Inbox/sidebar delgada y revisión visual final; no integrado.
+- E3, commit `1f52ce93779ebb25d0c208284facb9bf67b469c3` (`Polish E3 composer mobile layout`), integrado en `v27-integration`: 50 pruebas pasan. Incluye ajuste CSS y ocho capturas PNG validadas en `ui/v2.7-build/e3/`.
+- E3 validación: `pnpm --filter webmail test` pasó 50/50; build OK; lint exit 0 con 18 advertencias preexistentes del paquete (oxlint no analiza CSS). Ocho PNG `?mockComposer=1` (ES/EN × claro/oscuro × desktop/móvil), dimensiones desktop 1280×1024 y móvil 390×884; idioma, clase `.dark` y fonts listos coinciden con cada archivo.
+- E3 Cco: click muestra textbox Cco; fila mide 358 px dentro de 358 px disponibles a 390 px; `scrollWidth` del documento es 390 px. Selector De móvil: 286 px. Contraste Contactos dark: rgb(176,200,235) sobre card rgb(0,15,33); light: rgb(0,15,34) sobre blanco. PNG inspeccionados; el cuerpo mock aparece tras dos animation frames.
+- E3 procedimiento e índice: `ui/v2.7-build/e3/README.md` y `index.html`.
+- E6 base `268d8ea`; merge E3→E6 committed como `7dc1e98`, preservando estilos composer/settings y ambas entradas CHANGELOG. Tras merge: test 54/54 y build OK.
+- E6 port visual en curso: Login, contraseña y dispositivos reciben clases Tailwind con tokens responsive/light/dark; navegación mobile lista→detalle para las 7 secciones. Se corrigieron ids de general, firmas y alertas. Fixture/mock API DEV copiado del commit E1 para capturas locales `?mock=1`, sin servidor.
+- Captura Orca real del login E6 a 1280×900 y 390×844: sin clipping. Captura settings móvil lista→detalle general encontró selector de refresco recortado; grid responsivo ya corregido, falta recaptura.
+- E6 pendientes: port visual detallado Stitch de vistas 03/04/11/12/16/18/20/21/25/31, inspección visual settings móvil/desktop, gates finales y commit del port.
+- Build/lint de E1/E2/E3/E6 previos: exit 0, advertencias lint E1=32, E2=20, E3=18, E6=25. No atribuir lint como análisis de CSS.
+- E4/E5/E7/E8: estado previo indicaba no iniciados; root continúa el orden tras E6/E2.
+
+Revisión del arnés E1: etiquetas mezcladas entre bloques; matriz default incompleta; móvil usa iframe de 390 px dentro de PNG 1280 px; no tiene timeout explícito ni verifica PNG después de exit 0. Se documentó, no se corrigió ni integró el arnés.
+
+Agentes/modelos: capturas/documentación Codex GPT-6 Luna medium; decisiones Codex GPT-6 Sol medium; modelo del coordinador en revisión inicial no confirmado. Sin Anthropic.
+
+E3 quedó committed (`1f52ce9`) y `v27-integration` actualizado a ese hash. E6 incorpora E3 por merge `7dc1e98`; cambios UI locales en curso. Sin deploy ni cambios de servidor/API/migraciones. Datos de capturas corresponden únicamente a fixtures DEV, no producción.
+
+Tiempo humano: no informado ni imputado. No registrar runtime de modelos como tiempo de trabajo.
+
+Checkpoint 2026-12-14 22:25 UTC — E4/E6
+
+- E4, commit `298e78b888eb0f2fcb8cd09c30bf08ca13bf3a41` (`Polish E4 calendar UI for v2.7`): 23 files, 10 PNG, README; Sol accepted with 51 tests and suite/build/focused lint green. Rama `comarcat/v27-e4-calendar`; aún no integrada. E5 Contactos está en worktree independiente, parte de base `1f52ce9`, sin commit informado todavía.
+- E6 base `7dc1e98` (merge de E3); el trabajo visual actual está sin commit y pendiente de revisión Sol. Port aplicable en Login, ChangePasswordView, DeviceSettings, SieveRulesView/SieveScriptSettings, shell.css, i18n EN/ES, App/main.tsx y fixture DEV local. Carpetas 25 reutiliza Tailwind existente. No cambios de servidor, API de producción, DB ni migraciones.
+- E6 cubre Login 03/04, General y ajustes mobile lista→detalle 11/12, MFA 16, dispositivos/token 18, firmas/OOO 20, reglas 21, carpetas 25 y cambio de contraseña 31. Interacción Orca real sobre fixtures locales: MFA paso 1→paso 2 con 123456 de prueba; alta dispositivo con `mock-password`, token falso `dev-only-one-time-token`, QR limitado a URL localhost. Captura login MFA usa `mfa_required` simulado en el contexto Orca.
+- E6 gates del diff actual: `pnpm --filter webmail test` 54/54; build exit 0 (aviso chunk >500 kB); lint exit 0 con 10 warnings en API test, SanitizedMessageBody e InboxView; `git diff --check` limpio. Inspección posterior a build de producción encontró ausentes de `webmail/dist/assets` los sentinels de fixtures `dev-only-one-time-token`, `JBSWY3DPEHPK3PXP`, `MAUI-TRIX-2027` y `Elena Vargas`.
+- E6 documentación/capturas localizadas en `ui/v2.7-build/e6/README.md` e `index.html` del worktree E6. 32 PNG: matriz de ocho de Ajustes ES/EN × claro/oscuro × desktop/móvil; más paneles General, Seguridad/MFA enrollment y recovery, password, Devices/token, Rules, Signatures, Folders, y muestras de Login estándar/MFA. Dimensiones comprobadas: 1280×1024 y 390×884. `lang`, clase dark y `scrollWidth` revisados en estados capturados. Login es representativo; no tiene matriz propia de ocho.
+- Observación visual: regla larga aparece truncada dentro del input de nombre debido al ancho visible del control (sigue editable); sin overflow horizontal de página en muestras inspeccionadas. No se declara validación funcional exhaustiva de E6; revisión Sol pendiente.
+- La nota 20 #3 mantiene operation ID `itf-p2-v27-t20-n3`; sigue PENDIENTE NO ENVIADO. La nota 19 mantiene `itf-p2-v27-t19-review-20261214`. Ninguna nota se cargó a ITFlow; no se registran horas humanas ni runtime de modelo.
+
+Checkpoint 2026-12-14 22:32 UTC — E6 aprobado e integrado
+
+- Sol aprobó E6. Implementación comprometida en `a146f9847edd7c9ae0870028e0a1d2602ba8827a` (`Port E6 settings and auth visual UI`); documentación de estado actualizada en `3a470a12a9d9acfec7f5331c5b9fb98d0e7e900a` (`Document E6 integrated capture status`). Rama `v27-integration` fast-forwarded desde E3 a `3a470a12a9d9acfec7f5331c5b9fb98d0e7e900a`.
+- Revalidación tras integrar implementación E6: tests 54/54; build exit 0 con el aviso existente de chunk >500 kB; lint exit 0 con 10 warnings baseline; sin conflictos de código. Build de producción sin los sentinels DEV indicados en checkpoint anterior.
+- README, índice y las 32 capturas E6 se copiaron a `ui/v2.7-build/e6/` del repositorio principal, sin reemplazar otras carpetas/artefactos.
+- Los dos commits E6 se conservan trazables, sin squash. La rama E6 incluye el port y su README actualizado; la rama de integración contiene ambos.
+- Nota sigue PENDIENTE NO ENVIADO; `operation_id` permanece `itf-p2-v27-t20-n3`. No se cargó ITFlow, no se registraron horas.
+
+Checkpoint 2026-12-14 22:38 UTC — E2, E4 y E5 integrados
+
+- E2, rama `comarcat/v27-e2-mail`, implementación `8020819` y README `8765231`; Sol aprobó. Merge a integration `bf53a1b`. Se conservaron las rutas DEV de E2 y E3 en `App.tsx`, más ambas entradas de Changelog. Gates combinados E2+E6+E3: 69/69 tests; build exit 0, bundle 552.66 kB con aviso >500 kB; lint exit 0, sin warnings.
+- E4, rama `v27-e4-calendar`, commit `298e78b`; Sol aprobó. Merge a integration `b4a9e5e`. Se combinaron rutas preview en App y query-language de E1/E2 en I18n provider sin reemplazar comportamiento; gates: 70/70 tests, build exit 0 con bundle 577.80 kB/aviso >500 kB, lint exit 0 sin warnings.
+- E5, rama `v27-e5-contacts`, commit `94323dfc27b08209b1ebb1ad38ca16764850c931`; Sol aprobó. Merge a integration `91533f9`; se preservaron E2, E3 Composer, E4 y E5 preview DEV. Gates del combinado actual: 74/74 tests, build exit 0 con bundle 592.79 kB/aviso >500 kB y lint exit 0 sin warnings.
+- Rama `v27-integration` contiene E3/E6/E2/E4/E5, ordenados con merge commits trazables; worktree de integración `C:/Users/miauadmin/orca/workspaces/miautrix-mail-server/v27-integration`. Se copiaron los artefactos E2, E4 y E5 a `ui/v2.7-build/` del repo principal; no se modificaron fuentes fuera del worktree de integración ni se cargaron estas notas a ITFlow.
+- E7 aún pendiente de hash/aprobación; sus vistas PWA deben integrarse antes del QA/codesplitting final. El aviso de bundle grande (>500 kB) se mantiene visible; no se subió ni ocultó el umbral. Sin servidor, migraciones, API de producción, main ni deploy.
+- Observaciones menores para QA E8: etiquetas desktop `Settings`, `Rules` y botón `New message` del AppShell E3 pueden ocupar dos líneas a 1280 px en EN; comprobar tras E7 sin tratarlas como blocker. Fixtures/screenshots siguen siendo sólo DEV. Las notas 19/20 mantienen sus operation IDs y permanecen PENDIENTES NO ENVIADAS; horas humanas no informadas/no imputadas.
+
+Checkpoint 2026-12-14 22:54 UTC — integración E8 QA preliminar
+
+- QA de lectura/interacción sobre `v27-integration` HEAD `91533f915fd17dfcea55e620db7944b019cf5b5e`, preview Vite `http://127.0.0.1:5196/`, sin API de producción. Gates combinados existentes: 74/74 tests, build y lint exit 0; bundle 592.79 kB con aviso >500 kB.
+- E2 mobile: ancho documento 390 px; selección múltiple, toolbar de acciones y menú real de mover a carpetas; al seleccionar buzón compartido se desactivan acciones mutables. Observación pendiente: badge shared aparenta truncarse en el divisor sidebar/lista, sin confirmar clipping en DOM.
+- E3 mobile: De legible; Cc/Cco accesibles; click real en Cco muestra textbox; no overflow horizontal. Toolbar de formato conserva scroll propio.
+- E4: calendario mes desktop y semana mobile con eventos/controles renderizados; mobile viewport y documento 390×884, `lang=en`, clase `.dark`; sin overflow horizontal. En desktop «Nuevo mensaje» ocupa dos líneas, sin overflow.
+- E5 mobile detail: Carlos Ruiz, datos y acciones Back/Email/Edit/Delete caben; ancho documento 390 px.
+- E6 mobile settings lista/detalle y flujo MFA fixture completado hasta códigos recovery con controles reales; únicamente datos fake. La sección inicial mobile puede variar por timing de montaje.
+- Matriz declarativa y límites documentados en `ui/v2.7-build/integration/captures.json` y `READMEQA.md` (12 rutas representativas, no cobertura exhaustiva frame×viewport). Faltan evidencias explícitas de login 03/04, lectura móvil 15, búsqueda 22, adjunto 23, captura del estado bulk 24, identidad 26, variantes restantes de ajustes y PWA 27/28 cuando E7 esté integrado. Frame 30 se excluye por pertenecer a v2.8.
+- Plan de code splitting, sólo lectura: `App.tsx` importa estáticamente vistas Inbox, Composer, Contacts, Calendar, Sieve Rules, Login y Change Password. Propuesta post-E7/Sol: cargar vistas autenticadas con `React.lazy` y fallback `Suspense`, mantener shell/login inicial eager, preservar APIs/estado/DEV gates y comprobar que sentinels de fixtures no entran a producción. No se cambió código de app.
+- Operación pendiente: nota `itf-p2-v27-t20-n3` sigue PENDIENTE NO ENVIADO; no imputar tiempo humano/runtime modelo.
+
+Checkpoint 2026-12-14 22:58 UTC — arnés de capturas integrado
+
+- Se integró en `v27-integration` el commit de arnés revisado por Sol `9543a04d04fc115eb41c65d54bdfc417338edb45` mediante merge `e94f667` (`Improve webmail capture harness`). Sólo se incorporaron `webmail/scripts/capture.mjs` y `webmail/scripts/README.md`; ayuda CLI y `git diff --check` pasan. El script admite `readySelector`, comprueba texto, idioma/tema, fonts y dos requestAnimationFrame, y usa viewport móvil real.
+- `captures.json` + `READMEQA.md` permanecen sin stage para que E4 complete/valide matriz final; no se editaron después de su coordinación. E4 confirmó que dejaría intacto el JSON actual.
+- Durante el merge Git reportó permisos denegados al limpiar metadata de worktrees antiguos, pese a completar el merge y quedar HEAD limpio de merge; no se alteró ni investigó metadata ajena.
+- No se ejecutó captura final en este checkpoint. Nota 20 #3 continúa PENDIENTE NO ENVIADO, `operation_id` `itf-p2-v27-t20-n3`; sin tiempo humano imputado.
+
+Checkpoint 2026-12-15 03:42 UTC — E7 integrado y E8 code splitting
+
+- E7 `00066f99d3d992348123e46f043caa5af5e14594` integrado por merge `06f360f`; se conservaron port E6 Login/i18n, rutas DEV E2–E5, avisos versionados y props PWA. Harness E8 `9543a04d04fc115eb41c65d54bdfc417338edb45` ya integrado por `e94f667`.
+- E8 lazy views committed como `9a56647`: Inbox, Composer, Contacts, Calendar y Rules cargan en sus límites de panel con Suspense accesible. Shell/Login/Change Password siguen eager. Los mocks preview E3/E4/E5 y el mock E2 se cargan solo bajo sus gates DEV.
+- Gates tras split: 91/91 tests, build exit 0, lint exit 0, diff-check limpio. Bundle: entry 355.70 kB, vistas <60 kB, ningún chunk >500 kB; desaparecieron avisos de imports dinámicos ineficaces. Scan de assets de producción sin sentinels DEV `e1-mock-session-token`, `dev-only-one-time-token`, `JBSWY3DPEHPK3PXP`, `MAUI-TRIX-2027`, `Elena Vargas` ni evento fixture.
+- Orca en 5196 confirmó deep routes E2/E3/E4/E5 tras lazy; lang/tema/texto esperados. Interacciones: E2 búsqueda filtra “Factura”, preview PDF abre visor con iframe aislado, selección bulk muestra toolbar; identidad From cambia al alias fixture. E6 Security & MFA y Devices & PWA cargan por lazy; E3 Cco abre textbox. Orca usó viewport desktop 1935×1289 para esas interacciones; capturas finales objetivo las gestiona E4.
+- E7 smoke inicial de producción con `WEBMAIL_BASE_PATH=/webmail`: manifiesto/service worker resuelven en `/webmail/`, scope `/webmail/`, cache solo assets estáticos versionados. El bug original del logo (`/images/LogoIcon.png` fuera del base) fue corregido en el checkpoint E8 posterior.
+- QA E4, último estado coordinador: 41/46 casos y 40 core pasaron; PNG/matriz final pendientes. El fixture E2 configurado tiene buzón compartido solo lectura y expone primaria+alias; no se verificó la tercera identidad compartida de Stitch frame 26 porque no existe buzón compartido writable en ese fixture. No inventar respuesta API.
+- Rama/worktree `v27-integration`; no backend, API, DB, migraciones, main ni deploy. Cambios para QA se registran en `docs/HANDOFF-v2.7.md`, `docs/PLAN-v2.7.md` y `CHANGELOG.md` (branch integration). La nota sigue PENDIENTE NO ENVIADA con `operation_id=itf-p2-v27-t20-n3`; no horas humanas informadas ni imputadas.
+
+Checkpoint 2026-12-15 03:43 UTC — fixes aprobados E8 y recuperación offline
+
+- Sobre base E8 `9a56647`, se corrigió la ruta de marca con `BASE_URL` normalizado (tests para `/`, `./`, `/webmail`, `/webmail/`); se localizó el botón de configuración iPhone/Mac en EN/ES; y el calendario semana usa colores on-token para chips en ambos temas con padding/line-height móvil mejorado.
+- `ViewLoadBoundary` envuelve Suspense de vistas autenticadas dentro de AppShell: si falla la importación lazy, shell/nav/avisos PWA continúan visibles, la alerta indica reconectar y el botón de recarga sólo se habilita al estar online. Test `React.lazy(Promise.reject)` verifica alerta, shell persistente, botón offline deshabilitado y acción al volver online. Login permanece eager; el service worker no amplía cache ni se promete correo offline.
+- Gates posteriores a cambios: 96/96 tests en 27 archivos; build con `WEBMAIL_BASE_PATH=/webmail` exit 0; lint exit 0; `git diff --check` exit 0. Entry principal 357.39 kB, vistas <60 kB, sin aviso de chunk >500 kB. Bundle normaliza a `/webmail/images/LogoIcon.png` y `webmail/dist/images/LogoIcon.png` existe.
+- E2 completó smoke de logo y recuperación offline en preview aislado: `/webmail/images/LogoIcon.png` HTTP 200 `image/png`, 65,743 bytes, natural size 167×198; el test lazy Contacts sin chunk cacheado deja shell/nav/PWA visibles y fallback accesible con Retry disabled offline; al reconectar permite reload, Inbox y vista Contacts con chunk HTTP 200. Capturas: `manual/pwa-offline-lazy-recovery-fallback.png`, `manual/pwa-online-lazy-contacts-recovered.png`.
+- E2 recapturó 8 variantes Login post-logo: ES/EN × claro/oscuro × 1280×1024 desktop y 390×884 mobile en `ui/v2.7-build/integration/manual/Login-*.png`; revisión muestra logo visible.
+- E4 recapturó 8 casos dirigidos (4 semana mobile ES/EN × claro/oscuro; 4 E6 Settings ES desktop/mobile × claro/oscuro). Matriz existente: 47 PNG baseline `9a56647` con filas afectadas refrescadas; galería dirigida tiene 8 nuevos PNG `e422e47`. Conteo artefactos: 70 PNG (47 +8 dirigidos +15 manual, uno reproduce histórico root vacío pre-fix). Dimensiones matriciales/dirigidas: 24×1280×1024 y 31×390×884; Login 8 además verificadas por E2 en sus dimensiones exactas.
+- Review E4: contraste y localización corregidos pasan; título de evento en semana mobile queda limitado a unos 4–6 caracteres por celda entre siete columnas a 390px, mientras Agenda conserva texto completo; no hay overflow horizontal de página. Es limitación visual menor.
+- Cobertura pendiente exacta: no MFA contra backend/cuenta real; no ciclo real de actualización del service worker/banner; no fixture de identidad compartida writable (alias primario sí ejercitado); screenshots separados para búsqueda, adjunto y bulk (interacción ya probada pero no guardada como captura); pantallas individuales E6 requieren evidencia visual. Stitch frame 30 es v2.8 fuera de alcance. No se afirma lectura/escritura de correo offline.
+- Sol aceptó alcance UI v2.7 como completo/casi-release sujeto a QA contra backend real; no es formal sign-off de release. Hash fuente E8 `e422e47d48dedd2a9df8541287df2b81408c5c13`; gates 96/96/build/lint/diff-check verdes. Scan `dist/assets/*.js`: ausentes seis sentinels (`e1-mock-session-token`, `dev-only-one-time-token`, `JBSWY3DPEHPK3PXP`, `MAUI-TRIX-2027`, `Elena Vargas`, `Quarterly Planning Event`) y claves DEV `pwaPreview`, `mock=e2`, `mockComposer`, `e4-preview=1`, `e5-preview=1`.
+- QA, matriz, 70 PNG, gallery `index.html`, READMEQA, HANDOFF y PLAN quedaron comprometidos en `73bbe5bda1e2405b9fdea023422d5aede7e452a9` (`Document v2.7 integration QA evidence`). Se copiarán a la carpeta de artifacts del repo principal para lectura; sin tocar app/código/metadata ajenos.
+- Código/tests/docs integrados selectivamente en commit `e422e47d48dedd2a9df8541287df2b81408c5c13` (`Fix E8 base path and offline view recovery`) de `v27-integration`. Los PNG/JSON/README de QA de E4 quedaron fuera del commit.
+- Sin backend/API/DB/migraciones, sin main/merge a main/deploy. Nota continúa PENDIENTE NO ENVIADA, `operation_id=itf-p2-v27-t20-n3`; no horas humanas ni runtime de modelos imputados. Ejecución: Codex gpt-6-luna medium; decisión/revisión Sol medium.
+
+Checkpoint cierre documental — 2026-12-15
+- HEAD de integración: 5ff0474c0c12b2465a46f283bae5aa2a01381749; fuente aceptada: e422e47d48dedd2a9df8541287df2b81408c5c13. QA autoritativa: C:/Users/miauadmin/orca/workspaces/miautrix-mail-server/v27-integration/ui/v2.7-build/integration/ (70 PNG; matriz 47 + dirigidas 8 + manuales 15; READMEQA.md e index.html). Gates 96/96/build/lint; recuperación lazy offline→online verificada. Pendiente NO ENVIADO, operation_id=itf-p2-v27-t20-n3. Sin horas humanas informadas ni imputadas.
