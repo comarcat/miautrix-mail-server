@@ -1,0 +1,8 @@
+[
+ {"name":"general-dark-1280x1080","query":"screen=11&mock=1&view=settings#settings-generalLanguage","width":1280,"height":1080,"language":"en","theme":"dark","expectText":"General"},
+ {"name":"general-light-1280x1080","query":"screen=11&mock=1&view=settings#settings-generalLanguage","width":1280,"height":1080,"language":"en","theme":"light","expectText":"General"},
+ {"name":"general-dark-mobile-390x884","query":"screen=11&mock=1&view=settings#settings-generalLanguage","width":390,"height":884,"language":"en","theme":"dark","expectText":"General"},
+ {"name":"signatures-ooo-dark-1280x1080","query":"screen=20&mock=1&view=settings","width":1280,"height":1080,"language":"en","theme":"dark","expectText":"Firmas"},
+ {"name":"signatures-ooo-light-1280x1080","query":"screen=20&mock=1&view=settings","width":1280,"height":1080,"language":"en","theme":"light","expectText":"Firmas"},
+ {"name":"signatures-ooo-dark-mobile-390x884","query":"screen=20&mock=1&view=settings","width":390,"height":884,"language":"en","theme":"dark","expectText":"Firmas"}
+]

@@ -30,6 +30,7 @@ import { Dialog } from "../components/ui/Dialog";
 import { Toast } from "../components/ui/Toast";
 import { shellIcons } from "../components/ui/icons";
 import { useSession } from "./useSession";
+import { parseRefreshInterval, triggerBackgroundRefresh, useBackgroundRefresh, type RefreshAction } from "./backgroundRefresh";
 
 const InboxView = React.lazy(() =>
   import("../components/InboxView").then((module) => ({
@@ -177,7 +178,7 @@ const AppContent: React.FC = () => {
     const screen26 = import.meta.env.DEV && new URLSearchParams(window.location.search).get("screen") === "26";
     return screen26 ? { mode: "new", to: "comercial@acme.es", subject: "Re: Propuesta comercial Q2", body: "Hola equipo de Acme, adjuntamos la propuesta actualizada para el segundo trimestre.", fromAddress: "ana@empresa.com" } : { mode: "new" };
   });
-  const refreshTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [autoRefreshMs, setAutoRefreshMs] = useState(() => parseRefreshInterval(window.localStorage.getItem("miautrix_webmail_refresh_interval")));
   const canEditCompanyDirectory =
     currentUserRoles.includes("owner") || currentUserRoles.includes("admin");
 
@@ -645,13 +646,8 @@ const AppContent: React.FC = () => {
         targetMailboxId,
         targetFolderId,
       );
-      await refreshMessagesForFolder(activeFolderId, {
-        mailboxId: selectedMailboxAccount,
-      });
-      await Promise.all([
-        refreshFoldersForMailbox(selectedMailboxAccount),
-        refreshFoldersForMailbox(targetMailboxId),
-      ]);
+      requestActionRefresh("move", activeFolderId, selectedMailboxAccount);
+      requestActionRefresh("move", targetFolderId, targetMailboxId);
       return;
     }
 
@@ -662,28 +658,14 @@ const AppContent: React.FC = () => {
       targetFolderId,
     );
 
-    // Move UX: avoid the “UI disappears” moment by loading destination messages
-    // first, then switching the active folder.
     if (targetFolderId !== sourceFolderId) {
-      // Refresh destination first so the UI doesn't go empty.
-      await refreshMessagesForFolder(targetFolderId, {
-        retryOnEmpty: true,
-        retries: 6,
-        retryDelayMs: 200,
-      });
       setActiveFolderId(targetFolderId);
-
-      await refreshFoldersForMailbox(selectedMailboxAccount);
+      const action: RefreshAction = targetFolderId === getFolderIdByRole("archive") ? "archive" : targetFolderId === getFolderIdByRole("junk") ? "spam" : "move";
+      requestActionRefresh(action, targetFolderId, selectedMailboxAccount);
       return;
     }
-
-    await refreshMessagesForFolder(sourceFolderId, {
-      retryOnEmpty: true,
-      retries: 3,
-      retryDelayMs: 150,
-    });
-
-    await refreshFoldersForMailbox(selectedMailboxAccount);
+    const action: RefreshAction = targetFolderId === getFolderIdByRole("archive") ? "archive" : targetFolderId === getFolderIdByRole("junk") ? "spam" : "move";
+    requestActionRefresh(action, sourceFolderId, selectedMailboxAccount);
   };
 
   const handleMarkReadMany = async (messageIds: string[], isRead: boolean) => {
@@ -706,15 +688,7 @@ const AppContent: React.FC = () => {
       ),
     );
 
-    // Refresh for consistency (handles server-side ordering / counts / any missed optimistic updates).
-    await refreshMessagesForFolder(activeFolderId, {
-      retryOnEmpty: false,
-      retries: 1,
-      retryDelayMs: 100,
-    });
-
-    // Keep sidebar unread counters in sync.
-    await refreshFoldersForMailbox(selectedMailboxAccount);
+    requestActionRefresh("bulk");
   };
 
   const handleMoveMessages = async (
@@ -737,24 +711,11 @@ const AppContent: React.FC = () => {
     );
 
     if (targetFolderId !== sourceFolderId) {
-      await refreshMessagesForFolder(targetFolderId, {
-        retryOnEmpty: true,
-        retries: 6,
-        retryDelayMs: 200,
-      });
       setActiveFolderId(targetFolderId);
-
-      await refreshFoldersForMailbox(selectedMailboxAccount);
+      requestActionRefresh("bulk", targetFolderId, selectedMailboxAccount);
       return;
     }
-
-    await refreshMessagesForFolder(sourceFolderId, {
-      retryOnEmpty: true,
-      retries: 3,
-      retryDelayMs: 150,
-    });
-
-    await refreshFoldersForMailbox(selectedMailboxAccount);
+    requestActionRefresh("bulk", sourceFolderId, selectedMailboxAccount);
   };
 
   const handleDeleteMessages = async (
@@ -778,13 +739,7 @@ const AppContent: React.FC = () => {
       prev.filter((message) => !messageIds.includes(message.id)),
     );
 
-    await refreshMessagesForFolder(activeFolderId, {
-      retryOnEmpty: false,
-      retries: 1,
-      retryDelayMs: 150,
-    });
-
-    await refreshFoldersForMailbox(selectedMailboxAccount);
+    requestActionRefresh("bulk");
   };
 
   const handleFlagMessage = async (messageId: string, color: string | null) => {
@@ -831,56 +786,24 @@ const AppContent: React.FC = () => {
     await refreshFoldersForMailbox(selectedMailboxAccount);
   };
 
-  const setupAutoRefresh = () => {
-    if (refreshTimerRef.current) clearInterval(refreshTimerRef.current);
-    refreshTimerRef.current = null;
-
-    const intervalStr =
-      window.localStorage.getItem("miautrix_webmail_refresh_interval") || "5m";
-    if (intervalStr === "off") return;
-
-    const minutes = parseInt(intervalStr.replace("m", ""), 10);
-    const safeMinutes = Number.isFinite(minutes) && minutes > 0 ? minutes : 5;
-    const ms = safeMinutes * 60 * 1000;
-
-    refreshTimerRef.current = setInterval(async () => {
-      if (!activeFolderId || !selectedMailboxAccount) return;
-
-      await refreshMessagesForFolder(activeFolderId, {
-        mailboxId: selectedMailboxAccount,
-      });
-      await refreshFoldersForMailbox(selectedMailboxAccount);
-    }, ms);
+  const refreshCurrentData = async (folderId = activeFolderId, mailboxId = selectedMailboxAccount) => {
+    if (!folderId || !mailboxId) return;
+    await Promise.all([
+      refreshMessagesForFolder(folderId, { mailboxId }),
+      refreshFoldersForMailbox(mailboxId),
+    ]);
   };
 
-  const setupAutoRefreshRef = React.useRef<() => void>(() => undefined);
+  const requestActionRefresh = (action: RefreshAction, folderId = activeFolderId, mailboxId = selectedMailboxAccount) => {
+    triggerBackgroundRefresh(action, () => refreshCurrentData(folderId, mailboxId));
+  };
+
+  useBackgroundRefresh(autoRefreshMs, isAuthenticated && Boolean(activeFolderId && selectedMailboxAccount), refreshCurrentData);
   useEffect(() => {
-    setupAutoRefreshRef.current = setupAutoRefresh;
-  });
-
-  // Rebuild the interval only on its named configuration event; each invocation reads current state.
-  useEffect(() => {
-    const onIntervalChanged = () => {
-      setupAutoRefreshRef.current();
-    };
-
-    window.addEventListener(
-      "miautrix:webmail:refresh-interval-changed",
-      onIntervalChanged,
-    );
-    setupAutoRefreshRef.current();
-
-    return () => {
-      window.removeEventListener(
-        "miautrix:webmail:refresh-interval-changed",
-        onIntervalChanged,
-      );
-      if (refreshTimerRef.current) clearInterval(refreshTimerRef.current);
-      refreshTimerRef.current = null;
-    };
-    // Keep the interval listener bound to the current mailbox and folder values.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeFolderId, selectedMailboxAccount]);
+    const onIntervalChanged = () => setAutoRefreshMs(parseRefreshInterval(window.localStorage.getItem("miautrix_webmail_refresh_interval")));
+    window.addEventListener("miautrix:webmail:refresh-interval-changed", onIntervalChanged);
+    return () => window.removeEventListener("miautrix:webmail:refresh-interval-changed", onIntervalChanged);
+  }, []);
 
   const getPrimaryMailboxId = () =>
     mailboxAccounts.find(
@@ -973,7 +896,7 @@ const AppContent: React.FC = () => {
       messageId,
       permanent,
     );
-    await refreshMessagesForFolder(activeFolderId);
+    requestActionRefresh("delete");
   };
 
   const getFolderIdByRole = (role: string) => {
@@ -1030,11 +953,9 @@ const AppContent: React.FC = () => {
     );
     if (sentFolder) {
       setActiveFolderId(sentFolder.id);
-      await refreshMessagesForFolder(sentFolder.id, {
-        mailboxId: msgData.mailboxId,
-        retryOnEmpty: false,
-        retries: 1,
-      });
+      requestActionRefresh("send", sentFolder.id, msgData.mailboxId);
+    } else {
+      requestActionRefresh("send", activeFolderId, msgData.mailboxId);
     }
     setActiveTab("inbox");
   };
@@ -1246,7 +1167,6 @@ const AppContent: React.FC = () => {
           contacts={contacts}
           onDiscardClick={() => setActiveTab("inbox")}
           onSendClick={handleSendEmail}
-          onSent={handleRefreshMessages}
         />
       )}
       {mockExpiredDialogOpen && <Dialog open title={t("pwa.sessionExpiredTitle")} ariaLabel={t("pwa.sessionExpiredTitle")} hideHeader onClose={() => setMockExpiredDialogOpen(false)} className="!w-[448px] !max-w-[calc(100vw-2rem)] !p-0">

@@ -29,12 +29,12 @@ export function GeneralSettings({ language, setLanguage, theme, setTheme, refres
   const [instructionsOpen, setInstructionsOpen] = useState(false);
   const GlyphDrag = shellIcons.drag_indicator;
   return <>
-    <section className="mb-gutter-md flex flex-col gap-gutter-sm rounded-md border border-light-outline-variant bg-light-surface-container-low p-gutter-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low desk:flex-row desk:items-center desk:justify-between desk:gap-gutter-md" aria-label={t("settings.installApp")}>
-      <div><h2 className="m-0 font-headline text-title-sm text-light-primary dark:text-dark-on-surface">{t("settings.installApp")}</h2><p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{standalone ? t("pwa.installedStatus") : t("settings.installAppHelp")}</p></div>
-      {!standalone && <Button onClick={installPrompt ? onInstall : () => setInstructionsOpen(true)}>{installPrompt ? t("pwa.install") : t("pwa.installInstructions")}</Button>}
-    </section>
-    <main className="hidden bg-light-surface-container-lowest pt-gutter-xl desk:block">
+    <main className="min-w-0 bg-light-surface-container-lowest p-gutter-xl text-light-on-surface dark:bg-dark-surface-container-lowest dark:text-dark-on-surface">
     <div className="flex w-full max-w-[768px] flex-col gap-gutter-xl">
+      <section className="flex flex-col gap-gutter-sm rounded-md border border-light-outline-variant bg-light-surface-container-low p-gutter-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-low desk:flex-row desk:items-center desk:justify-between desk:gap-gutter-md" aria-label={t("settings.installApp")}>
+        <div><h2 className="m-0 font-headline text-title-sm text-light-primary dark:text-dark-on-surface">{t("settings.installApp")}</h2><p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{standalone ? t("pwa.installedStatus") : t("settings.installAppHelp")}</p></div>
+        {!standalone && <Button onClick={installPrompt ? onInstall : () => setInstructionsOpen(true)}>{installPrompt ? t("pwa.install") : t("pwa.installInstructions")}</Button>}
+      </section>
       <section className="flex flex-col gap-gutter-md">
         <div><h1 className="m-0 font-headline text-headline-md text-light-primary dark:text-dark-on-surface">{t("settings.generalLanguage")}</h1><p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("settings.generalDescription")}</p></div>
         <div className="rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
