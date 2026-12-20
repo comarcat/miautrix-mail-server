@@ -1,0 +1,5 @@
+[
+ {"name":"html-email-dark-desktop","query":"screen=15&mock=1","width":1280,"height":1080,"language":"en","theme":"dark","expectText":"TLS"},
+ {"name":"html-email-dark-mobile","query":"screen=15&mock=1","width":390,"height":884,"language":"en","theme":"dark","expectText":"TLS"},
+ {"name":"mobile-inbox-search-update-banner","query":"screen=28&mock=1","width":390,"height":884,"language":"en","theme":"dark","clickLabel":"Search mail"}
+]

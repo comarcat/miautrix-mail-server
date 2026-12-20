@@ -84,7 +84,7 @@ function AccountMenu({
 
 function Avatar({ email }: { email: string }) {
   return (
-    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-light-primary-container font-label text-label-md text-light-on-primary dark:bg-dark-primary-container dark:text-dark-on-primary">
+    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-light-primary-container font-label text-label-md text-light-on-primary dark:bg-dark-primary-container dark:text-dark-primary">
       {email.slice(0, 2).toUpperCase()}
     </span>
   );
@@ -257,7 +257,7 @@ export function TopBar(props: TopBarProps) {
         </div>
       </header>
 
-      {showMobileHeader && <header className="sticky top-0 z-20 flex h-[92px] shrink-0 flex-col justify-between border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest desk:hidden">
+      {showMobileHeader && <header className="sticky top-0 z-20 flex min-h-[92px] shrink-0 flex-col gap-gutter-sm border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest desk:hidden">
         <div className="flex items-center justify-between gap-gutter-sm">
           <div className="flex min-w-0 items-center gap-gutter-sm">
             <button
@@ -277,7 +277,7 @@ export function TopBar(props: TopBarProps) {
               <h1 className="m-0 truncate font-headline text-title-md text-light-primary dark:text-dark-primary">
                 {folderTitle}
               </h1>
-              <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-light-primary-container px-gutter-xs font-label text-label-sm tabular-nums text-light-on-primary dark:bg-dark-primary-container dark:text-dark-on-primary">
+              <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-light-primary-container px-gutter-xs font-label text-label-sm tabular-nums text-light-on-primary dark:bg-dark-primary-container dark:text-dark-primary">
                 {unreadCount}
               </span>
             </div>
@@ -320,7 +320,7 @@ export function TopBar(props: TopBarProps) {
             </div>
           </div>
         </div>
-        <nav className="flex h-6 items-center gap-gutter-sm overflow-x-auto" role="tablist" aria-label={language === "es" ? "Filtros rápidos" : "Quick filters"}>{mobileFilterChips.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={mobileInboxFilter === key} onClick={() => onMobileInboxFilterChange(key)} className={`h-6 shrink-0 rounded-full px-gutter-md py-gutter-xs font-label text-label-md ${mobileInboxFilter === key ? "bg-light-primary-container text-light-on-primary dark:bg-dark-primary-container dark:text-dark-primary" : "bg-light-surface-container-high text-light-on-surface-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface-variant"}`}>{label}</button>)}</nav>
+        <nav className="flex min-h-7 shrink-0 items-center gap-gutter-sm overflow-x-auto" role="tablist" aria-label={language === "es" ? "Filtros rápidos" : "Quick filters"}>{mobileFilterChips.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={mobileInboxFilter === key} onClick={() => onMobileInboxFilterChange(key)} className={`h-7 shrink-0 rounded-full px-gutter-md py-gutter-xs font-label text-label-md ${mobileInboxFilter === key ? "bg-light-primary-container text-light-on-primary dark:bg-dark-primary-container dark:text-dark-primary" : "bg-light-surface-container-high text-light-on-surface-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface-variant"}`}>{label}</button>)}</nav>
         {mobileSearchOpen && <div className="pb-gutter-xs">{search}</div>}
       </header>}
     </>

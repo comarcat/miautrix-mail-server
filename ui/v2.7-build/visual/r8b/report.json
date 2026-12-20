@@ -1,0 +1,306 @@
+{
+  "run": "r8b",
+  "thresholds": {
+    "ssim": 0.75,
+    "maxDiffPercent": 12
+  },
+  "calibration": {
+    "selfShift1px": {
+      "ssim": 0.9910120899579411
+    },
+    "columnShift80px": {
+      "ssim": 0.6590945601417201,
+      "diffPercent": 11.142433449074074
+    },
+    "differentReference": {
+      "screens": [
+        "01",
+        "05"
+      ],
+      "ssim": -0.07558309265513527
+    }
+  },
+  "results": [
+    {
+      "id": "01",
+      "state": "reachable",
+      "route": "inbox",
+      "ssim": 0.7086595149856806,
+      "diffPercent": 9.654658564814815,
+      "result": "FAIL"
+    },
+    {
+      "id": "02",
+      "state": "reachable",
+      "route": "inbox",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "03",
+      "state": "reachable",
+      "route": "login-mfa",
+      "description": "Desktop Spanish logged-out LoginView, MFA state with login controls and install action.",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "04",
+      "state": "reachable",
+      "route": "login-mfa",
+      "description": "Mobile Spanish logged-out LoginView, MFA state with compact footer and install action.",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "05",
+      "state": "reachable",
+      "route": "inbox",
+      "ssim": 0.6059395233003869,
+      "diffPercent": 15.763237847222221,
+      "result": "FAIL"
+    },
+    {
+      "id": "06",
+      "state": "reachable",
+      "route": "inbox",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "07",
+      "state": "reachable",
+      "route": "compose",
+      "ssim": 0.7871748825042375,
+      "diffPercent": 4.326750578703704,
+      "result": "PASS"
+    },
+    {
+      "id": "08",
+      "state": "reachable",
+      "route": "compose",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "09",
+      "state": "reachable",
+      "route": "calendar",
+      "ssim": 0.76127553454466,
+      "diffPercent": 7.712962962962963,
+      "result": "PASS"
+    },
+    {
+      "id": "10",
+      "state": "reachable",
+      "route": "calendar",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "11",
+      "state": "reachable",
+      "route": "settings",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "12",
+      "state": "reachable",
+      "route": "settings",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "13",
+      "state": "reachable",
+      "route": "contacts",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "14",
+      "state": "reachable",
+      "route": "contacts",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "15",
+      "state": "reachable",
+      "route": "read-selected-message",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "16",
+      "state": "reachable",
+      "route": "mfa-enroll",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "17",
+      "state": "reachable",
+      "route": "calendar",
+      "crop": {
+        "reference": {
+          "x": 257,
+          "y": 329,
+          "width": 766,
+          "height": 424
+        },
+        "build": {
+          "x": 383,
+          "y": 228,
+          "width": 515,
+          "height": 625
+        },
+        "target": {
+          "width": 515,
+          "height": 424
+        }
+      },
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "18",
+      "state": "reachable",
+      "route": "device-token",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "19",
+      "state": "reachable",
+      "route": "states",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "20",
+      "state": "reachable",
+      "route": "settings",
+      "description": "Desktop settings signatures and out-of-office fixture.",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "21",
+      "state": "reachable",
+      "route": "rules-editor",
+      "description": "Desktop production settings shell with editable Sieve rule, reorder and remove controls.",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "22",
+      "state": "reachable",
+      "route": "search",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "23",
+      "state": "reachable",
+      "route": "attachment-viewer",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "24",
+      "state": "reachable",
+      "route": "multiselect-move",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "25",
+      "state": "reachable",
+      "route": "settings",
+      "description": "Desktop settings folders fixture with personal and system folder actions.",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "26",
+      "state": "reachable",
+      "route": "compose",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "27",
+      "state": "reachable",
+      "route": "install-notifications",
+      "ssim": 0.3614679085300732,
+      "diffPercent": 24.73082724213946,
+      "result": "FAIL"
+    },
+    {
+      "id": "28",
+      "state": "reachable",
+      "route": "system-notices",
+      "ssim": 0.6414366088733969,
+      "diffPercent": 23.634765625,
+      "result": "FAIL"
+    },
+    {
+      "id": "29",
+      "state": "reachable",
+      "route": "calendar",
+      "crop": {
+        "reference": {
+          "x": 514,
+          "y": 401,
+          "width": 512,
+          "height": 465
+        },
+        "build": {
+          "x": 515,
+          "y": 401,
+          "width": 515,
+          "height": 525
+        },
+        "target": {
+          "width": 512,
+          "height": 465
+        }
+      },
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    },
+    {
+      "id": "31",
+      "state": "reachable",
+      "route": "password-sessions",
+      "ssim": null,
+      "diffPercent": null,
+      "result": "MISSING"
+    }
+  ]
+}

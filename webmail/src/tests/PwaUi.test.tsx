@@ -56,12 +56,20 @@ describe("PWA UI states", () => {
     expect(screen.getByText(/showing saved mail/i)).toBeInTheDocument();
   });
 
-  it("keeps notification activation disabled until notification setup is available", () => {
+  it("requests notification permission and allows dismissing the prompt", () => {
     const onDismiss = vi.fn();
-    renderPwa(<PwaNotificationPrompt onDismiss={onDismiss} />);
-    expect(screen.getByRole("button", { name: "Enable" })).toBeDisabled();
+    const onEnable = vi.fn();
+    renderPwa(<PwaNotificationPrompt onDismiss={onDismiss} onEnable={onEnable} />);
+    expect(screen.getByRole("button", { name: "Enable" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Enable" }));
+    expect(onEnable).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole("button", { name: "Later" }));
     expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
+  it("shows installation help when the browser has no deferred install prompt", () => {
+    renderPwa(<PwaInstallPrompt installPrompt={null} ios={false} showInstructions onInstall={vi.fn()} onDismiss={vi.fn()} />);
+    expect(screen.getByRole("button", { name: /how to install/i })).toBeInTheDocument();
   });
 
   it("renders update and maintenance notices with the reload action", () => {

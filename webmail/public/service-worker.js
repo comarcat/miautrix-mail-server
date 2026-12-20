@@ -14,6 +14,7 @@ function relativePath(pathname) {
 function isStaticPath(pathname) {
   const relative = relativePath(pathname);
   if (relative === null) return false;
+  if (relative === "version.json") return false;
   return relative === "" ||
     relative === "index.html" ||
     relative === "manifest.webmanifest" ||

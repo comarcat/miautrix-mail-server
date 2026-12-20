@@ -35,9 +35,9 @@ async function startWebmail() {
         localStorage.setItem("miautrix.theme", theme);
       if (screen === "27") localStorage.removeItem("miautrix.pwa.install-dismissed");
       else localStorage.setItem("miautrix.pwa.install-dismissed", "1");
-      if (screen === "28") localStorage.setItem("miautrix.pwa.notifications-dismissed", "1");
-      else if (screen !== "27") localStorage.setItem("miautrix.pwa.notifications-dismissed", "1");
-      if (screen === "27") localStorage.removeItem("miautrix.pwa.notifications-dismissed");
+      const notificationDismissalKey = "miautrix.pwa.notifications-dismissed.user-elena-vargas";
+      if (screen === "27") localStorage.removeItem(notificationDismissalKey);
+      else localStorage.setItem(notificationDismissalKey, "1");
       const { freezeReferenceTime } = await import("./dev/fixtures");
       freezeReferenceTime();
       const { installMockApi } = await import("./dev/mockApi");

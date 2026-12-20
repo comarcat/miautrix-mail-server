@@ -1,0 +1,7 @@
+[
+ {"name":"html-email-dark-desktop","query":"screen=15&mock=1","width":1280,"height":1080,"language":"en","theme":"dark","expectText":"TLS"},
+ {"name":"html-email-dark-mobile","query":"screen=15&mock=1","width":390,"height":884,"language":"en","theme":"dark","expectText":"TLS"},
+ {"name":"install-sheet-dark","query":"screen=27&mock=1","width":390,"height":884,"language":"en","theme":"dark","dispatchInstallPrompt":true,"readySelector":"nav[aria-label='Main navigation']","installPromptSelector":"button[aria-label='Install Miautrix Webmail']","clickLabel":"Install Miautrix Webmail"},
+ {"name":"settings-install-row","query":"screen=11&mock=1&view=settings","width":1280,"height":1080,"language":"en","theme":"dark","expectText":"Install app","dispatchInstallPrompt":true,"readySelector":"nav[aria-label='Main navigation']"},
+ {"name":"mobile-inbox-search-update-banner","query":"screen=28&mock=1","width":390,"height":884,"language":"en","theme":"dark","clickLabel":"Search mail"}
+]

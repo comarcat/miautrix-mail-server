@@ -2,6 +2,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import { SanitizedMessageBody } from '../components/SanitizedMessageBody';
 import { sanitizeEmailHtml } from '../components/mail/sanitizeEmailHtml';
+import { I18nProvider } from '../i18n';
 
 describe('SanitizedMessageBody isolation', () => {
   it('renders sanitized content in a sandboxed iframe without scripts', () => {
@@ -27,19 +28,19 @@ describe('SanitizedMessageBody isolation', () => {
 
   it('uses light and dark canvas defaults for unstyled email bodies', () => {
     localStorage.setItem('miautrix.theme', 'light');
-    const { getByTestId, rerender } = render(<SanitizedMessageBody htmlContent="<p>Unstyled message</p>" />);
+    const { getByTestId, rerender } = render(<I18nProvider><SanitizedMessageBody htmlContent="<p>Unstyled message</p>" /></I18nProvider>);
     expect(getByTestId('sanitized-email-body').getAttribute('srcdoc')).toContain('background-color:#ffffff;color:#0b1c30');
 
     localStorage.setItem('miautrix.theme', 'dark');
-    rerender(<SanitizedMessageBody htmlContent="<p>Unstyled message</p>" />);
-    expect(getByTestId('sanitized-email-body').getAttribute('srcdoc')).toContain('background-color:#102034;color:#d3e4fe');
+    rerender(<I18nProvider key="dark"><SanitizedMessageBody htmlContent="<p>Unstyled message</p>" /></I18nProvider>);
+    expect(getByTestId('sanitized-email-body').getAttribute('srcdoc')).toContain('background-color:#0b1c30;color:#f3f6fb');
   });
 
   it('preserves explicit foreground and background styles in email content', () => {
     localStorage.setItem('miautrix.theme', 'dark');
     render(<SanitizedMessageBody htmlContent={'<p style="background-color:#ffffff;color:#102030">Styled message</p>'} />);
     const srcdoc = screen.getByTestId('sanitized-email-body').getAttribute('srcdoc') ?? '';
-    expect(srcdoc).toContain('background-color:#102034;color:#d3e4fe');
+    expect(srcdoc).toContain('background-color:#0b1c30;color:#f3f6fb');
     expect(srcdoc).toContain('style="background-color:#ffffff;color:#102030"');
   });
 

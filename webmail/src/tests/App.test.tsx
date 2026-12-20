@@ -167,6 +167,12 @@ describe('Webmail SPA UI Flow', () => {
           attachments: [],
         } as any],
       });
+      vi.spyOn(webmailClient, 'getMessageDetail').mockResolvedValue({ data: {
+        id: 'm1', mailboxId: 'mb1', folderId: 'inbox', from: { name: 'Miautrix Security Ops', email: 'security@miautrix.org' },
+        to: [{ name: 'Alex Vance', email: 'alex.vance@miautrix.org' }], subject: 'Quarterly TLS & Security Audit Completed',
+        snippet: 'Security audit summary', bodyHtml: '<p>Security audit summary</p>', bodyText: 'Security audit summary', receivedAt: '2026-09-18T10:00:00Z',
+        isUnread: true, attachments: [],
+      } as any });
       vi.spyOn(webmailClient, 'getContacts').mockResolvedValue({
         data: [
           { id: 'c1', name: 'Miautrix Postmaster', email: 'postmaster@miautrix.org', organization: 'Miautrix', book: 'personal' },
@@ -185,6 +191,23 @@ describe('Webmail SPA UI Flow', () => {
       });
       vi.spyOn(webmailClient, 'getSieveScripts').mockResolvedValue([]);
       vi.spyOn(webmailClient, 'getDeviceNotice').mockResolvedValue(false);
+    });
+
+    it('compares version.json build_id with this bundle and keeps matching builds quiet', async () => {
+      const versionFetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ build_id: import.meta.env.VITE_BUILD_ID ?? 'dev' }) } as Response);
+      render(<App />);
+      await waitFor(() => expect(versionFetch).toHaveBeenCalledWith(expect.stringContaining('version.json'), { cache: 'no-store' }));
+      expect(screen.queryByText('A new version is available')).not.toBeInTheDocument();
+    });
+
+    it('shows a different deployed build, rechecks on focus, and dismisses for this bundle id', async () => {
+      const versionFetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ build_id: 'deployed-other-build' }) } as Response);
+      render(<App />);
+      expect(await screen.findByText('A new version is available')).toBeInTheDocument();
+      fireEvent(window, new Event('focus'));
+      await waitFor(() => expect(versionFetch.mock.calls.filter(([url]) => String(url).includes("version.json")).length).toBeGreaterThanOrEqual(2));
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      expect(screen.queryByText('A new version is available')).not.toBeInTheDocument();
     });
 
     it('shows and dismisses the MFA device notice', async () => {
@@ -214,27 +237,6 @@ describe('Webmail SPA UI Flow', () => {
       expect(readingPane.textContent).toContain('To: alex.vance@miautrix.org');
     });
 
-    it('does not show the reload banner when the short and full build ids match', async () => {
-      vi.stubEnv('VITE_BUILD_ID', 'AbC1234');
-      const versionSpy = vi.spyOn(webmailClient, 'getSystemVersion').mockResolvedValue({
-        data: { version: '2.5.1', release_id: 'current', git_sha: 'abc1234def567890123456789012345678901234', built_at_utc: '' },
-      });
-      render(<App />);
-      await waitFor(() => expect(versionSpy).toHaveBeenCalled());
-      expect(screen.queryByText('A new version is available')).not.toBeInTheDocument();
-    });
-
-    it('shows the reload banner when the API build id differs and checks again on focus', async () => {
-      vi.stubEnv('VITE_BUILD_ID', 'abc1234');
-      const versionSpy = vi.spyOn(webmailClient, 'getSystemVersion').mockResolvedValue({
-        data: { version: '2.5.1', release_id: 'new', git_sha: 'def5678901234567890123456789012345678901', built_at_utc: '' },
-      });
-      render(<App />);
-      await screen.findByRole('status');
-      expect(await screen.findByText('A new version is available')).toBeInTheDocument();
-      fireEvent(window, new Event('focus'));
-      await waitFor(() => expect(versionSpy).toHaveBeenCalledTimes(2));
-    });
     it('creates personal folders in the primary mailbox while a shared mailbox is open', async () => {
       const primaryFolders: any[] = [
         { id: 'pi', name: 'Inbox', role: 'inbox' }, { id: 'ps', name: 'Sent', role: 'sent' },

@@ -18,6 +18,7 @@ import { StitchSignaturePanel } from "./settings/StitchSignaturePanel";
 import { PasswordSessionsCard } from "./settings/security/PasswordSessionsCard";
 import { useSecurityPreview } from "./settings/security/useSecurityPreview";
 import { useCompactLayout } from "../app/useCompactLayout";
+import type { BeforeInstallPromptEvent } from "../pwa/types";
 import type { Mailbox } from "../types";
 import { settingsIcons } from "./ui/icons";
 const SettingsChevron = settingsIcons.chevronRight;
@@ -43,6 +44,7 @@ interface SieveRulesViewProps {
   mailboxId: string;
   currentUserEmail: string;
   onRulesChanged: (rules: SieveFilterRule[]) => void;
+  pwa: { installPrompt: BeforeInstallPromptEvent | null; ios: boolean; standalone: boolean; promptInstall: () => Promise<void> };
 }
 
 export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
@@ -50,6 +52,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
   mailboxId,
   currentUserEmail,
   onRulesChanged,
+  pwa,
 }) => {
   const { language, setLanguage, theme, setTheme, t } = useI18n();
   const isCompact = useCompactLayout();
@@ -315,7 +318,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
               <span className="mb-gutter-sm block px-gutter-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("settings.preferences")}</span>
               <div className="mb-[20px] divide-y divide-light-outline-variant rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md dark:divide-dark-outline-variant dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest desk:hidden">
                 <div className="flex min-h-11 items-center justify-between gap-gutter-sm"><label htmlFor="mobile-language" className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">{t("language")}</label><Select id="mobile-language" className="max-w-40 border-0 bg-transparent px-0" value={language} onChange={(event) => setLanguage(event.target.value as "es" | "en")}><option value="es">{t("language.es")}</option><option value="en">{t("language.en")}</option></Select></div>
-                <div className="flex min-h-11 items-center justify-between gap-gutter-sm"><span className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">{t("nav.theme")}</span><div className="flex items-center gap-1">{(["light", "dark"] as const).map((option, index) => <React.Fragment key={option}>{index > 0 && <span aria-hidden="true" className="text-light-on-surface-variant">/</span>}<button type="button" aria-pressed={theme === option} onClick={() => setTheme(option)} className={`min-h-9 px-gutter-sm font-label text-label-sm ${theme === option ? "text-light-primary dark:text-dark-primary" : "text-light-on-surface-variant dark:text-dark-on-surface-variant"}`}>{t(`theme.${option}` as "theme.light" | "theme.dark")}</button></React.Fragment>)}</div></div>
+                <div className="flex min-h-11 items-center justify-between gap-gutter-sm"><span className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">{t("nav.theme")}</span><div className="flex items-center gap-1">{(["light", "dark"] as const).map((option, index) => <React.Fragment key={option}>{index > 0 && <span aria-hidden="true" className="text-light-on-surface-variant dark:text-dark-on-surface-variant">/</span>}<button type="button" aria-pressed={theme === option} onClick={() => setTheme(option)} className={`min-h-9 px-gutter-sm font-label text-label-sm ${theme === option ? "text-light-primary dark:text-dark-primary" : "text-light-on-surface-variant dark:text-dark-on-surface-variant"}`}>{t(`theme.${option}` as "theme.light" | "theme.dark")}</button></React.Fragment>)}</div></div>
                 <div className="flex min-h-11 items-center justify-between gap-gutter-sm"><span className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">{t("settings.pwaNotifications")}</span><Chip className="rounded-full bg-light-secondary-container px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container">{t("settings.notificationsActive")}</Chip></div>
               </div>
               <span className="mb-gutter-sm block px-gutter-sm font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant desk:hidden">{t("settings.accountSecurity")}</span>
@@ -371,7 +374,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
           </div>
 
           <section id="settings-generalLanguage" className={`${activeSettingsSection === "generalLanguage" ? "block" : "hidden"} min-w-0`} aria-label={t("settings.generalLanguage")}>
-            <GeneralSettings language={language} setLanguage={setLanguage} theme={theme} setTheme={setTheme} refreshInterval={refreshInterval} setRefreshInterval={handleRefreshIntervalChange} rule={rules[0]} openSection={setActiveSettingsSection} />
+            <GeneralSettings language={language} setLanguage={setLanguage} theme={theme} setTheme={setTheme} refreshInterval={refreshInterval} setRefreshInterval={handleRefreshIntervalChange} rule={rules[0]} openSection={setActiveSettingsSection} installPrompt={pwa.installPrompt} ios={pwa.ios} standalone={pwa.standalone} onInstall={() => void pwa.promptInstall()} />
           </section>
 
           <section id="settings-devices" className={activeSettingsSection === "devices" ? "" : "hidden"} aria-label={t("settings.devices")}>
