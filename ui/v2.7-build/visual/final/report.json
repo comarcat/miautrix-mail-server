@@ -41,17 +41,19 @@
       "id": "03",
       "state": "reachable",
       "route": "login-mfa",
-      "ssim": 0.413005459869246,
-      "diffPercent": 19.865089699074073,
-      "result": "FAIL"
+      "description": "Desktop Spanish logged-out LoginView, MFA state with login controls and install action.",
+      "ssim": 0.9101862230204802,
+      "diffPercent": 2.2217158564814814,
+      "result": "PASS"
     },
     {
       "id": "04",
       "state": "reachable",
       "route": "login-mfa",
-      "ssim": 0.39309573308653634,
-      "diffPercent": 24.333159299222647,
-      "result": "FAIL"
+      "description": "Mobile Spanish logged-out LoginView, MFA state with compact footer and install action.",
+      "ssim": 0.8299950721928032,
+      "diffPercent": 5.961538461538462,
+      "result": "PASS"
     },
     {
       "id": "05",
@@ -73,9 +75,9 @@
       "id": "07",
       "state": "reachable",
       "route": "compose",
-      "ssim": 0.6747589563439583,
-      "diffPercent": 6.647786458333334,
-      "result": "FAIL"
+      "ssim": 0.7871748825042375,
+      "diffPercent": 4.326750578703704,
+      "result": "PASS"
     },
     {
       "id": "08",
@@ -197,16 +199,18 @@
       "id": "20",
       "state": "reachable",
       "route": "settings",
-      "ssim": 0.5521027923177068,
-      "diffPercent": 8.717158564814815,
+      "description": "Desktop settings signatures and out-of-office fixture.",
+      "ssim": 0.7083062827554388,
+      "diffPercent": 5.405454282407407,
       "result": "FAIL"
     },
     {
       "id": "21",
       "state": "reachable",
       "route": "rules-editor",
-      "ssim": 0.6646263112851887,
-      "diffPercent": 6.280092592592593,
+      "description": "Desktop production settings shell with editable Sieve rule, reorder and remove controls.",
+      "ssim": 0.7496262546301757,
+      "diffPercent": 4.943576388888888,
       "result": "FAIL"
     },
     {
@@ -237,8 +241,9 @@
       "id": "25",
       "state": "reachable",
       "route": "settings",
-      "ssim": 0.6840426538813675,
-      "diffPercent": 6.729890046296297,
+      "description": "Desktop settings folders fixture with personal and system folder actions.",
+      "ssim": 0.7369622048516811,
+      "diffPercent": 5.554542824074074,
       "result": "FAIL"
     },
     {

@@ -10,11 +10,11 @@ Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910
 |---|---:|---:|---:|---:|---|---|
 | 01 | 0.7087 | 9.65% | — | — | reachable | FAIL |
 | 02 | 0.9067 | 4.39% | — | — | reachable | PASS |
-| 03 | 0.4130 | 19.87% | — | — | reachable | FAIL |
-| 04 | 0.3931 | 24.33% | — | — | reachable | FAIL |
+| 03 | 0.9102 | 2.22% | — | — | reachable | PASS |
+| 04 | 0.8300 | 5.96% | — | — | reachable | PASS |
 | 05 | 0.6438 | 10.61% | — | — | reachable | FAIL |
 | 06 | 0.8236 | 6.70% | — | — | reachable | PASS |
-| 07 | 0.6748 | 6.65% | — | — | reachable | FAIL |
+| 07 | 0.7872 | 4.33% | — | — | reachable | PASS |
 | 08 | 0.7398 | 7.75% | — | — | reachable | FAIL |
 | 09 | 0.7690 | 6.35% | — | — | reachable | PASS |
 | 10 | 0.6580 | 11.05% | — | — | reachable | FAIL |
@@ -27,12 +27,12 @@ Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910
 | 17 | 0.5598 | 36.76% | 0.3643 | 18.30% | reachable | FAIL |
 | 18 | 0.8524 | 5.18% | — | — | reachable | PASS |
 | 19 | 0.7420 | 5.57% | — | — | reachable | FAIL |
-| 20 | 0.5521 | 8.72% | — | — | reachable | FAIL |
-| 21 | 0.6646 | 6.28% | — | — | reachable | FAIL |
+| 20 | 0.7083 | 5.41% | — | — | reachable | FAIL |
+| 21 | 0.7496 | 4.94% | — | — | reachable | FAIL |
 | 22 | 0.5835 | 10.48% | — | — | reachable | FAIL |
 | 23 | 0.4821 | 27.78% | — | — | reachable | FAIL |
 | 24 | 0.3314 | 39.39% | — | — | reachable | FAIL |
-| 25 | 0.6840 | 6.73% | — | — | reachable | FAIL |
+| 25 | 0.7370 | 5.55% | — | — | reachable | FAIL |
 | 26 | 0.5377 | 9.75% | — | — | reachable | FAIL |
 | 27 | 0.3589 | 24.80% | — | — | reachable | FAIL |
 | 28 | 0.6435 | 23.55% | — | — | reachable | FAIL |
@@ -55,8 +55,8 @@ Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910
 |---|---|
 | 01 | Desktop light inbox; reference sender/subject/snippet/time rows, folder counts and names; audit message selected in reading pane. |
 | 02 | Mobile light inbox; same reference rows, unread count and selected audit row. |
-| 03 | Pending: login with MFA verification and recovery dialog. |
-| 04 | Pending: mobile login and TOTP state. |
+| 03 | Desktop Spanish logged-out LoginView, MFA state with login controls and install action. |
+| 04 | Mobile Spanish logged-out LoginView, MFA state with compact footer and install action. |
 | 05 | Desktop dark inbox; same reference rows and selected audit message. |
 | 06 | Mobile dark inbox; same reference rows. |
 | 07 | Desktop compose; Elena sender, Carlos Ruiz and Sofía Navarro recipients, Spanish v2.7 checklist, signature and 640 KB PDF. |
@@ -72,12 +72,12 @@ Calibration on reference 01: a synthetic 1px horizontal shift scored SSIM 0.9910
 | 17 | Production Shell and calendar view with the production SchedulingActivitiesDialog opened in its initial fixture state; event fields and API-backed invite/availability controls are live. |
 | 18 | Pending state recorded for a later package. |
 | 19 | Pending state recorded for a later package. |
-| 20 | Pending state recorded for a later package. |
-| 21 | Pending state recorded for a later package. |
+| 20 | Desktop settings signatures and out-of-office fixture. |
+| 21 | Desktop production settings shell with editable Sieve rule, reorder and remove controls. |
 | 22 | Pending state recorded for a later package. |
 | 23 | Pending state recorded for a later package. |
 | 24 | Pending state recorded for a later package. |
-| 25 | Pending state recorded for a later package. |
+| 25 | Desktop settings folders fixture with personal and system folder actions. |
 | 26 | Pending state recorded for a later package. |
 | 27 | Pending state recorded for a later package. |
 | 28 | Pending state recorded for a later package. |

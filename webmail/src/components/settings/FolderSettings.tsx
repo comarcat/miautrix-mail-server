@@ -68,7 +68,7 @@ export function FolderSettings({ mailboxId, initialDeleteFolderId, initialEditin
   return <main className="min-w-0 bg-light-surface-container-lowest p-gutter-xl text-light-on-surface dark:bg-dark-surface-container-lowest dark:text-dark-on-surface">
     <div className="w-full max-w-[896px] flex flex-col gap-gutter-xl">
       <div className="flex flex-wrap items-start justify-between gap-gutter-lg">
-        <div><h1 className="font-headline text-headline-md text-light-primary dark:text-dark-primary">{t("settings.folders")}</h1><p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("settings.folderDescription")}</p></div>
+        <div><h1 className="m-0 font-headline text-headline-md text-light-primary dark:text-dark-primary">{t("settings.folders")}</h1><p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{t("settings.folderDescription")}</p></div>
         <button type="button" className="inline-flex min-h-11 items-center gap-gutter-xs rounded bg-light-secondary px-gutter-lg py-gutter-sm font-label text-label-lg text-light-on-secondary hover:opacity-90 dark:bg-dark-secondary dark:text-dark-on-secondary" onClick={() => setShowCreate(value => !value)}><FolderPlus className="size-5" />{t("settings.createFolder")}</button>
       </div>
       {error && <div role="alert" className="rounded border border-light-error/40 bg-light-error-container/40 p-gutter-md text-light-on-error-container dark:border-dark-error/40 dark:bg-dark-error-container/40 dark:text-dark-error">{error}</div>}

@@ -13,6 +13,8 @@ import { ConfirmDialog } from "./ui";
 import { GeneralSettings } from "./settings/GeneralSettings";
 import { SignatureSettings } from "./settings/SignatureSettings";
 import { SettingsSignOut } from "./settings/SettingsSignOut";
+import { StitchSettingsLayout } from "./settings/StitchSettingsContent";
+import { StitchSignaturePanel } from "./settings/StitchSignaturePanel";
 import { PasswordSessionsCard } from "./settings/security/PasswordSessionsCard";
 import { useSecurityPreview } from "./settings/security/useSecurityPreview";
 import type { Mailbox } from "../types";
@@ -49,6 +51,9 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
   onRulesChanged,
 }) => {
   const { language, setLanguage, theme, setTheme, t } = useI18n();
+  const mockScreen = import.meta.env.DEV && new URLSearchParams(window.location.search).get("mock") === "1"
+    ? new URLSearchParams(window.location.search).get("screen")
+    : null;
   const onRulesChangedRef = useRef(onRulesChanged);
   useEffect(() => { onRulesChangedRef.current = onRulesChanged; }, [onRulesChanged]);
   const securityPreview = useSecurityPreview();
@@ -59,6 +64,8 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
   const [activeSettingsSection, setActiveSettingsSection] = useState<string | null>(() => {
     const hashSection = window.location.hash.match(/^#settings-([\w-]+)$/)?.[1];
     if (hashSection) return hashSection;
+    if (mockScreen === "20") return "signatures";
+    if (mockScreen === "25") return "folders";
     return typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px)").matches ? null : "generalLanguage";
   });
   const [rules, setRules] = useState<SieveFilterRule[]>(initialRules);
@@ -95,13 +102,13 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
   );
   const [isSavingFlagAlerts, setIsSavingFlagAlerts] = useState(false);
   const [signatures, setSignatures] = useState<MailSignature[]>([]);
-  const [signatureName, setSignatureName] = useState(settingsFixture?.signatureName ?? "");
+  const [signatureName, setSignatureName] = useState(settingsFixture?.signatureName ?? (mockScreen === "20" ? "Corporativa Miautrix" : ""));
   const [signatureContent, setSignatureContent] = useState(settingsFixture?.signatureHtml?.replace(/<br\s*\/?\s*>/gi, "\n").replace(/<[^>]+>/g, "") ?? "");
   const [signatureHtml, setSignatureHtml] = useState(settingsFixture?.signatureHtml ?? "");
   const [editingSignatureId, setEditingSignatureId] = useState<string | null>(
     null,
   );
-  const [signatureDefault, setSignatureDefault] = useState(settingsFixture?.screen === "signatures-ooo");
+  const [signatureDefault, setSignatureDefault] = useState(settingsFixture?.screen === "signatures-ooo" || mockScreen === "20");
   const [ruleError, setRuleError] = useState("");
   const [folderOptions, setFolderOptions] = useState<Mailbox[]>([]);
   const [editingRuleId, setEditingRuleId] = useState<string | null>(() => initialRule?.id ?? null);
@@ -292,6 +299,9 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
   ] as const;
 
   
+  if (mockScreen === "25") return <StitchSettingsLayout section="folders"><div className="px-gutter-xl"><FolderSettings mailboxId={mailboxId} initialDeleteFolderId="p-facturas" initialEditingFolderId="p-proyectos" /></div></StitchSettingsLayout>;
+  if (mockScreen === "20") return <StitchSettingsLayout section="signatures"><div className="bg-light-surface-container-lowest"><StitchSignaturePanel signatures={signatures} name={signatureName} content={signatureContent} html={signatureHtml} isDefault={signatureDefault} editingId={editingSignatureId} onName={setSignatureName} onContent={setSignatureContent} onHtml={setSignatureHtml} onDefault={setSignatureDefault} onSave={(event) => void handleSaveSignature(event)} onNew={resetSignatureForm} onEdit={handleEditSignature} onDelete={setDeleteSignatureId} /><div className="-mt-gutter-xl pl-gutter-xl"><OutOfOfficeSettings mailboxId={mailboxId} initialFixture={settingsFixture?.screen === "signatures-ooo" ? settingsFixture : undefined} /></div></div></StitchSettingsLayout>;
+
   return (
     <div className="settings-page min-h-full bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface" data-active-section={activeSettingsSection ?? ""}>
       
@@ -313,7 +323,7 @@ export const SieveRulesView: React.FC<SieveRulesViewProps> = ({
               <SettingsSignOut onSignOut={() => void webmailClient.logout().finally(() => window.location.reload())} />
               
             </aside>
-            <div className={`settings-section-content min-w-0 flex-col gap-gutter-xl lg:max-w-[896px] md:pt-gutter-xl ${activeSettingsSection ? "flex" : "hidden md:flex"}`}>
+            <div className={`settings-section-content min-w-0 flex-col gap-gutter-xl ${activeSettingsSection === "folders" ? "" : "lg:max-w-[896px]"} ${activeSettingsSection ? "flex" : "hidden md:flex"}`}>
           <>
           <button type="button" className="settings-back inline-flex min-h-11 items-center gap-gutter-sm self-start rounded border border-light-outline-variant px-gutter-md font-label text-label-md dark:border-dark-outline-variant md:hidden" onClick={() => setActiveSettingsSection(null)}>{t("settings.backToSections")}</button>
           <section id="settings-security" className={activeSettingsSection === "security" ? "" : "hidden"} aria-label={t("settings.security")}>

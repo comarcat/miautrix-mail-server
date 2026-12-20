@@ -22,12 +22,14 @@
     {
       "id": "03",
       "state": "reachable",
-      "route": "login-mfa"
+      "route": "login-mfa",
+      "description": "Desktop Spanish logged-out LoginView, MFA state with login controls and install action."
     },
     {
       "id": "04",
       "state": "reachable",
-      "route": "login-mfa"
+      "route": "login-mfa",
+      "description": "Mobile Spanish logged-out LoginView, MFA state with compact footer and install action."
     },
     {
       "id": "05",
@@ -125,12 +127,14 @@
     {
       "id": "20",
       "state": "reachable",
-      "route": "settings"
+      "route": "settings",
+      "description": "Desktop settings signatures and out-of-office fixture."
     },
     {
       "id": "21",
       "state": "reachable",
-      "route": "rules-editor"
+      "route": "rules-editor",
+      "description": "Desktop production settings shell with editable Sieve rule, reorder and remove controls."
     },
     {
       "id": "22",
@@ -150,7 +154,8 @@
     {
       "id": "25",
       "state": "reachable",
-      "route": "settings"
+      "route": "settings",
+      "description": "Desktop settings folders fixture with personal and system folder actions."
     },
     {
       "id": "26",
