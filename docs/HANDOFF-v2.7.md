@@ -1,6 +1,6 @@
 # HANDOFF v2.7.0: nueva UI del webmail + PWA
 
-**Estado:** CERRADA por el dueño el 2026-12-19 (hora local) tras la QA en el preview `/qa-v27/`, en escritorio y en Android con la app instalada. Rama `v27-rebuild` unida a `main` y subida a `origin/main`; despliegue a producción en curso (ver "Despliegue"). Sin migraciones, sin cambios de `.env` y sin cambios de servidor. Rollback: v2.6.0 (`v2.6.0-570323f-202612131248`).
+**Estado:** DESPLEGADA en producción el 2026-12-20 04:10 UTC como `v2.7.0-a1d5adc-202612200407`, cerrada por el dueño tras la QA en `/qa-v27/` (escritorio y Android, con la app instalada). `main` = `origin/main`. Sin migraciones, sin cambios de `.env` y sin cambios de servidor. Antes de cambiar de versión se sacó un backup de la base: `/opt/miautrix-mail/backups/20261220T041024Z_v2.6.0-570323f-202612131248.dump`. Rollback: v2.6.0 (`v2.6.0-570323f-202612131248`, `scripts/deploy-release.ps1 -Rollback`).
 
 Este documento reemplaza el estado anterior (2026-12-14, `v27-integration`). El detalle de la reconstrucción está en [`HANDOFF-v2.7-rebuild.md`](HANDOFF-v2.7-rebuild.md) y el alcance en [`PLAN-v2.7.md`](PLAN-v2.7.md).
 
@@ -23,7 +23,7 @@ Este documento reemplaza el estado anterior (2026-12-14, `v27-integration`). El 
 Lista de sesiones, grupos e importación de contactos, contraseña olvidada, colores y compartición de calendarios múltiples, orden de reglas, push real de notificaciones, contraseñas de aplicación, firma por identidad, fechas de fuera de oficina, reenvío con adjuntos originales, límite de tamaño de adjuntos expuesto, personalización de marca y revisión de ediciones. Detalle en `PLAN-v2.7.md` ("Pasa a la 2.8").
 
 ## Despliegue
-- `scripts/deploy-release.ps1`: primero dry run, luego despliegue real sin `-RunMigrations` (no hay migraciones). Ver `docs/DEPLOYMENT.md`.
+- Hecho el 2026-12-20: dry run y luego despliegue real sin `-RunMigrations`. Verificado después: servicios `miautrix-mail` y `miautrix-mail-worker` activos, puertos SMTP/IMAP escuchando, `/` y `/health` con 200, y `/version.json` = `a1d5adc`.
 - El preview `/qa-v27/` vivía dentro del directorio webmail del release v2.6.0. Con el release nuevo deja de estar publicado; ya no hace falta.
 - Después de desplegar, los usuarios con la PWA o la pestaña abiertas verán el aviso "Hay una nueva versión", que se resuelve con Recargar.
 

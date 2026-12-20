@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [2.7.0] - 2026-12-20
 
+**Released:** deployed to production on 2026-12-20 04:10 UTC as `v2.7.0-a1d5adc-202612200407` (no migrations; DB backup `20261220T041024Z_v2.6.0-570323f-202612131248.dump` taken first).
+
 New webmail UI and installable PWA. Frontend only: no migrations, no new or changed `.env` settings, no server changes. Deploy without `-RunMigrations`. Rollback to v2.6.0 is safe. Handoff: `docs/HANDOFF-v2.7.md` (rebuild detail in `docs/HANDOFF-v2.7-rebuild.md`).
 
 - Rebuild every webmail screen from the 31 Stitch references (shell, mail, compose, calendar, contacts, settings, security/MFA, login, PWA, notices); remove `legacy.css` and `pwa.css`; add a visual-diff gate (`pnpm --filter webmail visual`) with reference fixtures.
