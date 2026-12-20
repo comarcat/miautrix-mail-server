@@ -23,21 +23,21 @@ The gate is SSIM ≥ 0.75 and diff ≤ 12%. Extra captures are 01, 07, 09, 11 an
 |---|---|---:|---:|---|---|
 | 01 | Desktop inbox (light) | 0.7087 | 9.65% | DEFERRED TO OWNER REVIEW | Desktop inbox is below the visual gate; deferred to owner review. |
 | 02 | Mobile inbox (light) | 0.9067 | 4.39% | PASS | Meets both visual thresholds. |
-| 03 | Desktop MFA login | 0.4130 | 19.87% | DEFERRED TO OWNER REVIEW | Below the visual gate; deferred to owner review. |
-| 04 | Mobile MFA login | 0.3931 | 24.33% | DEFERRED TO OWNER REVIEW | Below the visual gate; deferred to owner review. |
+| 03 | Desktop MFA login | 0.4130 | 19.87% | DEFERRED TO OWNER REVIEW | Below the visual gate; authentication recovery/forgot-password remains v2.8 backend scope. |
+| 04 | Mobile MFA login | 0.3931 | 24.33% | DEFERRED TO OWNER REVIEW | Below the visual gate; authentication recovery/forgot-password remains v2.8 backend scope. |
 | 05 | Desktop inbox (dark) | 0.6438 | 10.61% | DEFERRED TO OWNER REVIEW | Dark desktop inbox is below the visual gate; deferred to owner review. |
 | 06 | Mobile inbox (dark) | 0.8236 | 6.70% | PASS | Meets both visual thresholds. |
 | 07 | Desktop compose | 0.6748 | 6.65% | DEFERRED TO OWNER REVIEW | Below the visual gate; deferred to owner review. |
 | 08 | Mobile compose | 0.7398 | 7.75% | DEFERRED TO OWNER REVIEW | Below the visual gate; deferred to owner review. |
 | 09 | Desktop calendar | 0.7690 | 6.35% | PASS | Meets both visual thresholds. |
-| 10 | Mobile calendar | 0.6580 | 11.05% | DEFERRED TO OWNER REVIEW | Calendar mobile layout remains for owner review. |
+| 10 | Mobile calendar | 0.6580 | 11.05% | DEFERRED TO OWNER REVIEW | Calendar mobile layout remains for owner review; multi-calendar sharing is v2.8 backend scope. |
 | 11 | Desktop settings | 0.6838 | 7.20% | DEFERRED TO OWNER REVIEW | Below the visual gate; deferred to owner review. |
 | 12 | Mobile settings | 0.6115 | 8.37% | DEFERRED TO OWNER REVIEW | Below the visual gate; deferred to owner review. |
-| 13 | Desktop contacts | 0.8246 | 5.31% | PASS | Meets both visual thresholds. |
+| 13 | Desktop contacts | 0.8246 | 5.31% | PASS | Meets both visual thresholds; groups and contact import remain unavailable in the current API (v2.8 scope). |
 | 14 | Mobile contacts | 0.7623 | 6.74% | PASS | Meets both visual thresholds. |
 | 15 | Mobile message reader | 0.6236 | 14.41% | DEFERRED TO OWNER REVIEW | Secondary mail reading layout remains for owner review; reference thread structure differs. |
 | 16 | MFA enrollment | 0.5537 | 9.23% | DEFERRED TO OWNER REVIEW | Production security section renders unconditionally; the full shared layout lowers similarity. Active sessions are a v2.8 backend feature. |
-| 17 | Calendar event creation | 0.5598 | 36.76% | DEFERRED TO OWNER REVIEW | Calendar event creation differs from the reference; production controls are live and the screen remains for owner review. |
+| 17 | Calendar event creation | 0.5598 | 36.76% | DEFERRED TO OWNER REVIEW | Calendar event creation differs from the reference; production controls are live, while multi-calendar sharing is v2.8 backend scope. |
 | 18 | Device token | 0.8524 | 5.18% | PASS | Meets both visual thresholds. |
 | 19 | Empty inbox state | 0.7420 | 5.57% | DEFERRED TO OWNER REVIEW | Below the visual gate; deferred to owner review. |
 | 20 | Out of office settings | 0.5521 | 8.72% | DEFERRED TO OWNER REVIEW | Below the visual gate; deferred to owner review. |
@@ -49,7 +49,7 @@ The gate is SSIM ≥ 0.75 and diff ≤ 12%. Extra captures are 01, 07, 09, 11 an
 | 26 | Production compose | 0.5377 | 9.75% | APPROVED DEVIATION | Production compose is a full page while the reference is a popup; retain the real production layout as directed. |
 | 27 | PWA install sheet | 0.3589 | 24.80% | DEFERRED TO OWNER REVIEW | PWA install and notification presentation remains for owner review. |
 | 28 | System notices | 0.6435 | 23.55% | DEFERRED TO OWNER REVIEW | System notice layout remains for owner review. |
-| 29 | Calendar event details | 0.6325 | 11.85% | DEFERRED TO OWNER REVIEW | Calendar event details differ from the reference; production actions are live and the screen remains for owner review. |
+| 29 | Calendar event details | 0.6325 | 11.85% | DEFERRED TO OWNER REVIEW | Calendar event details differ from the reference; production actions are live, while multi-calendar sharing is v2.8 backend scope. |
 | 31 | Security and sessions | 0.5841 | 8.84% | DEFERRED TO OWNER REVIEW | Production security section renders unconditionally; the full shared layout lowers similarity. Active sessions are a v2.8 backend feature. |
 
 ## Production safety checks
