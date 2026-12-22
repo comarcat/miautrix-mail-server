@@ -9,10 +9,6 @@ function Invoke-Checked([string]$Label, [scriptblock]$Action) {
     if ($LASTEXITCODE -ne 0) { throw "$Label failed with exit code $LASTEXITCODE" }
 }
 
-$dirty = (& git -C $repo status --porcelain -- . ':(exclude)graphify-out')
-if ($LASTEXITCODE -ne 0) { throw 'git status failed.' }
-if ($dirty) { throw 'Working tree must be clean; commit or stash changes before building a Windows package.' }
-
 $versionMatch = Select-String -Path (Join-Path $repo 'CHANGELOG.md') -Pattern '^## \[([^\]]+)\]' | Select-Object -First 1
 if (-not $versionMatch) { throw 'Could not read top CHANGELOG version.' }
 $version = $versionMatch.Matches[0].Groups[1].Value
@@ -20,8 +16,10 @@ $gitSha = (& git -C $repo rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0 -or -not $gitSha) { throw 'HEAD is unavailable.' }
 $sha = (& git -C $repo rev-parse --short HEAD).Trim()
 if ($LASTEXITCODE -ne 0 -or -not $sha) { throw 'HEAD short SHA is unavailable.' }
-$packageName = "miautrix-mail-win-x64-$version-$sha"
-$publishRoot = Join-Path $repo "publish/$packageName"
+$packageName = "miautrix-mail-community-$version-win-x64"
+$distRoot = Join-Path $repo 'dist'
+$publishRoot = Join-Path $distRoot $packageName
+$null = New-Item -ItemType Directory -Path $distRoot -Force
 $zipPath = "$publishRoot.zip"
 $checksumPath = "$zipPath.sha256"
 if (Test-Path $publishRoot) { throw "Package staging already exists: $publishRoot" }
@@ -55,7 +53,12 @@ try {
     }
     Copy-Item (Join-Path $PSScriptRoot 'windows/install.ps1') $publishRoot
     Copy-Item (Join-Path $PSScriptRoot 'windows/uninstall.ps1') $publishRoot
-    Copy-Item (Join-Path $PSScriptRoot 'windows/README-WINDOWS.md') $publishRoot
+    Copy-Item (Join-Path $repo 'README.md') (Join-Path $publishRoot 'README.md')
+    Copy-Item (Join-Path $repo 'docs/WINDOWS-INSTALL.md') (Join-Path $publishRoot 'INSTALL.md')
+    Copy-Item (Join-Path $repo 'LICENSE') $publishRoot -ErrorAction SilentlyContinue
+    $forbidden = @('(?i)(^|[\\/])\.env($|[.])','(?i)cloudflare\.env','(?i)\.(pem|pfx|p12|key|crt|cer)$','(?i)graphify-out','(?i)(^|[\\/])(test-data|testdata|fixtures)([\\/]|$)','(?i)(^|[\\/])\.git([\\/]|$)','(?i)(^|[\\/])(prod|production)[-_ ]?(host|hostname|ip)')
+    $violations = @(Get-ChildItem -LiteralPath $publishRoot -Recurse -File | Where-Object { $relative = $_.FullName.Substring($publishRoot.Length); foreach ($pattern in $forbidden) { if ($relative -match $pattern) { return $true } }; return $false })
+    if ($violations.Count) { throw "Forbidden files in staging: $($violations.FullName -join ', ')" }
     $release = [ordered]@{ id=$packageName; gitSha=$gitSha; builtAtUtc=[DateTime]::UtcNow.ToString('o'); tfm='net10.0'; rid='win-x64' }
     $release | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $publishRoot 'RELEASE.json') -Encoding utf8
     if (Test-Path $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
@@ -65,7 +68,7 @@ try {
     Write-Host "Package: $zipPath"
     Write-Host "Size: $((Get-Item $zipPath).Length) bytes"
     Write-Host "SHA256: $hash"
-    Write-Host 'Top-level files:'
+    Write-Host 'Top-level contents:'
     Get-ChildItem -LiteralPath $publishRoot | Select-Object -ExpandProperty Name
 } catch {
     if (Test-Path $publishRoot) { Remove-Item -LiteralPath $publishRoot -Recurse -Force }

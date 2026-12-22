@@ -15,7 +15,7 @@ $packageRoot = $PSScriptRoot
 $serviceNames = @('MiautrixMail','MiautrixMailWorker')
 
 function Assert-Package {
-    foreach ($file in @('web/Miautrix.Mail.Web.exe','worker/Miautrix.Mail.Worker.exe','cli/Miautrix.Mail.Cli.exe','seeder/Miautrix.Mail.Seeder.exe','efbundle.exe','admin/index.html','webmail/index.html')) {
+    foreach ($file in @('web/Miautrix.Mail.Web.exe','worker/Miautrix.Mail.Worker.exe','cli/Miautrix.Mail.Cli.exe','seeder/Miautrix.Mail.Seeder.exe','efbundle.exe','admin/index.html','webmail/index.html','INSTALL.md')) {
         if (-not (Test-Path -LiteralPath (Join-Path $packageRoot $file) -PathType Leaf)) { throw "Package is missing $file" }
     }
     foreach ($path in @($TlsCertPath,$TlsKeyPath)) {
@@ -147,12 +147,18 @@ $serviceEnvironment = @(
     "MIAUTRIX_DB_CONNECTION=$connection",
     "MIAUTRIX_STORAGE_DIR=$(Join-Path $DataDir 'storage')",
     "MIAUTRIX_BACKUP_DIR=$(Join-Path $DataDir 'backups')",
+    "MIAUTRIX_LICENSE_DIR=$(Join-Path $DataDir 'licensing')",
+    "MIAUTRIX_LICENSE_COMMUNITY_MAX_USERS=5",
+    "MIAUTRIX_LICENSING_URL=https://licensing.miautrix.com",
+    "MIAUTRIX_PUBLIC_BASE_URL=https://$MailHostname",
     "MIAUTRIX_ADMIN_DIR=$(Join-Path $InstallDir 'admin')",
     "MIAUTRIX_WEBMAIL_DIR=$(Join-Path $InstallDir 'webmail')",
     "MIAUTRIX_TLS_CERT_PATH=$TlsCertPath",
     "MIAUTRIX_TLS_KEY_PATH=$TlsKeyPath",
     "MIAUTRIX_HOSTNAME=$MailHostname",
-    'MIAUTRIX_CLAMAV_SOCKET=tcp://127.0.0.1:3310'
+    'MIAUTRIX_CLAMAV_SOCKET=tcp://127.0.0.1:3310',
+    'MIAUTRIX_CLAMAV_REQUIRED=true',
+    'MIAUTRIX_CLAMAV_SCAN_TIMEOUT_SECONDS=15'
 )
 $webServiceEnvironment = @($serviceEnvironment) + @(
     "Kestrel__Endpoints__Https__Url=https://0.0.0.0:$HttpsPort",

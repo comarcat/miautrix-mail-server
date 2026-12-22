@@ -1,63 +1,87 @@
-# Windows installation and real-world testing
+# Windows installation guide (2.7.1 Community)
 
-This guide installs Miautrix Mail v2.0 on Windows 11 or Windows Server 2022/2025. Replace every `<placeholder>` with your own values; do not publish credentials, keys, or message content in support requests.
+This guide installs the unsigned, self-contained Windows x64 Community package. Community needs no key or licence file and supports up to five active user mailboxes (shared mailboxes and aliases do not count). A signed paid licence can be activated later in Admin → Licensing.
 
 ## Prerequisites
 
-- PostgreSQL 18 reachable from the Windows host. Use a dedicated database login with ownership of the application database. From `psql`, create the role and database interactively (the `\password` prompt avoids putting a password in shell history):
+Use Windows Server 2022/2025 or Windows 11 x64, PowerShell 7, administrator access, a public DNS name and a valid certificate. Reserve TCP 25, 465, 587, 993 and 443. HTTP is loopback-only. Many ISPs block port 25; confirm inbound and outbound SMTP access. Configure host and upstream firewalls.
 
-  ```sql
-  CREATE ROLE <mail_user> LOGIN;
-  \password <mail_user>
-  CREATE DATABASE <mail_database> OWNER <mail_user>;
-  ```
+### PostgreSQL 18
 
-- A DNS zone you control. Point its MX record to `<mail-hostname>`, publish an SPF TXT record authorizing your sending path, publish the DKIM selector and public key generated/configured by the server, and publish a DMARC TXT record beginning with `v=DMARC1;` at `_dmarc.<your-domain>`.
-- A PEM TLS certificate containing the full chain and a matching PEM private key for `<mail-hostname>`. Its SAN must cover that hostname; the installer uses the same certificate and key for Kestrel HTTPS and mail TLS. Restrict private-key access to Administrators and SYSTEM.
-- Inbound TCP 25, 465, 587, 993 and HTTPS (443 by default) allowed by Windows Firewall, the router/cloud firewall, and the host network. The configurable HTTP port (5000 by default) is bound only to `127.0.0.1` for local verification and is never opened in Windows Firewall. Check your ISP: many residential providers block port 25, sometimes outbound and sometimes inbound. You may need a static IP and an SMTP relay.
-- PowerShell 7, Python 3 for the IMAP probe, and a public DNS name resolving to the host.
-- A ClamAV daemon accepting connections only on `127.0.0.1:3310`; the package uses this local TCP endpoint for malware scanning. Do not expose ClamAV's unauthenticated TCP port to other machines.
+Download and install PostgreSQL 18 for Windows from the official PostgreSQL download site. Keep its service enabled. In pgAdmin Query Tool or `psql` as the PostgreSQL superuser, create a dedicated role and database (replace the sample password):
+
+```sql
+CREATE ROLE miautrix_mail LOGIN PASSWORD 'replace-with-a-long-unique-password';
+CREATE DATABASE miautrix_mail OWNER miautrix_mail ENCODING 'UTF8';
+```
+
+Allow app-host access in PostgreSQL authentication settings, keep the database private, and ensure TCP 5432 is reachable from the app. The installer accepts a password-free connection string and prompts securely for the password.
+
+### ClamAV
+
+Install a current ClamAV daemon separately. Configure it on `127.0.0.1:3310`, enable the service and verify readiness. Keep that endpoint inaccessible externally.
+
+## Certificate and DNS
+
+Obtain a publicly trusted certificate from a CA using its supported ACME client or a certificate/hosting provider. Export a PEM full-chain certificate and matching PEM private key covering `mail.example.com`. Restrict the key to Administrators and SYSTEM. The pair is used for HTTPS, SMTP TLS and IMAP TLS. A self-signed certificate is for testing only and causes client trust failures.
+
+Publish an A/AAAA record for the mail host and an MX record for the domain pointing to it. Add one SPF TXT record authorizing this server or your outbound relay. Configure the domain in Admin → Identity, then publish the generated DKIM TXT record. Add a DMARC TXT record at `_dmarc`, initially with a monitoring policy. CalDAV discovery uses `_caldavs._tcp` SRV to the mail host on 443 and TXT `path=/dav/` (details in [CALDAV.md](CALDAV.md)). Autodiscovery endpoints are served by the app when the mail hostname resolves.
+
+MTA-STS also needs a public HTTPS policy at `mta-sts.<domain>/.well-known/mta-sts.txt` and DNS policy records. Kestrel serves Miautrix paths but does not host this separate hostname/file; provide it through a DNS/hosting provider or separate web server. DANE needs DNSSEC and TLSA records published with your DNS provider.
+
+## Verify and unblock the unsigned package
+
+Download the ZIP and `.sha256` from the owner's release page and compare:
+
+```powershell
+Get-FileHash .\miautrix-mail-community-2.7.1-win-x64.zip -Algorithm SHA256
+Get-Content .\miautrix-mail-community-2.7.1-win-x64.zip.sha256
+```
+
+Proceed only when hashes match. The package is unsigned, so SmartScreen may display “Unknown publisher”. After verifying the source and hash, unblock and extract:
+
+```powershell
+Unblock-File .\miautrix-mail-community-2.7.1-win-x64.zip
+Expand-Archive .\miautrix-mail-community-2.7.1-win-x64.zip C:\MiautrixPackage
+```
 
 ## Install
 
-Download and extract one release zip. In PowerShell 7 running as Administrator, provide a connection string without a password; the installer reads that password through a secure prompt. It later invokes the CLI, which prompts twice for the initial admin password without echoing it.
+Open PowerShell 7 as Administrator. `-WhatIf` validates inputs and prints a plan without connecting to PostgreSQL or changing the machine:
 
 ```powershell
-pwsh -File .\install.ps1 `
-  -DbConnection 'Host=<postgres-host>;Port=5432;Database=<mail_database>;Username=<mail_user>' `
-  -TlsCertPath 'C:\certificates\<mail-hostname>-fullchain.pem' `
-  -TlsKeyPath 'C:\certificates\<mail-hostname>-private-key.pem' `
-  -AdminEmail 'admin@<your-domain>' `
-  -MailHostname '<mail-hostname>'
+Set-Location C:\MiautrixPackage
+.\install.ps1 -WhatIf -DbConnection 'Host=127.0.0.1;Port=5432;Database=miautrix_mail;Username=miautrix_mail' -TlsCertPath 'C:\certs\fullchain.pem' -TlsKeyPath 'C:\certs\private-key.pem' -AdminEmail 'admin@example.com' -MailHostname 'mail.example.com'
 ```
 
-The migration bundle applies all EF migrations to an empty database. The seeder adds tenant/role bootstrap data but does not create a credential; on first install, `users bootstrap-admin` securely prompts for a password and creates an Argon2id credential, mailbox and owner membership, then writes an audit event. No default password is configured. Upgrades retain the existing admin credential. The app and mail data are stored under `C:\Program Files\Miautrix Mail` and `C:\ProgramData\Miautrix\mail` unless overridden.
+Repeat without `-WhatIf` to install. The PostgreSQL password is prompted securely, never passed as an argument. On a fresh install, the CLI prompts twice for the initial admin password. Upgrades retain the existing admin credential and data. The installer migrates PostgreSQL, configures Web and Worker services, and opens inbound mail and HTTPS ports only; HTTP remains bound to `127.0.0.1:5000`.
 
-Use `-WhatIf` to inspect planned actions without password prompts, database access, or machine changes. The services are `MiautrixMail` and `MiautrixMailWorker`. Admin UI is at `https://<mail-hostname>:<https-port>/admin/`; webmail is at `https://<mail-hostname>:<https-port>/` (HTTPS port defaults to 443). Kestrel serves HTTPS directly with the configured PEM certificate and key. HTTP is bound only to `127.0.0.1:<http-port>` for local verification and is not externally accessible. Production Windows responses include HSTS; use it only after confirming the hostname and certificate, because HSTS does not replace TLS certificate validation.
+Default URLs: webmail `https://mail.example.com/`; admin `https://mail.example.com/admin/`. Use the configured HTTPS port if it is not 443. Sign in with the administrator email and password.
 
-## Upgrade
+## First setup and clients
 
-Extract the newer complete release and run its `install.ps1` with the same database, certificate and admin-email parameters. The installer stops services, stages binaries, preserves the prior installation as `<install-dir>.previous`, migrates and verifies. On failure it restores the prior binaries and service environment and removes only firewall rules created in that run. If failure occurs after `efbundle.exe` has run, the database stays migrated (migrations are forward-only) while the old binaries are restored.
+Add a domain in the admin portal, configure identity/DKIM and security, then create mailboxes, aliases, shared mailboxes and rules. Publish the generated DKIM record and validate MX, SPF and DMARC. Community allows five active user mailboxes.
 
-## Uninstall
+Configure clients with IMAP over TLS on 993 and authenticated SMTP submission on 587 (STARTTLS) or 465 (implicit TLS). Use the full mailbox email as username. CalDAV is `https://mail.example.com/dav/`; use the account email and password/device credential. Apple clients can use the profile from Webmail Settings → Devices. See [CALDAV.md](CALDAV.md) and [IMAP.md](IMAP.md).
 
-Run the included `uninstall.ps1` as Administrator. It removes services, Windows Firewall rules and binaries; it preserves data and the database. To remove mail storage and backup archives, pass `-RemoveData` and type the exact confirmation. The database is never dropped.
+## Health, backups and logs
 
-## Logs
+`GET https://mail.example.com/health` returns JSON with overall status and database, licence, worker, SMTP and IMAP status. HTTP 200 means healthy or degraded; 503 indicates an unhealthy database/licence condition. Inspect response fields for listener/worker degradation. Worker heartbeat is `<storage>/.health/worker.json`; LocalSystem can write below the default ProgramData storage directory. Logs are in Event Viewer → Windows Logs → Application and Service Control Manager events.
 
-Check **Event Viewer → Windows Logs → Application** for Miautrix Mail/.NET events and **Windows Logs → System** for Service Control Manager failures. The package does not create file logs by default; mail blobs and backup archives are data, not logs.
+Use Admin → Backup and PostgreSQL-supported dump/restore tools. Preserve `C:\ProgramData\Miautrix\mail\storage\data-protection-keyring` with database backups because it protects licence/device data. Test restores.
 
-## Real-world test checklist
+## Upgrade and uninstall
 
-- [ ] From an external account, send a message to the installed domain and confirm it arrives in the intended mailbox.
-- [ ] Send outbound mail to an unrelated external domain; inspect SPF, DKIM and DMARC results at the recipient.
-- [ ] Open webmail and verify a known HTML message renders safely; confirm remote images remain blocked unless explicitly enabled.
-- [ ] Add the mailbox to Thunderbird using IMAP over SSL/TLS on 993 and SMTP submission on 587 with STARTTLS (or implicit TLS on 465).
-- [ ] Set `MIAUTRIX_IMAP_HOST`, `MIAUTRIX_IMAP_USER`, and `MIAUTRIX_IMAP_PASSWORD` in a protected local environment, then run `python scripts/imap-external-validation.py`; its output reports checks only, not message bodies.
-- [ ] Configure a mobile mail client with the same IMAP/SMTP endpoints and verify send, receive, folders and sent-mail placement.
-- [ ] Restart Windows and confirm both services return to Running and HTTPS plus IMAPS respond; loopback HTTP should still respond locally.
-- [ ] Record a folder's UIDVALIDITY and message UIDs, restart both services, reconnect, and confirm UIDVALIDITY and previously observed UIDs remain stable.
+Back up PostgreSQL and data first. Extract the complete new release and run its installer with the same database, certificate, admin email and hostname parameters. The installer stages binaries and retains the previous install as `.previous`; on failure it restores binaries and service settings. Migrations are forward-only, so a failure after migration may leave the database advanced. Keep backups until health checks pass.
 
-## Report a problem safely
+From elevated PowerShell 7, use `.\uninstall.ps1 -WhatIf` to preview, then run without `-WhatIf` to remove services, Miautrix firewall rules and binaries. Data and database remain. `-RemoveData` removes local storage/backups after typed confirmation; database deletion is a separate PostgreSQL action.
 
-Include the release ID, Windows edition/build, the failing checklist step, approximate UTC time, and redacted Event Viewer excerpts. Follow `docs/TROUBLESHOOTING.md` §12: redact public IPs/hostnames if desired, usernames, email addresses, tenant IDs, message IDs, database names, private filesystem paths, tokens, and message content. Never send `.env` files, connection strings with credentials, PEM/private-key material, passwords, cookies, raw message bodies, or unredacted authentication/protocol transcripts. Review diagnostic output locally before sharing it.
+## Troubleshooting
+
+- Service startup: verify PostgreSQL, certificate/key paths and permissions, and that ports are unused.
+- SMTP/IMAP: verify local ClamAV readiness and Worker logs; allow 25/465/587/993 through host and upstream firewalls.
+- HTTPS: verify certificate SAN/chain, DNS, port 443 and private-key access.
+- Static content: the archive includes admin and webmail, served directly by Kestrel at `/admin/` and `/`. Hashed assets are cacheable; HTML and PWA version metadata are revalidated.
+- CalDAV: Kestrel serves `/.well-known/caldav` and `/dav/` directly over HTTPS; nginx is not required.
+
+Never include passwords, private keys, connection strings, message bodies or session cookies in support requests. Support/licensing contact: **[owner: add contact or URL]**.
