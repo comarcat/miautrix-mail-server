@@ -27,6 +27,12 @@ Mail blobs must live outside every release and deploy-managed directory. Both We
 
 The server-side `scripts/lxc-release.sh` performs preflight, backup, stage, switch, verify, rollback, cleanup, status, and nginx-cache (one-time SPA cache headers, `-ConfigureNginx`) operations. Preflight checks server-local config/secret/data files against the upload and rejects path-valued environment settings that point into deploy-managed directories. Switching stops Worker then Web, moves legacy directories into a versioned `legacy-<tfm>-<timestamp>` release on the first conversion, atomically replaces each stable path with a temporary symlink, records the active ID before starting services, and tests nginx configuration before reloading nginx. Verification checks both services, ports 25/465/587/993, the configured Kestrel health URL, the runtimeconfig TFM of the active release (including legacy rollback targets), and the IMAPS greeting.
 
+### Monitoring health endpoint
+
+`GET /health` is anonymous, uncached, and returns a JSON `status`, per-check `checks` (`database`, `license`, `worker`, `smtp`, `imap`), and UTC `checked_at`. `status: "ok"` with HTTP 200 means the database and license are healthy and the worker heartbeat is current with SMTP and IMAP listeners bound. `status: "degraded"` with HTTP 200 means the database and license are healthy, but the worker heartbeat is missing or older than two minutes, or a listener is not running. `status: "unhealthy"` with HTTP 503 means the database is unreachable or the license is suspended or could not be checked. The response contains no exception details or deployment secrets.
+
+Worker writes its heartbeat every 30 seconds to `$MIAUTRIX_STORAGE_DIR/.health/worker.json`; Web reads the same file. A missing or newly stale heartbeat after a worker restart is reported as degraded/200, so the health endpoint itself does not fail a release check while the worker is starting. The release verifier currently probes `/api/v1/system/info` for HTTP liveness and separately verifies that the worker listener ports and IMAPS greeting are available; those separate listener checks still apply.
+
 On a switch or verification failure the client attempts automatic rollback and exits non-zero; a staging failure only removes its partial release and never rolls back a healthy current release. The pre-switch custom-format dump remains in `/opt/miautrix-mail/backups/`; the server script prints its path and checksum. Do not delete the dump while investigating.
 
 ## Rollback

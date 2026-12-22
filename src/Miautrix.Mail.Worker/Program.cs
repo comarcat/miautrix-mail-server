@@ -62,6 +62,7 @@ if (string.IsNullOrWhiteSpace(connectionString))
 
 var storageDirectory = StorageDirectoryResolver.Resolve(
     Environment.GetEnvironmentVariable("MIAUTRIX_STORAGE_DIR"), isDevelopment, AppContext.BaseDirectory);
+var storageDirectoryOptions = new StorageDirectoryOptions(storageDirectory);
 var keyRingPath = Path.Combine(storageDirectory, "data-protection-keyring");
 Directory.CreateDirectory(keyRingPath);
 
@@ -140,6 +141,8 @@ var host = Host.CreateDefaultBuilder(args)
 
         // Storage
         services.AddSingleton<IMailStorage>(new FileSystemMailStorage(storageDirectory));
+        services.AddSingleton(storageDirectoryOptions);
+        services.AddSingleton<WorkerHeartbeatStore>();
         services.AddSingleton<IMimeMessageParser, MimeKitMimeMessageParser>();
         services.AddSingleton<IImapMimeFormatter, MimeKitImapMimeFormatter>();
 
@@ -217,17 +220,25 @@ var host = Host.CreateDefaultBuilder(args)
         services.AddSingleton(new TlsCertificateProvider(tlsCert));
 
         // Hosted services — SMTP (three listener types)
-        services.AddHostedService<SmtpSubmissionStartTlsListener>();
-        services.AddHostedService<SmtpSubmissionImplicitTlsListener>();
-        services.AddHostedService<SmtpInboundMxListener>();
+        services.AddSingleton<SmtpSubmissionStartTlsListener>();
+        services.AddSingleton<SmtpListenerService>(sp => sp.GetRequiredService<SmtpSubmissionStartTlsListener>());
+        services.AddHostedService(sp => sp.GetRequiredService<SmtpSubmissionStartTlsListener>());
+        services.AddSingleton<SmtpSubmissionImplicitTlsListener>();
+        services.AddSingleton<SmtpListenerService>(sp => sp.GetRequiredService<SmtpSubmissionImplicitTlsListener>());
+        services.AddHostedService(sp => sp.GetRequiredService<SmtpSubmissionImplicitTlsListener>());
+        services.AddSingleton<SmtpInboundMxListener>();
+        services.AddSingleton<SmtpListenerService>(sp => sp.GetRequiredService<SmtpInboundMxListener>());
+        services.AddHostedService(sp => sp.GetRequiredService<SmtpInboundMxListener>());
 
         // Hosted services — IMAP
-        services.AddHostedService<ImapListenerService>();
+        services.AddSingleton<ImapListenerService>();
+        services.AddHostedService(sp => sp.GetRequiredService<ImapListenerService>());
 
         // Hosted service — inbound processing for local storage
         services.AddHostedService<InboundQueueDispatcher>();
         // Hosted service — outbound delivery for domains on a non-local transport
         services.AddHostedService<OutboundQueueDispatcher>();
+        services.AddHostedService<WorkerHeartbeatHostedService>();
     })
     .Build();
 

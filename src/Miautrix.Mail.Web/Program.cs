@@ -85,6 +85,9 @@ public class Program
             Environment.GetEnvironmentVariable("MIAUTRIX_STORAGE_DIR"), builder.Environment.IsDevelopment(), AppContext.BaseDirectory);
         var keyRingPath = Path.Combine(storageDirectory, "data-protection-keyring");
         Directory.CreateDirectory(keyRingPath);
+        builder.Services.AddSingleton(new StorageDirectoryOptions(storageDirectory));
+        builder.Services.AddSingleton<WorkerHeartbeatStore>();
+        builder.Services.AddSingleton<SystemHealthService>();
         builder.Services.AddDataProtection().SetApplicationName("Miautrix.Mail").PersistKeysToFileSystem(new DirectoryInfo(keyRingPath));
 
         builder.Services.AddSingleton<ISecurityEventSink, InMemorySecurityEventSink>();
@@ -228,7 +231,12 @@ public class Program
 
         app.UseForwardedHeaders();
         app.UseMiddleware<LicenseSuspensionGateMiddleware>();
-        app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+        app.MapGet("/health", async (HttpContext context, SystemHealthService health) =>
+        {
+            context.Response.Headers.CacheControl = "no-store, no-cache, must-revalidate";
+            var result = await health.CheckAsync(context.RequestAborted);
+            return Results.Json(result.Body, ApiJson.Options, statusCode: result.HttpStatusCode);
+        });
 
         // Windows packages expose the application directly over HTTPS. Keep HSTS scoped to
         // Windows so the existing Linux nginx deployment retains its current header policy.

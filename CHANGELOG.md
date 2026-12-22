@@ -5,6 +5,7 @@ All notable changes to this project are documented here.
 ## [2.7.1] - 2026-12-21
 
 - Fixed the licensing check-in busy loop and handled invalid stored license files safely.
+- Added truthful `/health` reporting for database, license, and worker listener health.
 
 ## [2.7.0] - 2026-12-20
 
