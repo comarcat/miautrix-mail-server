@@ -15,11 +15,11 @@ CREATE ROLE miautrix_mail LOGIN PASSWORD 'replace-with-a-long-unique-password';
 CREATE DATABASE miautrix_mail OWNER miautrix_mail ENCODING 'UTF8';
 ```
 
-Allow app-host access in PostgreSQL authentication settings, keep the database private, and ensure TCP 5432 is reachable from the app. The installer accepts a password-free connection string and prompts securely for the password.
+Allow app-host access in `pg_hba.conf`, keep the database private, and ensure PostgreSQL listens on and permits TCP 5432 from the app host. For a database on another machine, add a narrow `host` rule for this app host and reload PostgreSQL; do not use a public `0.0.0.0/0` rule. The installer accepts a password-free connection string and prompts securely for the password.
 
 ### ClamAV
 
-Install a current ClamAV daemon separately. Configure it on `127.0.0.1:3310`, enable the service and verify readiness. Keep that endpoint inaccessible externally.
+ClamAV is mandatory: the installer aborts unless clamd answers at `127.0.0.1:3310`. Download and run the official ClamAV Windows installer from [clamav.net](https://www.clamav.net/downloads), then configure the installed `clamd.conf` with `TCPSocket 3310` and `TCPAddr 127.0.0.1`. Configure the install's `freshclam.conf` and run `freshclam` to download current definitions; start/enable the clamd Windows service and verify it is ready before running the installer. Keep port 3310 inaccessible externally. Add the mail data directory (default `C:\ProgramData\Miautrix\mail`) to Microsoft Defender exclusions if real-time scanning interferes with mail storage/ClamAV; only exclude that dedicated data directory, not the whole drive or application binaries.
 
 ## Certificate and DNS
 
@@ -34,11 +34,13 @@ MTA-STS also needs a public HTTPS policy at `mta-sts.<domain>/.well-known/mta-st
 Download the ZIP and `.sha256` from the owner's release page and compare:
 
 ```powershell
-Get-FileHash .\miautrix-mail-community-2.7.1-win-x64.zip -Algorithm SHA256
-Get-Content .\miautrix-mail-community-2.7.1-win-x64.zip.sha256
+$expected = (Get-Content .\miautrix-mail-community-2.7.1-win-x64.zip.sha256 -Raw).Trim().Split(' ')[0]
+$actual = (Get-FileHash .\miautrix-mail-community-2.7.1-win-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+"Expected: $expected`nActual:   $actual"
+if ($expected -ne $actual) { throw 'SHA256 mismatch' }
 ```
 
-Proceed only when hashes match. The package is unsigned, so SmartScreen may display “Unknown publisher”. After verifying the source and hash, unblock and extract:
+The `.sha256` file format is `<lowercase-hex-SHA256><two spaces><zip filename>`. Proceed only when hashes match. The package is unsigned, so SmartScreen may display “Unknown publisher”. After verifying the source and hash, unblock and extract:
 
 ```powershell
 Unblock-File .\miautrix-mail-community-2.7.1-win-x64.zip
@@ -47,14 +49,14 @@ Expand-Archive .\miautrix-mail-community-2.7.1-win-x64.zip C:\MiautrixPackage
 
 ## Install
 
-Open PowerShell 7 as Administrator. `-WhatIf` validates inputs and prints a plan without connecting to PostgreSQL or changing the machine:
+Open PowerShell 7 as Administrator. Both PEM files must exist even for `-WhatIf`; this option validates inputs and prints a plan without connecting to PostgreSQL or changing the machine:
 
 ```powershell
 Set-Location C:\MiautrixPackage
 .\install.ps1 -WhatIf -DbConnection 'Host=127.0.0.1;Port=5432;Database=miautrix_mail;Username=miautrix_mail' -TlsCertPath 'C:\certs\fullchain.pem' -TlsKeyPath 'C:\certs\private-key.pem' -AdminEmail 'admin@example.com' -MailHostname 'mail.example.com'
 ```
 
-Repeat without `-WhatIf` to install. The PostgreSQL password is prompted securely, never passed as an argument. On a fresh install, the CLI prompts twice for the initial admin password. Upgrades retain the existing admin credential and data. The installer migrates PostgreSQL, configures Web and Worker services, and opens inbound mail and HTTPS ports only; HTTP remains bound to `127.0.0.1:5000`.
+Repeat without `-WhatIf` to install. The PostgreSQL password is prompted securely, never passed as an argument. On a fresh install, the CLI prompts twice for the initial admin password. Upgrades retain the existing admin credential and data. The installer migrates PostgreSQL, configures Web and Worker services to run as LocalSystem, and opens inbound mail and HTTPS ports only; HTTP remains bound to `127.0.0.1:5000`.
 
 Default URLs: webmail `https://mail.example.com/`; admin `https://mail.example.com/admin/`. Use the configured HTTPS port if it is not 443. Sign in with the administrator email and password.
 
@@ -68,11 +70,11 @@ Configure clients with IMAP over TLS on 993 and authenticated SMTP submission on
 
 `GET https://mail.example.com/health` returns JSON with overall status and database, licence, worker, SMTP and IMAP status. HTTP 200 means healthy or degraded; 503 indicates an unhealthy database/licence condition. Inspect response fields for listener/worker degradation. Worker heartbeat is `<storage>/.health/worker.json`; LocalSystem can write below the default ProgramData storage directory. Logs are in Event Viewer → Windows Logs → Application and Service Control Manager events.
 
-Use Admin → Backup and PostgreSQL-supported dump/restore tools. Preserve `C:\ProgramData\Miautrix\mail\storage\data-protection-keyring` with database backups because it protects licence/device data. Test restores.
+Use Admin → Backup and PostgreSQL-supported dump/restore tools. Preserve `C:\ProgramData\Miautrix\mail\storage\data-protection-keyring` with database backups because it protects licence/device data. Test restores. When renewing the TLS certificate, replace both PEM files at their configured paths and restart both Miautrix Mail services.
 
 ## Upgrade and uninstall
 
-Back up PostgreSQL and data first. Extract the complete new release and run its installer with the same database, certificate, admin email and hostname parameters. The installer stages binaries and retains the previous install as `.previous`; on failure it restores binaries and service settings. Migrations are forward-only, so a failure after migration may leave the database advanced. Keep backups until health checks pass.
+Back up PostgreSQL and data first. Extract the complete new release and run its installer with the same database, certificate, admin email and hostname parameters. The installer stages binaries and retains the previous install at `<install-dir>.previous`; on failure it restores binaries and service settings. After the new release passes health checks, remove that old directory manually to reclaim disk space. Migrations are forward-only, so a failure after migration may leave the database advanced. Keep backups until health checks pass.
 
 From elevated PowerShell 7, use `.\uninstall.ps1 -WhatIf` to preview, then run without `-WhatIf` to remove services, Miautrix firewall rules and binaries. Data and database remain. `-RemoveData` removes local storage/backups after typed confirmation; database deletion is a separate PostgreSQL action.
 

@@ -5,8 +5,9 @@ Miautrix Mail is a self-hosted, multi-tenant email and collaboration server with
 ## Features
 
 - SMTP inbound delivery, authenticated SMTP submission, implicit TLS submission, outbound delivery, queue processing and delivery retry.
-- IMAP4rev1 and IMAP4rev2-compatible mailbox access with TLS, folders, flags, search, MIME messages and attachments.
+- IMAP4rev1 mailbox access with TLS, folders, flags, search, MIME messages and attachments. Some IMAP4rev2 extensions are implemented, but rev2 is not advertised as a supported protocol version.
 - Webmail for mail, contacts, calendar, settings and security; installable PWA with offline shell, update detection, theme/language preferences and responsive mobile layouts.
+- Webmail interface available in English and Spanish.
 - Admin portal for tenants, domains, users/mailboxes, shared mailboxes, aliases, mail flow rules, queue, quarantine, anti-spam, anti-malware, security, reports, logs, backups, licensing and identity settings.
 - Tenant/domain administration, shared mailboxes, aliases, personal folders, MFA/TOTP, recovery and trusted-device credentials, password changes and audit events.
 - Sieve filtering and administrator mail flow rules; spam scoring, DNSBL/SPF/DKIM/DMARC signals, quarantine actions, and ClamAV attachment scanning.
@@ -22,7 +23,7 @@ See [webmail capabilities](docs/WEBMAIL-CAPABILITIES.md), [IMAP](docs/IMAP.md), 
 | Community | No licence required; limited to five active user mailboxes. Shared mailboxes and aliases do not count. |
 | Paid licence | Signed licence sets the applicable MaxUsers limit; availability and terms are supplied by the owner. |
 
-A missing licence runs Community. A revoked or expired paid subscription after its signed grace period suspends mail services; see licensing docs. Community service does not require a key or licence file.
+A missing licence runs Community, and Community is never suspended for lacking a licence. A revoked or expired paid subscription after its signed grace period suspends mail services; see licensing docs. Community service does not require a key or licence file.
 
 ## Requirements
 

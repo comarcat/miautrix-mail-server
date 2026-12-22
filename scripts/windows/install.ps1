@@ -59,14 +59,14 @@ function Protect-ServiceEnvironment([string]$ServiceName, [string[]]$Values) {
     Set-Acl "Registry::HKEY_LOCAL_MACHINE\$keyPath" $acl
 }
 
-function Install-ServiceBinary([string]$Name,[string]$Binary,[string[]]$Environment) {
-    $binPath = 'binPath= "' + $Binary + '"'
+function Install-ServiceBinary([string]$Name,[string]$DisplayName,[string]$Binary,[string[]]$Environment) {
+    $quotedBinary = '"' + $Binary + '"'
     $existing = Get-Service -Name $Name -ErrorAction SilentlyContinue
     if (-not $existing) {
-        & sc.exe create $Name $binPath 'start= delayed-auto' 'obj= LocalSystem' 'DisplayName= Miautrix Mail'
+        & sc.exe create $Name 'binPath=' $quotedBinary 'start=' 'auto' 'obj=' 'LocalSystem' 'DisplayName=' $DisplayName
         if ($LASTEXITCODE -ne 0) { throw "Could not create service $Name" }
     } else {
-        & sc.exe config $Name $binPath 'start= delayed-auto' 'obj= LocalSystem'
+        & sc.exe config $Name 'binPath=' $quotedBinary 'start=' 'auto' 'obj=' 'LocalSystem' 'DisplayName=' $DisplayName
         if ($LASTEXITCODE -ne 0) { throw "Could not configure service $Name" }
     }
     & sc.exe failure $Name 'reset= 86400' 'actions= restart/60000/restart/60000/restart/60000' | Out-Null
@@ -149,7 +149,6 @@ $serviceEnvironment = @(
     "MIAUTRIX_BACKUP_DIR=$(Join-Path $DataDir 'backups')",
     "MIAUTRIX_LICENSE_DIR=$(Join-Path $DataDir 'licensing')",
     "MIAUTRIX_LICENSE_COMMUNITY_MAX_USERS=5",
-    "MIAUTRIX_LICENSING_URL=https://licensing.miautrix.com",
     "MIAUTRIX_PUBLIC_BASE_URL=https://$MailHostname",
     "MIAUTRIX_ADMIN_DIR=$(Join-Path $InstallDir 'admin')",
     "MIAUTRIX_WEBMAIL_DIR=$(Join-Path $InstallDir 'webmail')",
@@ -185,8 +184,8 @@ $webServiceEnvironment = @($serviceEnvironment) + @(
     New-Item -ItemType Directory -Path $DataDir,(Join-Path $DataDir 'storage'),(Join-Path $DataDir 'backups') -Force | Out-Null
 
     $currentStep = 'configuring services'
-    Install-ServiceBinary 'MiautrixMail' (Join-Path $InstallDir 'web/Miautrix.Mail.Web.exe') $webServiceEnvironment
-    Install-ServiceBinary 'MiautrixMailWorker' (Join-Path $InstallDir 'worker/Miautrix.Mail.Worker.exe') $serviceEnvironment
+    Install-ServiceBinary 'MiautrixMail' 'Miautrix Mail' (Join-Path $InstallDir 'web/Miautrix.Mail.Web.exe') $webServiceEnvironment
+    Install-ServiceBinary 'MiautrixMailWorker' 'Miautrix Mail Worker' (Join-Path $InstallDir 'worker/Miautrix.Mail.Worker.exe') $serviceEnvironment
     $currentStep = 'database migrations'
     $migrationStarted = $true
     & (Join-Path $InstallDir 'efbundle.exe')

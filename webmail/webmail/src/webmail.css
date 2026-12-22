@@ -498,7 +498,6 @@ h3 { font-size: 26px; line-height: 1.12; letter-spacing: -0.26px; }
   overflow-y: auto;
 }
 
-/* Specific to the Webmail-Sample.jpg Composer Layout */
 .wm-compose-actions {
   display: flex;
   align-items: center;
