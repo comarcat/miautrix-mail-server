@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here.
 
+## [2.7.1] - 2026-12-21
+
+- Fixed the licensing check-in busy loop and handled invalid stored license files safely.
+
 ## [2.7.0] - 2026-12-20
 
 **Released:** deployed to production on 2026-12-20 04:10 UTC as `v2.7.0-a1d5adc-202612200407` (no migrations; DB backup `20261220T041024Z_v2.6.0-570323f-202612131248.dump` taken first).

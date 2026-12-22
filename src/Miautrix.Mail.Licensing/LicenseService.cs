@@ -173,7 +173,21 @@ public sealed class LicenseService : ILicenseService
         var license = await GetLicenseAsync(ct);
         if (license?.ActivationId is null || license.LicenseFile is null) return await ToStatusAsync(license, ct);
         var fingerprint = _hardware.Read();
-        var signed = VerifyFile(_protector.Unprotect(license.LicenseFile), fingerprint);
+        LicenseFileContents signed;
+        try
+        {
+            signed = VerifyFile(_protector.Unprotect(license.LicenseFile), fingerprint);
+        }
+        catch (CryptographicException)
+        {
+            license.Status = "Suspended";
+            license.LastResultCode = "InvalidLicenseFile";
+            license.NextCheckinAt = DateTimeOffset.UtcNow.AddHours(1);
+            await AddEventAsync("failure", "InvalidLicenseFile",
+                "The stored license file failed verification; re-activate the license key to restore service.", ct);
+            await _db.SaveChangesAsync(ct);
+            return await GetStatusAsync(ct);
+        }
         try
         {
             var request = new CheckinRequest

@@ -177,6 +177,24 @@ public sealed class LicenseServiceIntegrationTests(IsolatedPostgresFixture postg
     }
 
     [Fact]
+    public async Task CheckinWithInvalidStoredFile_SuspendsAndRecordsSafeReactivationEvent()
+    {
+        await using var h = await Harness.CreateAsync(postgres);
+        h.Api.Activation = h.Activated(h.SignedFile());
+        await h.Service.ActivateAsync(h.SecretKey);
+        await h.ReplaceStoredFileAsync("invalid signed license contents");
+
+        var status = await h.Service.CheckinAsync();
+        var stored = await h.Db.InstallationLicenses.SingleAsync();
+
+        Assert.Equal("Suspended", status.Status);
+        Assert.Equal("InvalidLicenseFile", status.LastResultCode);
+        Assert.Contains(status.Events, e => e.ResultCode == "InvalidLicenseFile" && e.Message.Contains("re-activate", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(h.SecretKey, string.Join("\n", status.Events.Select(e => e.Message)), StringComparison.Ordinal);
+        Assert.Equal("Suspended", stored.Status);
+    }
+
+    [Fact]
     public async Task TestKeyProviderAcceptsRuntimeFixture_ProductionProviderUsesEmbeddedKeyAndRejectsIt()
     {
         await using var h = await Harness.CreateAsync(postgres);
@@ -437,6 +455,12 @@ public sealed class LicenseServiceIntegrationTests(IsolatedPostgresFixture postg
         public IReadOnlyList<string> LogMessages => _logger.Messages;
         public List<string> Logs => (List<string>)_logger.Messages;
         public string[] SecretLog => _logger.Messages.ToArray();
+        public async Task ReplaceStoredFileAsync(string contents)
+        {
+            var license = await Db.InstallationLicenses.SingleAsync();
+            license.LicenseFile = _protection.CreateProtector("Miautrix.Mail.Licensing.v1").Protect(contents);
+            await Db.SaveChangesAsync();
+        }
         public LicenseService CreateService(AppDbContext db) => new(db, Api, new FixedHardwareProvider(), _protection,
             new LicensingOptions("https://licensing-api.miautrix.tech", 5), NullLogger<LicenseService>.Instance,
             new FixedPublicKeyProvider(PublicKeyPem));

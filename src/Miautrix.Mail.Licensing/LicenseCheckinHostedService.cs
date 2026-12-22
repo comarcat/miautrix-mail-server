@@ -20,8 +20,17 @@ public sealed class LicenseSuspensionProbe(IServiceScopeFactory scopeFactory) : 
     }
 }
 
-public sealed class LicenseCheckinHostedService(IServiceScopeFactory scopeFactory, ILogger<LicenseCheckinHostedService> logger) : BackgroundService
+public sealed class LicenseCheckinHostedService(
+    IServiceScopeFactory scopeFactory,
+    ILogger<LicenseCheckinHostedService> logger,
+    TimeProvider? timeProvider = null,
+    Func<TimeSpan, CancellationToken, Task>? delayAsync = null) : BackgroundService
 {
+    private static readonly TimeSpan InitialRetryDelay = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan MaximumRetryDelay = TimeSpan.FromHours(1);
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+    private readonly Func<TimeSpan, CancellationToken, Task> _delayAsync = delayAsync ?? Task.Delay;
+
     public override async Task StartAsync(CancellationToken cancellationToken)
     {
         // Host startup waits for the check-in attempt before opening web requests or mail listeners.
@@ -31,39 +40,72 @@ public sealed class LicenseCheckinHostedService(IServiceScopeFactory scopeFactor
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        var retryDelay = InitialRetryDelay;
         while (!stoppingToken.IsCancellationRequested)
         {
-            DateTimeOffset? next;
+            LicenseStatusDto status;
             try
             {
                 using var scope = scopeFactory.CreateScope();
-                var status = await scope.ServiceProvider.GetRequiredService<ILicenseService>().GetStatusAsync(stoppingToken);
-                next = status.NextCheckinAt;
+                status = await scope.ServiceProvider.GetRequiredService<ILicenseService>().GetStatusAsync(stoppingToken);
             }
-            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+            catch (Exception) when (!stoppingToken.IsCancellationRequested)
             {
-                logger.LogWarning("Unable to read licensing check-in schedule: {Message}", ex.Message);
-                next = null;
+                logger.LogWarning("Unable to read licensing check-in schedule.");
+                await _delayAsync(retryDelay, stoppingToken);
+                retryDelay = NextRetryDelay(retryDelay);
+                continue;
             }
 
-            var delay = next.HasValue ? next.Value - DateTimeOffset.UtcNow : TimeSpan.FromHours(1);
-            if (delay <= TimeSpan.Zero) { await RunCheckinAsync(stoppingToken); continue; }
-            await Task.Delay(delay, stoppingToken);
-            await RunCheckinAsync(stoppingToken);
+            var untilCheckin = status.NextCheckinAt is { } next ? next - _timeProvider.GetUtcNow() : TimeSpan.Zero;
+            if (untilCheckin > TimeSpan.Zero)
+            {
+                await _delayAsync(untilCheckin, stoppingToken);
+            }
+
+            if (!await RunCheckinAsync(stoppingToken))
+            {
+                await _delayAsync(retryDelay, stoppingToken);
+                retryDelay = NextRetryDelay(retryDelay);
+                continue;
+            }
+
+            try
+            {
+                using var scope = scopeFactory.CreateScope();
+                var afterCheckin = await scope.ServiceProvider.GetRequiredService<ILicenseService>().GetStatusAsync(stoppingToken);
+                if (afterCheckin.NextCheckinAt is { } scheduled && scheduled > _timeProvider.GetUtcNow())
+                {
+                    retryDelay = InitialRetryDelay;
+                    continue;
+                }
+            }
+            catch (Exception) when (!stoppingToken.IsCancellationRequested)
+            {
+                logger.LogWarning("Unable to read licensing check-in schedule.");
+            }
+
+            await _delayAsync(retryDelay, stoppingToken);
+            retryDelay = NextRetryDelay(retryDelay);
         }
     }
 
-    private async Task RunCheckinAsync(CancellationToken ct)
+    private static TimeSpan NextRetryDelay(TimeSpan current)
+        => TimeSpan.FromTicks(Math.Min(current.Ticks * 2, MaximumRetryDelay.Ticks));
+
+    private async Task<bool> RunCheckinAsync(CancellationToken ct)
     {
         try
         {
             using var scope = scopeFactory.CreateScope();
             await scope.ServiceProvider.GetRequiredService<ILicenseService>().CheckinAtStartupAsync(ct);
+            return true;
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { return false; }
+        catch (Exception)
         {
-            logger.LogWarning("Licensing check-in did not complete: {Message}", ex.Message);
+            logger.LogWarning("Licensing check-in did not complete.");
+            return false;
         }
     }
 }
