@@ -118,6 +118,7 @@ public sealed class LicenseServiceIntegrationTests(IsolatedPostgresFixture postg
         var before = await h.SnapshotAsync(ids.TenantId);
 
         h.Api.Checkin = h.Result(code, success: false, reason: "license revoked by owner");
+        await h.Service.CheckinAsync();
         var status = await h.Service.CheckinAsync();
 
         Assert.Equal("Suspended", status.Status);
@@ -189,6 +190,7 @@ public sealed class LicenseServiceIntegrationTests(IsolatedPostgresFixture postg
 
         Assert.Equal("Suspended", status.Status);
         Assert.Equal("InvalidLicenseFile", status.LastResultCode);
+        Assert.Equal(1, status.Events.Count(e => e.ResultCode == "InvalidLicenseFile"));
         Assert.Contains(status.Events, e => e.ResultCode == "InvalidLicenseFile" && e.Message.Contains("re-activate", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(h.SecretKey, string.Join("\n", status.Events.Select(e => e.Message)), StringComparison.Ordinal);
         Assert.Equal("Suspended", stored.Status);

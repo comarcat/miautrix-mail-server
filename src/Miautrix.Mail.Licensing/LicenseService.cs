@@ -180,11 +180,15 @@ public sealed class LicenseService : ILicenseService
         }
         catch (CryptographicException)
         {
+            var alreadyRecorded = license.Status == "Suspended" && license.LastResultCode == "InvalidLicenseFile";
             license.Status = "Suspended";
             license.LastResultCode = "InvalidLicenseFile";
             license.NextCheckinAt = DateTimeOffset.UtcNow.AddHours(1);
-            await AddEventAsync("failure", "InvalidLicenseFile",
-                "The stored license file failed verification; re-activate the license key to restore service.", ct);
+            if (!alreadyRecorded)
+            {
+                await AddEventAsync("failure", "InvalidLicenseFile",
+                    "The stored license file failed verification; re-activate the license key to restore service.", ct);
+            }
             await _db.SaveChangesAsync(ct);
             return await GetStatusAsync(ct);
         }

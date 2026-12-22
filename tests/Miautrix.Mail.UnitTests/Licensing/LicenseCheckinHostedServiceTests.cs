@@ -60,6 +60,77 @@ public sealed class LicenseCheckinHostedServiceTests
         Assert.Equal(new[] { 1, 2, 4, 8 }, delays.Select(x => (int)x.TotalMinutes).ToArray());
     }
 
+    [Fact]
+    public async Task SuccessfulCheckinWithPastSchedule_UsesBackoff()
+    {
+        var license = new FakeLicenseService
+        {
+            Status = _ => Task.FromResult(Status(DateTimeOffset.UtcNow.AddMinutes(-1))),
+            Checkin = _ => Task.CompletedTask
+        };
+
+        var delays = await RunUntilDelayCountAsync(license, 1);
+
+        Assert.Equal(TimeSpan.FromMinutes(1), Assert.Single(delays));
+    }
+
+    [Fact]
+    public async Task ScheduleMovingToFuture_ResumesNormalSchedulingAndResetsBackoff()
+    {
+        var statusCount = 0;
+        var checkinCount = 0;
+        var license = new FakeLicenseService
+        {
+            Status = _ =>
+            {
+                statusCount++;
+                var next = statusCount switch
+                {
+                    3 => DateTimeOffset.UtcNow.AddMinutes(10),
+                    4 => DateTimeOffset.UtcNow.AddHours(24),
+                    5 => DateTimeOffset.UtcNow.AddMinutes(5),
+                    _ => DateTimeOffset.UtcNow.AddMinutes(-1)
+                };
+                return Task.FromResult(Status(next));
+            },
+            Checkin = _ => ++checkinCount == 3
+                ? Task.CompletedTask
+                : Task.FromException(new InvalidOperationException("failure"))
+        };
+
+        var delays = await RunUntilDelayCountAsync(license, 4);
+
+        Assert.Equal(new[] { 1, 2 }, delays.Take(2).Select(x => (int)x.TotalMinutes).ToArray());
+        Assert.InRange(delays[2].TotalMinutes, 9.9, 10);
+        Assert.InRange(delays[3].TotalMinutes, 4.9, 5);
+    }
+
+    [Fact]
+    public async Task CancellationDuringBackoffDelay_StopsHostedService()
+    {
+        var license = new FakeLicenseService
+        {
+            Status = _ => Task.FromResult(Status(DateTimeOffset.UtcNow.AddMinutes(-1))),
+            Checkin = _ => Task.FromException(new InvalidOperationException("failure"))
+        };
+        var services = new ServiceCollection();
+        services.AddSingleton<ILicenseService>(license);
+        await using var provider = services.BuildServiceProvider();
+        var delayEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var hosted = new LicenseCheckinHostedService(provider.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<LicenseCheckinHostedService>.Instance, delayAsync: (_, token) =>
+            {
+                delayEntered.TrySetResult();
+                return Task.Delay(Timeout.InfiniteTimeSpan, token);
+            });
+
+        await hosted.StartAsync(CancellationToken.None);
+        await delayEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await hosted.StopAsync(CancellationToken.None);
+
+        Assert.True(hosted.ExecuteTask!.IsCompleted);
+    }
+
     private static async Task<List<TimeSpan>> RunUntilDelayCountAsync(FakeLicenseService license, int count)
     {
         var services = new ServiceCollection();
