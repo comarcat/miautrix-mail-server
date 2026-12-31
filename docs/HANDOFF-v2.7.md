@@ -2,6 +2,8 @@
 
 **Estado:** DESPLEGADA en producción el 2026-12-20 04:10 UTC como `v2.7.0-a1d5adc-202612200407`, cerrada por el dueño tras la QA en `/qa-v27/` (escritorio y Android, con la app instalada). `main` = `origin/main`. Sin migraciones, sin cambios de `.env` y sin cambios de servidor. Antes de cambiar de versión se sacó un backup de la base: `/opt/miautrix-mail/backups/20261220T041024Z_v2.6.0-570323f-202612131248.dump`. Rollback: v2.6.0 (`v2.6.0-570323f-202612131248`, `scripts/deploy-release.ps1 -Rollback`).
 
+> **Actualización 2026-12-31:** v2.7.1 (hotfix de licencia y `/health`) y v2.7.2 (paquetes Community Windows/Linux, seeder) ya están desplegadas. Estado vigente en [`HANDOFF-v2.7.2.md`](HANDOFF-v2.7.2.md).
+
 Este documento reemplaza el estado anterior (2026-12-14, `v27-integration`). El detalle de la reconstrucción está en [`HANDOFF-v2.7-rebuild.md`](HANDOFF-v2.7-rebuild.md) y el alcance en [`PLAN-v2.7.md`](PLAN-v2.7.md).
 
 ## Qué se entregó
