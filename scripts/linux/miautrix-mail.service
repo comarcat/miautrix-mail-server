@@ -1,0 +1,23 @@
+[Unit]
+Description=Miautrix Mail Web and API
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=miautrix-mail
+Group=miautrix-mail
+WorkingDirectory=__INSTALL_DIR__/current/web
+EnvironmentFile=/etc/miautrix-mail/web.env
+ExecStart=__INSTALL_DIR__/current/web/Miautrix.Mail.Web
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=__DATA_DIR__
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target
