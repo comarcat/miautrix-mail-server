@@ -33,9 +33,9 @@ public sealed class BootstrapAdminCommand(AppDbContext db, IPasswordHasher passw
 {
     protected override int Execute(CommandContext context, BootstrapAdminSettings settings, CancellationToken cancellationToken)
     {
-        if (settings.IfMissing && HasCredentialAsync(settings.Email).GetAwaiter().GetResult())
+        if (settings.IfMissing && HasOwnerOrAdminCredentialAsync(db).GetAwaiter().GetResult())
         {
-            AnsiConsole.MarkupLine("[green]Admin credential already exists; keeping it unchanged.[/]");
+            AnsiConsole.MarkupLine("[green]An owner/admin credential already exists; keeping tenant identity unchanged.[/]");
             return 0;
         }
 
@@ -58,14 +58,13 @@ public sealed class BootstrapAdminCommand(AppDbContext db, IPasswordHasher passw
     public static bool CanReplaceCredential(bool credentialExists, bool resetRequested) => !credentialExists || resetRequested;
     public static bool ShouldBootstrap(bool credentialExists, bool onlyWhenMissing) => !onlyWhenMissing || !credentialExists;
 
-    private async Task<bool> HasCredentialAsync(string email)
+    public static async Task<bool> HasOwnerOrAdminCredentialAsync(AppDbContext db)
     {
-        var normalizedEmail = email.Trim().ToLowerInvariant();
         var tenantId = await db.Tenants.Where(tenant => tenant.Slug == "default").Select(tenant => tenant.Id).SingleOrDefaultAsync();
         if (tenantId == Guid.Empty) return false;
-        var userId = await db.Users.Where(user => user.TenantId == tenantId && user.Email.ToLower() == normalizedEmail)
-            .Select(user => user.Id).SingleOrDefaultAsync();
-        return userId != Guid.Empty && await db.UserCredentials.AnyAsync(credential => credential.TenantId == tenantId && credential.UserId == userId);
+        return await db.UserCredentials.AnyAsync(credential => credential.TenantId == tenantId &&
+            db.Memberships.Any(membership => membership.TenantId == tenantId && membership.UserId == credential.UserId &&
+                db.Roles.Any(role => role.TenantId == tenantId && role.Id == membership.RoleId && (role.Code == "owner" || role.Code == "admin"))));
     }
 
     private async Task<int> ExecuteAsync(BootstrapAdminSettings settings, string password)

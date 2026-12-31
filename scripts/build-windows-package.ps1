@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([switch]$CleanStaging)
 $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSVersion.Major -lt 7) { throw 'PowerShell 7 or newer is required.' }
 $repo = Split-Path -Parent $PSScriptRoot
@@ -22,7 +22,13 @@ $publishRoot = Join-Path $distRoot $packageName
 $null = New-Item -ItemType Directory -Path $distRoot -Force
 $zipPath = "$publishRoot.zip"
 $checksumPath = "$zipPath.sha256"
-if (Test-Path $publishRoot) { throw "Package staging already exists: $publishRoot" }
+if (Test-Path $publishRoot) {
+    if (-not $CleanStaging) { throw "Package staging already exists: $publishRoot (use -CleanStaging to rebuild it)." }
+    $resolvedDist = [IO.Path]::GetFullPath($distRoot).TrimEnd([IO.Path]::DirectorySeparatorChar)
+    $resolvedStage = [IO.Path]::GetFullPath($publishRoot).TrimEnd([IO.Path]::DirectorySeparatorChar)
+    if ([IO.Path]::GetDirectoryName($resolvedStage) -ne $resolvedDist -or [IO.Path]::GetFileName($resolvedStage) -ne $packageName) { throw "Refusing to clean unexpected staging path: $resolvedStage" }
+    Remove-Item -LiteralPath $resolvedStage -Recurse -Force
+}
 New-Item -ItemType Directory -Path $publishRoot -Force | Out-Null
 $licenseClientSource = Join-Path $repo 'lib/MiautrixLicensingClient/2.1.0/MiautrixLicensingClient.dll'
 $licenseClientOriginal = $null
@@ -109,13 +115,17 @@ try {
         foreach ($match in $matches) {
             $relative = $match.Substring($publishRoot.Length).TrimStart([char[]](92,47))
             if ($check.Key -eq 'licensing_default' -and $relative -match '^(web|worker|cli)[\\/]') { continue }
-            if ($check.Key -eq 'hardcoded_seed_identity' -and $relative -notmatch '^seeder[\\/]') { continue }
             if ($check.Key -eq 'private_ipv4_10') {
                 $addresses = @(& rg -a -o --no-filename --no-line-number -- $check.Value $match)
                 if ($addresses.Count -gt 0 -and @($addresses | Where-Object { $_ -ne '10.0.0.15' }).Count -eq 0) { continue }
             }
             $contentHits.Add("$relative : $($check.Key)")
         }
+    }
+    $identityPattern = '(?i)(?:admin@miautrix\.org|miautrix\.org)'
+    foreach ($file in Get-ChildItem -LiteralPath $publishRoot -Recurse -File) {
+        $utf16 = [Text.Encoding]::Unicode.GetString([IO.File]::ReadAllBytes($file.FullName))
+        if ([Text.RegularExpressions.Regex]::IsMatch($utf16, $identityPattern)) { $contentHits.Add("$($file.FullName.Substring($publishRoot.Length)) : hardcoded_seed_identity_utf16le") }
     }
     if ($contentHits.Count) { throw "Forbidden content matches (file and pattern only):`n$($contentHits -join "`n")" }
     $pdbFiles = @(Get-ChildItem -LiteralPath $publishRoot -Recurse -File -Filter '*.pdb')

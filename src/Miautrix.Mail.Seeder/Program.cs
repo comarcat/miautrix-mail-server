@@ -141,12 +141,11 @@ public static class Program
         }
 
         var domainName = Environment.GetEnvironmentVariable("MIAUTRIX_SEED_DOMAIN");
-        if (string.IsNullOrWhiteSpace(domainName))
-        {
-            Console.Error.WriteLine("[Miautrix.Mail.Seeder] FATAL: MIAUTRIX_SEED_DOMAIN is required for initial seeding.");
-            return 1;
-        }
+        return await RunSeedingAsync(db, domainName);
+    }
 
+    public static async Task<int> RunSeedingAsync(AppDbContext db, string? domainName)
+    {
         try
         {
             await SeedInitialDataAsync(db, domainName);
@@ -159,9 +158,9 @@ public static class Program
         }
     }
 
-    public static async Task SeedInitialDataAsync(AppDbContext db, string domainName)
+    public static async Task SeedInitialDataAsync(AppDbContext db, string? domainName = null)
     {
-        domainName = NormalizeDomainName(domainName);
+        domainName = string.IsNullOrWhiteSpace(domainName) ? null : NormalizeDomainName(domainName);
         const string defaultTenantSlug = "default";
         var defaultTenantId = DeterministicGuid(Guid.Empty, $"tenant:{defaultTenantSlug}");
         var tenant = await db.Tenants.FirstOrDefaultAsync(t => t.Id == defaultTenantId || t.Slug == defaultTenantSlug);
@@ -172,20 +171,18 @@ public static class Program
             await db.SaveChangesAsync();
         }
 
-        // Only add the requested domain when it is absent. Existing domain values and all
-        // user/mailbox rows are left untouched; users/bootstrap-admin owns account creation.
-        var domain = await db.Domains.FirstOrDefaultAsync(d => d.TenantId == tenant.Id && d.Name == domainName);
-        if (domain is null)
+        // A configured domain is only a first-run seed. Existing tenants keep their identity
+        // unchanged, including when an upgrade is invoked with a different admin email.
+        if (domainName is not null && !await db.Domains.AnyAsync(d => d.TenantId == tenant.Id))
         {
-            var hasDomains = await db.Domains.AnyAsync(d => d.TenantId == tenant.Id);
-            domain = new DomainEntity
+            var domain = new DomainEntity
             {
                 Id = DeterministicGuid(tenant.Id, $"domain:{domainName}"),
                 TenantId = tenant.Id,
                 Name = domainName,
                 IsVerified = false,
                 DkimSelector = "default",
-                IsPrimary = !hasDomains,
+                IsPrimary = true,
                 CreatedAt = DateTimeOffset.UtcNow,
                 UpdatedAt = DateTimeOffset.UtcNow
             };

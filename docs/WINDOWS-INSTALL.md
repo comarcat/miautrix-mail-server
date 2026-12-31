@@ -56,13 +56,13 @@ Set-Location C:\MiautrixPackage
 .\install.ps1 -WhatIf -DbConnection 'Host=127.0.0.1;Port=5432;Database=miautrix_mail;Username=miautrix_mail' -TlsCertPath 'C:\certs\fullchain.pem' -TlsKeyPath 'C:\certs\private-key.pem' -AdminEmail 'admin@example.com' -MailHostname 'mail.example.com'
 ```
 
-Repeat without `-WhatIf` to install. The PostgreSQL password is prompted securely, never passed as an argument. The installer seeds roles and the domain from the admin email, without creating a user or mailbox. The CLI prompts twice for an initial admin password only when the selected account has no credential; upgrades retain existing credentials and data. The installer migrates PostgreSQL, configures Web and Worker services to run as LocalSystem, and opens inbound mail and HTTPS ports only; HTTP remains bound to `127.0.0.1:5000`.
+Repeat without `-WhatIf` to install. The PostgreSQL password is prompted securely, never passed as an argument. On a fresh install the installer seeds roles and the domain from the admin email, without creating a user or mailbox. The CLI prompts twice for an initial admin password only when the tenant has no owner/admin credential; upgrades retain existing domains, credentials and data. The seeded domain starts unverified: before inbound mail can be accepted for it, open Admin → Domains, complete DNS setup and verify the domain. The installer migrates PostgreSQL, configures Web and Worker services to run as LocalSystem, and opens inbound mail and HTTPS ports only; HTTP remains bound to `127.0.0.1:5000`.
 
 Default URLs: webmail `https://mail.example.com/`; admin `https://mail.example.com/admin/`. Use the configured HTTPS port if it is not 443. Sign in with the administrator email and password.
 
 ## First setup and clients
 
-Add a domain in the admin portal, configure identity/DKIM and security, then create mailboxes, aliases, shared mailboxes and rules. Publish the generated DKIM record and validate MX, SPF and DMARC. Community allows five active user mailboxes.
+Open the seeded domain in the admin portal, configure identity/DKIM and security, publish DNS records, and verify it before expecting inbound mail. Then create mailboxes, aliases, shared mailboxes and rules. Community allows five active user mailboxes.
 
 Configure clients with IMAP over TLS on 993 and authenticated SMTP submission on 587 (STARTTLS) or 465 (implicit TLS). Use the full mailbox email as username. CalDAV is `https://mail.example.com/dav/`; use the account email and password/device credential. Apple clients can use the profile from Webmail Settings → Devices.
 

@@ -29,7 +29,7 @@ param (
     [string]$DbName = "miautrix-mail-scratch",
     [string]$DbUser = "miautrix_mail_scratch",
     [string]$DbPass = $env:MIAUTRIX_DB_PASSWORD,
-    [string]$AdminEmail = "admin@miautrix.org",
+    [string]$AdminEmail = "admin@example.test",
     [switch]$DropExisting,
     [switch]$Force
 )
@@ -81,8 +81,10 @@ Pop-Location
 
 # 3. Execute Seeder
 Write-Host "[3/4] Running Miautrix Seeder for bootstrap entities..." -ForegroundColor Yellow
+$env:MIAUTRIX_SEED_DOMAIN = $AdminEmail.Split('@')[-1].Trim().ToLowerInvariant()
 Push-Location $RepoRoot
 dotnet run --project src/Miautrix.Mail.Seeder
+Remove-Item Env:\MIAUTRIX_SEED_DOMAIN -ErrorAction SilentlyContinue
 
 if ($LASTEXITCODE -ne 0) {
     Pop-Location
@@ -106,7 +108,7 @@ Write-Host "[4/4] Greenfield Database Deployment Completed!" -ForegroundColor Gr
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "  Database:             $($DbName) ($($DbHost):$($DbPort))" -ForegroundColor Cyan
 Write-Host "  Default Tenant:       default" -ForegroundColor Cyan
-Write-Host "  Default Domain:       miautrix.org (Verified, Primary)" -ForegroundColor Cyan
+Write-Host "  Initial Domain:       $($AdminEmail.Split('@')[-1]) (verify in Admin before receiving mail)" -ForegroundColor Cyan
 Write-Host "  Initial Admin User:   $AdminEmail" -ForegroundColor Cyan
 Write-Host "  Initial Password:     entered securely at the CLI prompt; no default password is configured" -ForegroundColor Cyan
 Write-Host "  Standard Mailbox:     $AdminEmail (INBOX, Sent, Drafts, Trash, Junk, Archive)" -ForegroundColor Cyan

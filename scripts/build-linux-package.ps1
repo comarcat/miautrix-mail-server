@@ -100,13 +100,17 @@ try {
         foreach ($match in $matches) {
             $relative = $match.Substring($stage.Length).TrimStart([char[]](92,47))
             if ($check.Key -eq 'production_host' -and $relative -match '^(web|worker|cli|seeder)[\\/]') { continue }
-            if ($check.Key -eq 'hardcoded_seed_identity' -and $relative -notmatch '^seeder[\\/]') { continue }
             if ($check.Key -eq 'private_ipv4_10') {
                 $addresses = @(& rg -a -o --no-filename --no-line-number -- $check.Value $match)
                 if ($addresses.Count -gt 0 -and @($addresses | Where-Object { $_ -ne '10.0.0.15' }).Count -eq 0) { continue }
             }
             $hits.Add("$relative : $($check.Key)")
         }
+    }
+    $identityPattern = '(?i)(?:admin@miautrix\.org|miautrix\.org)'
+    foreach ($file in Get-ChildItem -LiteralPath $stage -Recurse -File) {
+        $utf16 = [Text.Encoding]::Unicode.GetString([IO.File]::ReadAllBytes($file.FullName))
+        if ([Text.RegularExpressions.Regex]::IsMatch($utf16, $identityPattern)) { $hits.Add("$($file.FullName.Substring($stage.Length)) : hardcoded_seed_identity_utf16le") }
     }
     if ($hits.Count) { throw "Forbidden content matches:`n$($hits -join "`n")" }
     $pdbs = @(Get-ChildItem -LiteralPath $stage -Recurse -File -Filter '*.pdb')

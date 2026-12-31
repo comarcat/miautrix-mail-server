@@ -125,7 +125,9 @@ RELEASES="$INSTALL_DIR/releases"
 NEW_RELEASE="$RELEASES/$RELEASE_ID"
 MUTATED=0
 CONFIG_BACKUP=$(mktemp -d /run/miautrix-mail-install.XXXXXX)
-CONFIG_PATHS=(/etc/clamav/clamd.conf /etc/systemd/system/clamav-daemon.socket.d/override.conf /etc/miautrix-mail/web.env /etc/miautrix-mail/worker.env /etc/miautrix-mail/tls/fullchain.pem /etc/miautrix-mail/tls/privkey.pem /etc/systemd/system/miautrix-mail.service /etc/systemd/system/miautrix-mail-worker.service /etc/nginx/sites-available/miautrix-mail /etc/nginx/sites-enabled/miautrix-mail /etc/nginx/sites-enabled/default /etc/letsencrypt/renewal-hooks/deploy/miautrix-mail)
+CLAMD_CONF=/etc/clamav/clamd.conf
+CLAMD_CONF_BACKED_UP=0
+CONFIG_PATHS=(/etc/systemd/system/clamav-daemon.socket.d/override.conf /etc/miautrix-mail/web.env /etc/miautrix-mail/worker.env /etc/miautrix-mail/tls/fullchain.pem /etc/miautrix-mail/tls/privkey.pem /etc/systemd/system/miautrix-mail.service /etc/systemd/system/miautrix-mail-worker.service /etc/nginx/sites-available/miautrix-mail /etc/nginx/sites-enabled/miautrix-mail /etc/nginx/sites-enabled/default /etc/letsencrypt/renewal-hooks/deploy/miautrix-mail)
 for i in "${!CONFIG_PATHS[@]}"; do
   relative=${CONFIG_PATHS[$i]#/}
   if [[ -e "${CONFIG_PATHS[$i]}" || -L "${CONFIG_PATHS[$i]}" ]]; then
@@ -140,6 +142,9 @@ restore_config() {
     path=${CONFIG_PATHS[$i]}; relative=${path#/}
     if [[ -f "$CONFIG_BACKUP/.absent-$i" ]]; then rm -f "$path"; else mkdir -p "$(dirname "$path")"; rm -f "$path"; cp -a "$CONFIG_BACKUP/$relative" "$path"; fi
   done
+  # apt owns clamd.conf. Restore its post-install contents only when it existed before our edit;
+  # never remove a package-created file during rollback.
+  if (( CLAMD_CONF_BACKED_UP )); then cp -a "$CONFIG_BACKUP/clamd.conf" "$CLAMD_CONF"; fi
 }
 rollback() {
   status=$?
@@ -165,6 +170,10 @@ systemctl stop miautrix-mail-worker miautrix-mail 2>/dev/null || true
 log 'installing apt packages'
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y nginx clamav-daemon clamav-freshclam curl openssl "$ICU_PACKAGE"
+if [[ -f "$CLAMD_CONF" ]]; then
+  cp -a "$CLAMD_CONF" "$CONFIG_BACKUP/clamd.conf"
+  CLAMD_CONF_BACKED_UP=1
+fi
 systemctl stop clamav-daemon.socket clamav-daemon.service 2>/dev/null || true
 
 log 'updating ClamAV signatures before starting clamd'
@@ -180,7 +189,6 @@ done
 (( signatures_ready )) || die 'ClamAV signatures were not available after 300 seconds; check journalctl -u clamav-freshclam.'
 
 log 'configuring ClamAV socket activation on local TCP 127.0.0.1:3310'
-CLAMD_CONF=/etc/clamav/clamd.conf
 set_clamd() {
   local key=$1 value=$2
   if grep -qE "^#?[[:space:]]*$key([[:space:]]|$)" "$CLAMD_CONF"; then
@@ -198,8 +206,18 @@ EOF
 systemctl daemon-reload
 systemctl enable clamav-daemon.socket
 systemctl restart clamav-daemon.socket
-for _ in {1..30}; do if timeout 1 bash -c '</dev/tcp/127.0.0.1/3310' 2>/dev/null; then break; fi; sleep 1; done
-timeout 2 bash -c '</dev/tcp/127.0.0.1/3310' 2>/dev/null || die 'clamd did not listen on 127.0.0.1:3310.'
+clamd_ping() {
+  local response
+  response=$(timeout 3 bash -c 'exec 3<>/dev/tcp/127.0.0.1/3310; printf "PING\n" >&3; IFS= read -r -t 2 line <&3; printf "%s" "$line"' 2>/dev/null || true)
+  [[ "${response%$'\r'}" == PONG ]]
+}
+clamd_ready=0
+for attempt in {1..120}; do
+  if clamd_ping; then clamd_ready=1; break; fi
+  if (( attempt == 1 || attempt % 15 == 0 )); then log "waiting for clamd PONG on 127.0.0.1:3310 ($attempt/120 seconds)"; fi
+  sleep 1
+done
+(( clamd_ready )) || die 'clamd did not answer PING with PONG on 127.0.0.1:3310 within 120 seconds.'
 
 getent group miautrix-mail >/dev/null || groupadd --system miautrix-mail
 id miautrix-mail >/dev/null 2>&1 || useradd --system --gid miautrix-mail --home-dir "$DATA_DIR" --shell /usr/sbin/nologin miautrix-mail
@@ -249,11 +267,19 @@ nginx -t
 systemctl daemon-reload
 
 log 'applying migrations and seeding baseline data'
-runuser -u miautrix-mail -- env MIAUTRIX_DB_CONNECTION="$DB_CONN" MIAUTRIX_STORAGE_DIR="$DATA_DIR/storage" "$INSTALL_DIR/current/efbundle"
-runuser -u miautrix-mail -- env MIAUTRIX_DB_CONNECTION="$DB_CONN" MIAUTRIX_STORAGE_DIR="$DATA_DIR/storage" MIAUTRIX_SEED_DOMAIN="${ADMIN_EMAIL##*@}" "$INSTALL_DIR/current/seeder/Miautrix.Mail.Seeder"
-log 'bootstrapping administrator if a credential is missing; the CLI prompts only when needed'
-runuser -u miautrix-mail -- env MIAUTRIX_DB_CONNECTION="$DB_CONN" MIAUTRIX_STORAGE_DIR="$DATA_DIR/storage" "$INSTALL_DIR/current/cli/Miautrix.Mail.Cli" users bootstrap-admin --email "$ADMIN_EMAIL" --if-missing
+export MIAUTRIX_DB_CONNECTION="$DB_CONN" MIAUTRIX_STORAGE_DIR="$DATA_DIR/storage" HOME="$DATA_DIR"
+# Keep credentials exclusively in the inherited environment; never put connection strings in runuser argv.
+cd "$INSTALL_DIR/current"
+runuser --preserve-environment --user miautrix-mail -- ./efbundle
+if (( FRESH_INSTALL )); then
+  runuser --preserve-environment --user miautrix-mail -- env MIAUTRIX_SEED_DOMAIN="${ADMIN_EMAIL##*@}" ./seeder/Miautrix.Mail.Seeder
+  log 'bootstrapping the initial administrator; the CLI prompts only on fresh installs'
+  runuser --preserve-environment --user miautrix-mail -- ./cli/Miautrix.Mail.Cli users bootstrap-admin --email "$ADMIN_EMAIL" --if-missing
+else
+  log 'upgrade detected; preserving tenant domains, users, and credentials.'
+fi
 unset DB_PASSWORD DB_CONN
+unset MIAUTRIX_DB_CONNECTION MIAUTRIX_STORAGE_DIR
 chown -R miautrix-mail:miautrix-mail "$DATA_DIR"
 if find "$DATA_DIR" \( ! -user miautrix-mail -o ! -group miautrix-mail \) -print -quit | grep -q .; then die 'data ownership verification failed; expected miautrix-mail:miautrix-mail.'; fi
 

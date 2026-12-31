@@ -189,14 +189,18 @@ $webServiceEnvironment = @($serviceEnvironment) + @(
     $migrationStarted = $true
     & (Join-Path $InstallDir 'efbundle.exe')
     if ($LASTEXITCODE -ne 0) { throw 'EF migrations bundle failed.' }
-    $currentStep = 'bootstrap data seeding'
-    $env:MIAUTRIX_SEED_DOMAIN = $AdminEmail.Split('@')[-1].Trim().ToLowerInvariant()
-    & (Join-Path $InstallDir 'seeder/Miautrix.Mail.Seeder.exe')
-    Remove-Item Env:\MIAUTRIX_SEED_DOMAIN -ErrorAction SilentlyContinue
-    if ($LASTEXITCODE -ne 0) { throw 'Bootstrap entity seeding failed.' }
-    $currentStep = 'initial admin bootstrap if missing'
-    & (Join-Path $InstallDir 'cli/Miautrix.Mail.Cli.exe') users bootstrap-admin --email $AdminEmail --if-missing
-    if ($LASTEXITCODE -ne 0) { throw 'Secure admin bootstrap failed.' }
+    if (-not $hadOldInstall) {
+        $currentStep = 'bootstrap data seeding'
+        $env:MIAUTRIX_SEED_DOMAIN = $AdminEmail.Split('@')[-1].Trim().ToLowerInvariant()
+        & (Join-Path $InstallDir 'seeder/Miautrix.Mail.Seeder.exe')
+        Remove-Item Env:\MIAUTRIX_SEED_DOMAIN -ErrorAction SilentlyContinue
+        if ($LASTEXITCODE -ne 0) { throw 'Bootstrap entity seeding failed.' }
+        $currentStep = 'initial admin bootstrap if missing'
+        & (Join-Path $InstallDir 'cli/Miautrix.Mail.Cli.exe') users bootstrap-admin --email $AdminEmail --if-missing
+        if ($LASTEXITCODE -ne 0) { throw 'Secure admin bootstrap failed.' }
+    } else {
+        Write-Host 'Upgrade detected; preserving tenant domains, users, and credentials.'
+    }
     $currentStep = 'firewall configuration'
     foreach ($port in @(25,465,587,993,$HttpsPort)) {
         $ruleName = "Miautrix Mail TCP $port"
