@@ -109,8 +109,10 @@ try {
     }
     $identityPattern = '(?i)(?:admin@miautrix\.org|miautrix\.org)'
     foreach ($file in Get-ChildItem -LiteralPath $stage -Recurse -File) {
-        $utf16 = [Text.Encoding]::Unicode.GetString([IO.File]::ReadAllBytes($file.FullName))
-        if ([Text.RegularExpressions.Regex]::IsMatch($utf16, $identityPattern)) { $hits.Add("$($file.FullName.Substring($stage.Length)) : hardcoded_seed_identity_utf16le") }
+        $bytes = [IO.File]::ReadAllBytes($file.FullName)
+        $utf16le = [Text.Encoding]::Unicode.GetString($bytes)
+        $utf16leOddOffset = if ($bytes.Length -gt 1) { [Text.Encoding]::Unicode.GetString($bytes, 1, $bytes.Length - 1) } else { '' }
+        if ([Text.RegularExpressions.Regex]::IsMatch($utf16le, $identityPattern) -or [Text.RegularExpressions.Regex]::IsMatch($utf16leOddOffset, $identityPattern)) { $hits.Add("$($file.FullName.Substring($stage.Length)) : hardcoded_seed_identity_utf16le") }
     }
     if ($hits.Count) { throw "Forbidden content matches:`n$($hits -join "`n")" }
     $pdbs = @(Get-ChildItem -LiteralPath $stage -Recurse -File -Filter '*.pdb')
@@ -126,7 +128,7 @@ try {
     @'
 import os, sys, tarfile
 stage, archive, top = sys.argv[1:]
-exec_files = {"install.sh", "uninstall.sh", "efbundle", "web/Miautrix.Mail.Web", "worker/Miautrix.Mail.Worker", "cli/Miautrix.Mail.Cli", "seeder/Miautrix.Mail.Seeder"}
+exec_files = {"install.sh", "uninstall.sh", "miautrix-mail-certbot-deploy.sh", "efbundle", "web/Miautrix.Mail.Web", "worker/Miautrix.Mail.Worker", "cli/Miautrix.Mail.Cli", "seeder/Miautrix.Mail.Seeder"}
 with tarfile.open(archive, "w:gz", format=tarfile.PAX_FORMAT) as out:
     for root, dirs, files in os.walk(stage):
         dirs.sort(); files.sort()
@@ -145,7 +147,7 @@ with tarfile.open(archive, "w:gz", format=tarfile.PAX_FORMAT) as out:
     Invoke-Checked 'Create gzip tar with explicit Unix modes' { & $python.Source $tarWriter $stage $archive $packageName }
     Remove-Item -LiteralPath $tarWriter -Force
     $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash.ToLowerInvariant()
-    Set-Content -LiteralPath $checksum -Value "$hash  $(Split-Path -Leaf $archive)" -Encoding ascii
+    [IO.File]::WriteAllText($checksum, "$hash  $(Split-Path -Leaf $archive)`n", [Text.Encoding]::ASCII)
     Write-Host "Package: $archive"
     Write-Host "Size: $((Get-Item $archive).Length) bytes"
     Write-Host "SHA256: $hash"

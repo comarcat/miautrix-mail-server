@@ -127,7 +127,9 @@ MUTATED=0
 CONFIG_BACKUP=$(mktemp -d /run/miautrix-mail-install.XXXXXX)
 CLAMD_CONF=/etc/clamav/clamd.conf
 CLAMD_CONF_BACKED_UP=0
-CONFIG_PATHS=(/etc/systemd/system/clamav-daemon.socket.d/override.conf /etc/miautrix-mail/web.env /etc/miautrix-mail/worker.env /etc/miautrix-mail/tls/fullchain.pem /etc/miautrix-mail/tls/privkey.pem /etc/systemd/system/miautrix-mail.service /etc/systemd/system/miautrix-mail-worker.service /etc/nginx/sites-available/miautrix-mail /etc/nginx/sites-enabled/miautrix-mail /etc/nginx/sites-enabled/default /etc/letsencrypt/renewal-hooks/deploy/miautrix-mail)
+NGINX_DEFAULT=/etc/nginx/sites-enabled/default
+NGINX_DEFAULT_BACKED_UP=0
+CONFIG_PATHS=(/etc/systemd/system/clamav-daemon.socket.d/override.conf /etc/miautrix-mail/web.env /etc/miautrix-mail/worker.env /etc/miautrix-mail/tls/fullchain.pem /etc/miautrix-mail/tls/privkey.pem /etc/systemd/system/miautrix-mail.service /etc/systemd/system/miautrix-mail-worker.service /etc/nginx/sites-available/miautrix-mail /etc/nginx/sites-enabled/miautrix-mail /etc/letsencrypt/renewal-hooks/deploy/miautrix-mail)
 for i in "${!CONFIG_PATHS[@]}"; do
   relative=${CONFIG_PATHS[$i]#/}
   if [[ -e "${CONFIG_PATHS[$i]}" || -L "${CONFIG_PATHS[$i]}" ]]; then
@@ -145,6 +147,8 @@ restore_config() {
   # apt owns clamd.conf. Restore its post-install contents only when it existed before our edit;
   # never remove a package-created file during rollback.
   if (( CLAMD_CONF_BACKED_UP )); then cp -a "$CONFIG_BACKUP/clamd.conf" "$CLAMD_CONF"; fi
+  # Snapshot nginx's default site after apt, so rollback restores any link created by nginx itself.
+  if (( NGINX_DEFAULT_BACKED_UP )) && [[ ! -e "$NGINX_DEFAULT" && ! -L "$NGINX_DEFAULT" ]]; then cp -a "$CONFIG_BACKUP/nginx-default" "$NGINX_DEFAULT"; fi
 }
 rollback() {
   status=$?
@@ -174,16 +178,25 @@ if [[ -f "$CLAMD_CONF" ]]; then
   cp -a "$CLAMD_CONF" "$CONFIG_BACKUP/clamd.conf"
   CLAMD_CONF_BACKED_UP=1
 fi
+if [[ -e "$NGINX_DEFAULT" || -L "$NGINX_DEFAULT" ]]; then
+  cp -a "$NGINX_DEFAULT" "$CONFIG_BACKUP/nginx-default"
+  NGINX_DEFAULT_BACKED_UP=1
+fi
 systemctl stop clamav-daemon.socket clamav-daemon.service 2>/dev/null || true
 
 log 'updating ClamAV signatures before starting clamd'
 systemctl stop clamav-freshclam 2>/dev/null || true
-if ! freshclam; then log 'freshclam reported an update problem; checking for an existing usable signature set.'; fi
-systemctl enable --now clamav-freshclam
+signature_wait_started=$SECONDS
+signature_deadline=$((signature_wait_started + 300))
+if ! timeout 270 freshclam; then log 'freshclam reported an update problem; checking for an existing usable signature set.'; fi
+if ! timeout 10 systemctl enable --now clamav-freshclam; then log 'clamav-freshclam did not finish starting immediately; continuing to wait for signatures.'; fi
 signatures_ready=0
-for attempt in {1..150}; do
+attempt=0
+while (( SECONDS < signature_deadline )); do
+  attempt=$((attempt + 1))
   if find /var/lib/clamav -maxdepth 1 -type f \( -name '*.cvd' -o -name '*.cld' \) -size +0c -print -quit 2>/dev/null | grep -q .; then signatures_ready=1; break; fi
-  if (( attempt == 1 || attempt % 15 == 0 )); then log "waiting for ClamAV signatures ($((attempt * 2))/300 seconds)"; fi
+  elapsed=$((SECONDS - signature_wait_started))
+  if (( attempt == 1 || elapsed % 15 < 2 )); then log "waiting for ClamAV signatures (${elapsed}/300 seconds total)"; fi
   sleep 2
 done
 (( signatures_ready )) || die 'ClamAV signatures were not available after 300 seconds; check journalctl -u clamav-freshclam.'
@@ -271,13 +284,9 @@ export MIAUTRIX_DB_CONNECTION="$DB_CONN" MIAUTRIX_STORAGE_DIR="$DATA_DIR/storage
 # Keep credentials exclusively in the inherited environment; never put connection strings in runuser argv.
 cd "$INSTALL_DIR/current"
 runuser --preserve-environment --user miautrix-mail -- ./efbundle
-if (( FRESH_INSTALL )); then
-  runuser --preserve-environment --user miautrix-mail -- env MIAUTRIX_SEED_DOMAIN="${ADMIN_EMAIL##*@}" ./seeder/Miautrix.Mail.Seeder
-  log 'bootstrapping the initial administrator; the CLI prompts only on fresh installs'
-  runuser --preserve-environment --user miautrix-mail -- ./cli/Miautrix.Mail.Cli users bootstrap-admin --email "$ADMIN_EMAIL" --if-missing
-else
-  log 'upgrade detected; preserving tenant domains, users, and credentials.'
-fi
+runuser --preserve-environment --user miautrix-mail -- env MIAUTRIX_SEED_DOMAIN="${ADMIN_EMAIL##*@}" ./seeder/Miautrix.Mail.Seeder
+log 'bootstrapping administrator if no owner/admin credential exists; the CLI prompts only when needed'
+runuser --preserve-environment --user miautrix-mail -- ./cli/Miautrix.Mail.Cli users bootstrap-admin --email "$ADMIN_EMAIL" --if-missing
 unset DB_PASSWORD DB_CONN
 unset MIAUTRIX_DB_CONNECTION MIAUTRIX_STORAGE_DIR
 chown -R miautrix-mail:miautrix-mail "$DATA_DIR"

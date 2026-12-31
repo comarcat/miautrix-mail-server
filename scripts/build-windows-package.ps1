@@ -124,8 +124,10 @@ try {
     }
     $identityPattern = '(?i)(?:admin@miautrix\.org|miautrix\.org)'
     foreach ($file in Get-ChildItem -LiteralPath $publishRoot -Recurse -File) {
-        $utf16 = [Text.Encoding]::Unicode.GetString([IO.File]::ReadAllBytes($file.FullName))
-        if ([Text.RegularExpressions.Regex]::IsMatch($utf16, $identityPattern)) { $contentHits.Add("$($file.FullName.Substring($publishRoot.Length)) : hardcoded_seed_identity_utf16le") }
+        $bytes = [IO.File]::ReadAllBytes($file.FullName)
+        $utf16le = [Text.Encoding]::Unicode.GetString($bytes)
+        $utf16leOddOffset = if ($bytes.Length -gt 1) { [Text.Encoding]::Unicode.GetString($bytes, 1, $bytes.Length - 1) } else { '' }
+        if ([Text.RegularExpressions.Regex]::IsMatch($utf16le, $identityPattern) -or [Text.RegularExpressions.Regex]::IsMatch($utf16leOddOffset, $identityPattern)) { $contentHits.Add("$($file.FullName.Substring($publishRoot.Length)) : hardcoded_seed_identity_utf16le") }
     }
     if ($contentHits.Count) { throw "Forbidden content matches (file and pattern only):`n$($contentHits -join "`n")" }
     $pdbFiles = @(Get-ChildItem -LiteralPath $publishRoot -Recurse -File -Filter '*.pdb')
@@ -136,7 +138,7 @@ try {
     if (Test-Path $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
     Compress-Archive -Path (Join-Path $publishRoot '*') -DestinationPath $zipPath -CompressionLevel Optimal
     $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLowerInvariant()
-    Set-Content -LiteralPath $checksumPath -Value "$hash  $(Split-Path -Leaf $zipPath)" -Encoding ascii
+    [IO.File]::WriteAllText($checksumPath, "$hash  $(Split-Path -Leaf $zipPath)`n", [Text.Encoding]::ASCII)
     Write-Host "Package: $zipPath"
     Write-Host "Size: $((Get-Item $zipPath).Length) bytes"
     Write-Host "SHA256: $hash"
