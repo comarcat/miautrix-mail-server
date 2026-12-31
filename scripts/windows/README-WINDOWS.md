@@ -1,6 +1,6 @@
 # Miautrix Mail Server for Windows
 
-This archive installs the v2.0 server as two Windows services and includes its admin and webmail interfaces. It is intended for Windows 11 or Windows Server 2022/2025.
+This archive installs the Miautrix Mail 2.7.2 Community server as two Windows services and includes its admin and webmail interfaces. It is intended for Windows 11 or Windows Server 2022/2025.
 
 ## Before installing
 
@@ -25,7 +25,7 @@ pwsh -File .\install.ps1 `
   -MailHostname 'mail.<your-domain>'
 ```
 
-The installer prompts for the PostgreSQL password, applies every EF migration with `efbundle.exe`, and seeds roles and mailbox folders without creating a password. On first install, it invokes the CLI, which securely prompts twice for the initial admin password; the password is never accepted as an argument. The CLI creates the admin credential, mailbox and owner membership, and records an audit event. Use a password of at least eight characters. Upgrades retain the existing admin credential and do not prompt for a replacement. The installer creates `MiautrixMail` and `MiautrixMailWorker` with delayed automatic start and restart-on-failure, writes service environment settings in protected service registry keys, and opens the mail and HTTPS firewall ports.
+The installer prompts for the PostgreSQL password, applies every EF migration with `efbundle.exe`, and seeds roles plus the domain from the admin email without creating a user or mailbox. The CLI securely prompts twice for the initial admin password only when the selected account has no credential; the password is never accepted as an argument. The CLI creates the admin credential, mailbox and owner membership, and records an audit event. Use a password of at least eight characters. Upgrades retain any existing admin credential and do not prompt for a replacement. The installer creates `MiautrixMail` and `MiautrixMailWorker` with delayed automatic start and restart-on-failure, writes service environment settings in protected service registry keys, and opens the mail and HTTPS firewall ports.
 
 For a non-mutating preflight, add `-WhatIf`; it validates package inputs and prints the planned actions without prompting for secrets or contacting PostgreSQL.
 

@@ -22,6 +22,7 @@ systemctl disable --now miautrix-mail-worker miautrix-mail 2>/dev/null || true
 rm -f /etc/systemd/system/miautrix-mail-worker.service /etc/systemd/system/miautrix-mail.service
 systemctl daemon-reload
 rm -f /etc/nginx/sites-enabled/miautrix-mail /etc/nginx/sites-available/miautrix-mail
+rm -f /etc/letsencrypt/renewal-hooks/deploy/miautrix-mail
 if command -v nginx >/dev/null 2>&1; then nginx -t && systemctl reload nginx; fi
 rm -rf -- "$INSTALL_DIR"
 rm -rf /etc/miautrix-mail

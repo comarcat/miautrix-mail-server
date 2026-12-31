@@ -17,8 +17,12 @@ public sealed class BootstrapAdminSettings : CommandSettings
     [CommandOption("--reset")]
     public bool Reset { get; set; }
 
+    [CommandOption("--if-missing")]
+    public bool IfMissing { get; set; }
+
     public override ValidationResult Validate()
     {
+        if (Reset && IfMissing) return ValidationResult.Error("Use either --reset or --if-missing, not both.");
         try { _ = new System.Net.Mail.MailAddress(Email); }
         catch { return ValidationResult.Error("A valid --email is required."); }
         return ValidationResult.Success();
@@ -29,6 +33,12 @@ public sealed class BootstrapAdminCommand(AppDbContext db, IPasswordHasher passw
 {
     protected override int Execute(CommandContext context, BootstrapAdminSettings settings, CancellationToken cancellationToken)
     {
+        if (settings.IfMissing && HasCredentialAsync(settings.Email).GetAwaiter().GetResult())
+        {
+            AnsiConsole.MarkupLine("[green]Admin credential already exists; keeping it unchanged.[/]");
+            return 0;
+        }
+
         var password = ReadSecret("New admin password: ");
         var confirm = ReadSecret("Confirm password: ");
         if (!string.Equals(password, confirm, StringComparison.Ordinal))
@@ -46,6 +56,17 @@ public sealed class BootstrapAdminCommand(AppDbContext db, IPasswordHasher passw
 
     public static bool IsPasswordAllowed(string password) => password.Length >= 8 && !string.IsNullOrWhiteSpace(password);
     public static bool CanReplaceCredential(bool credentialExists, bool resetRequested) => !credentialExists || resetRequested;
+    public static bool ShouldBootstrap(bool credentialExists, bool onlyWhenMissing) => !onlyWhenMissing || !credentialExists;
+
+    private async Task<bool> HasCredentialAsync(string email)
+    {
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        var tenantId = await db.Tenants.Where(tenant => tenant.Slug == "default").Select(tenant => tenant.Id).SingleOrDefaultAsync();
+        if (tenantId == Guid.Empty) return false;
+        var userId = await db.Users.Where(user => user.TenantId == tenantId && user.Email.ToLower() == normalizedEmail)
+            .Select(user => user.Id).SingleOrDefaultAsync();
+        return userId != Guid.Empty && await db.UserCredentials.AnyAsync(credential => credential.TenantId == tenantId && credential.UserId == userId);
+    }
 
     private async Task<int> ExecuteAsync(BootstrapAdminSettings settings, string password)
     {

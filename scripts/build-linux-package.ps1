@@ -50,10 +50,11 @@ try {
     Copy-Item (Join-Path $PSScriptRoot 'linux/miautrix-mail.service') $stage
     Copy-Item (Join-Path $PSScriptRoot 'linux/miautrix-mail-worker.service') $stage
     Copy-Item (Join-Path $PSScriptRoot 'linux/miautrix-mail.conf') $stage
-    Copy-Item (Join-Path $repo 'README.md') $stage
+    Copy-Item (Join-Path $PSScriptRoot 'linux/miautrix-mail-certbot-deploy.sh') $stage
+    Copy-Item (Join-Path $PSScriptRoot 'linux/README.md') (Join-Path $stage 'README.md')
     Copy-Item (Join-Path $repo 'docs/LINUX-INSTALL.md') (Join-Path $stage 'INSTALL.md')
     Copy-Item (Join-Path $repo 'LICENSE') $stage -ErrorAction SilentlyContinue
-    foreach ($asset in @('admin/images/LogoIcon.png','webmail/images/StitchLoginLogo.png','webmail/version.json')) {
+    foreach ($asset in @('admin/images/LogoIcon.png','webmail/images/login-logo.png','webmail/version.json')) {
         if (-not (Test-Path -LiteralPath (Join-Path $stage $asset) -PathType Leaf)) { throw "Built UI references missing asset: $asset" }
     }
     Get-ChildItem -LiteralPath $stage -Recurse -File -Filter '*.pdb' | Remove-Item -Force
@@ -90,6 +91,7 @@ try {
         private_ipv4_172='\b172\.(?:1[6-9]|2\d|3[01])\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d?)\b'
         tenant_token='cfat_'; password_assignment='(?i)\b(?:Password|Pwd)\s*=\s*[^;\s"'']+'
         production_host='(?i)(?:[a-z0-9-]+\.)*miautrix\.tech'
+        hardcoded_seed_identity='(?i)(?:admin@miautrix\.org|miautrix\.org)'
     }
     $hits = [Collections.Generic.List[string]]::new()
     foreach ($check in $patterns.GetEnumerator()) {
@@ -98,6 +100,7 @@ try {
         foreach ($match in $matches) {
             $relative = $match.Substring($stage.Length).TrimStart([char[]](92,47))
             if ($check.Key -eq 'production_host' -and $relative -match '^(web|worker|cli|seeder)[\\/]') { continue }
+            if ($check.Key -eq 'hardcoded_seed_identity' -and $relative -notmatch '^seeder[\\/]') { continue }
             if ($check.Key -eq 'private_ipv4_10') {
                 $addresses = @(& rg -a -o --no-filename --no-line-number -- $check.Value $match)
                 if ($addresses.Count -gt 0 -and @($addresses | Where-Object { $_ -ne '10.0.0.15' }).Count -eq 0) { continue }

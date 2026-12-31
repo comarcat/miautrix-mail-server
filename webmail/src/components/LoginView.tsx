@@ -99,7 +99,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, sessionExp
       <main className="flex-1 flex items-center justify-center px-gutter-lg py-gutter-xl">
         <div className="w-full max-w-md bg-light-surface-container-low dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant rounded-lg p-gutter-lg sm:p-gutter-xl shadow-sm flex flex-col gap-gutter-lg dark:bg-dark-surface-container-lowest dark:border-dark-outline-variant">
           <div className="flex flex-col items-center gap-gutter-sm">
-            <img className="h-24 sm:h-28 w-auto object-contain" src={`${import.meta.env.BASE_URL}images/StitchLoginLogo.png`} alt={brand.productName} />
+            <img className="h-24 sm:h-28 w-auto object-contain" src={`${import.meta.env.BASE_URL}images/login-logo.png`} alt={brand.productName} />
           </div>
           {sessionExpired && <PwaSessionExpiredNotice />}
           {error && <div className="rounded border border-light-error bg-light-error-container p-gutter-md text-light-on-error-container dark:border-dark-error dark:bg-dark-error-container dark:text-dark-on-error-container" role="alert">{error}</div>}

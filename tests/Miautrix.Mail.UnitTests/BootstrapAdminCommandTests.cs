@@ -12,6 +12,14 @@ public sealed class BootstrapAdminCommandTests
         Assert.Equal(expected, BootstrapAdminCommand.CanReplaceCredential(exists, reset));
 
     [Theory]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, true)]
+    public void If_missing_only_skips_when_a_credential_already_exists(bool exists, bool onlyWhenMissing, bool expected) =>
+        Assert.Equal(expected, BootstrapAdminCommand.ShouldBootstrap(exists, onlyWhenMissing));
+
+    [Theory]
     [InlineData("correct horse battery staple", true)]
     [InlineData("1234567", false)]
     [InlineData("        ", false)]

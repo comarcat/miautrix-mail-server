@@ -1,6 +1,6 @@
 # Miautrix Mail Server
 
-Miautrix Mail is a self-hosted, multi-tenant email and collaboration server with an administrator portal, responsive webmail and installable PWA. This repository documents release 2.7.1. See the [Windows installation](docs/WINDOWS-INSTALL.md) and [Linux installation](docs/LINUX-INSTALL.md) guides for the supported packages.
+Miautrix Mail is a self-hosted, multi-tenant email and collaboration server with an administrator portal, responsive webmail and installable PWA. This repository documents release 2.7.2. See the [Windows installation](docs/WINDOWS-INSTALL.md) and [Linux installation](docs/LINUX-INSTALL.md) guides for the supported packages.
 
 ## Features
 
@@ -27,10 +27,8 @@ A missing licence runs Community, and Community is never suspended for lacking a
 
 ## Requirements
 
-- Windows Server 2022/2025 or Windows 11; PowerShell 7; x64.
-- PostgreSQL 18 and a dedicated database/login.
-- A public DNS name, valid TLS certificate, and ports permitted by the host/network provider.
-- ClamAV is needed for malware scanning; install its daemon separately and keep its TCP endpoint local.
+- Windows: Windows Server 2022/2025 or Windows 11, PowerShell 7, x64, PostgreSQL 18, a ClamAV daemon at local TCP `127.0.0.1:3310`, DNS, TLS and permitted mail/web ports.
+- Linux Community: Debian 13 or Ubuntu 24.04 LTS, systemd, apt, PostgreSQL 18, DNS, TLS and permitted mail/web ports; the installer configures nginx and installs ClamAV.
 
 ## Installation
 

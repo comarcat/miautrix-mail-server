@@ -71,10 +71,10 @@ try {
     }
     Copy-Item (Join-Path $PSScriptRoot 'windows/install.ps1') $publishRoot
     Copy-Item (Join-Path $PSScriptRoot 'windows/uninstall.ps1') $publishRoot
-    Copy-Item (Join-Path $repo 'README.md') (Join-Path $publishRoot 'README.md')
+    Copy-Item (Join-Path $PSScriptRoot 'windows/README-WINDOWS.md') (Join-Path $publishRoot 'README.md')
     Copy-Item (Join-Path $repo 'docs/WINDOWS-INSTALL.md') (Join-Path $publishRoot 'INSTALL.md')
     Copy-Item (Join-Path $repo 'LICENSE') $publishRoot -ErrorAction SilentlyContinue
-    foreach ($asset in @('admin/images/LogoIcon.png','webmail/images/StitchLoginLogo.png','webmail/version.json')) {
+    foreach ($asset in @('admin/images/LogoIcon.png','webmail/images/login-logo.png','webmail/version.json')) {
         if (-not (Test-Path -LiteralPath (Join-Path $publishRoot $asset) -PathType Leaf)) { throw "Built UI references a missing required asset: $asset" }
     }
     Get-ChildItem -LiteralPath $publishRoot -Recurse -File -Filter '*.pdb' | Remove-Item -Force
@@ -89,6 +89,7 @@ try {
         tenant_token = 'cfat_'
         password_assignment = '(?i)\b(?:Password|Pwd)\s*=\s*[^;\s"'']+'
         licensing_default = '(?i)miautrix\.tech'
+        hardcoded_seed_identity = '(?i)(?:admin@miautrix\.org|miautrix\.org)'
     }
     if (-not (Get-Command rg -ErrorAction SilentlyContinue)) { throw 'ripgrep (rg) is required for the staging content scan.' }
     foreach ($licenseDll in (Get-ChildItem -LiteralPath $publishRoot -Recurse -File -Filter 'MiautrixLicensingClient.dll')) {
@@ -108,6 +109,7 @@ try {
         foreach ($match in $matches) {
             $relative = $match.Substring($publishRoot.Length).TrimStart([char[]](92,47))
             if ($check.Key -eq 'licensing_default' -and $relative -match '^(web|worker|cli)[\\/]') { continue }
+            if ($check.Key -eq 'hardcoded_seed_identity' -and $relative -notmatch '^seeder[\\/]') { continue }
             if ($check.Key -eq 'private_ipv4_10') {
                 $addresses = @(& rg -a -o --no-filename --no-line-number -- $check.Value $match)
                 if ($addresses.Count -gt 0 -and @($addresses | Where-Object { $_ -ne '10.0.0.15' }).Count -eq 0) { continue }

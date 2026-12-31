@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here.
 
+## [2.7.2] - 2026-12-30
+
+- Removed the seeder's hard-coded domain, administrator user, and mailbox; bootstrap now creates the administrator from an interactive prompt.
+- Added Linux Community packages and installers for Debian 13 and Ubuntu 24.04.
+- Renamed the webmail login logo to a neutral asset name.
+
 ## [2.7.1] - 2026-12-21
 
 - Fixed the licensing check-in busy loop and handled invalid stored license files safely.

@@ -1,8 +1,8 @@
 [Unit]
 Description=Miautrix Mail Worker (SMTP/IMAP Protocol Listener)
-After=network-online.target postgresql.service miautrix-mail.service clamav-daemon.service
+After=network-online.target postgresql.service miautrix-mail.service clamav-daemon.socket
 Wants=network-online.target
-Requires=miautrix-mail.service
+Requires=miautrix-mail.service clamav-daemon.socket
 
 [Service]
 Type=simple

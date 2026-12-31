@@ -25,7 +25,7 @@ ClamAV is mandatory: the installer aborts unless clamd answers at `127.0.0.1:331
 
 Obtain a publicly trusted certificate from a CA using its supported ACME client or a certificate/hosting provider. Export a PEM full-chain certificate and matching PEM private key covering `mail.example.com`. Restrict the key to Administrators and SYSTEM. The pair is used for HTTPS, SMTP TLS and IMAP TLS. A self-signed certificate is for testing only and causes client trust failures.
 
-Publish an A/AAAA record for the mail host and an MX record for the domain pointing to it. Add one SPF TXT record authorizing this server or your outbound relay. Configure the domain in Admin → Identity, then publish the generated DKIM TXT record. Add a DMARC TXT record at `_dmarc`, initially with a monitoring policy. CalDAV discovery uses `_caldavs._tcp` SRV to the mail host on 443 and TXT `path=/dav/` (details in [CALDAV.md](CALDAV.md)). Autodiscovery endpoints are served by the app when the mail hostname resolves.
+Publish an A/AAAA record for the mail host and an MX record for the domain pointing to it. Add one SPF TXT record authorizing this server or your outbound relay. Configure the domain in Admin → Identity, then publish the generated DKIM TXT record. Add a DMARC TXT record at `_dmarc`, initially with a monitoring policy. CalDAV discovery uses `_caldavs._tcp` SRV to the mail host on 443 and TXT `path=/dav/`. Autodiscovery endpoints are served by the app when the mail hostname resolves.
 
 MTA-STS also needs a public HTTPS policy at `mta-sts.<domain>/.well-known/mta-sts.txt` and DNS policy records. Kestrel serves Miautrix paths but does not host this separate hostname/file; provide it through a DNS/hosting provider or separate web server. DANE needs DNSSEC and TLSA records published with your DNS provider.
 
@@ -34,8 +34,8 @@ MTA-STS also needs a public HTTPS policy at `mta-sts.<domain>/.well-known/mta-st
 Download the ZIP and `.sha256` from the owner's release page and compare:
 
 ```powershell
-$expected = (Get-Content .\miautrix-mail-community-2.7.1-win-x64.zip.sha256 -Raw).Trim().Split(' ')[0]
-$actual = (Get-FileHash .\miautrix-mail-community-2.7.1-win-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+$expected = (Get-Content .\miautrix-mail-community-2.7.2-win-x64.zip.sha256 -Raw).Trim().Split(' ')[0]
+$actual = (Get-FileHash .\miautrix-mail-community-2.7.2-win-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
 "Expected: $expected`nActual:   $actual"
 if ($expected -ne $actual) { throw 'SHA256 mismatch' }
 ```
@@ -43,8 +43,8 @@ if ($expected -ne $actual) { throw 'SHA256 mismatch' }
 The `.sha256` file format is `<lowercase-hex-SHA256><two spaces><zip filename>`. Proceed only when hashes match. The package is unsigned, so SmartScreen may display “Unknown publisher”. After verifying the source and hash, unblock and extract:
 
 ```powershell
-Unblock-File .\miautrix-mail-community-2.7.1-win-x64.zip
-Expand-Archive .\miautrix-mail-community-2.7.1-win-x64.zip C:\MiautrixPackage
+Unblock-File .\miautrix-mail-community-2.7.2-win-x64.zip
+Expand-Archive .\miautrix-mail-community-2.7.2-win-x64.zip C:\MiautrixPackage
 ```
 
 ## Install
@@ -56,7 +56,7 @@ Set-Location C:\MiautrixPackage
 .\install.ps1 -WhatIf -DbConnection 'Host=127.0.0.1;Port=5432;Database=miautrix_mail;Username=miautrix_mail' -TlsCertPath 'C:\certs\fullchain.pem' -TlsKeyPath 'C:\certs\private-key.pem' -AdminEmail 'admin@example.com' -MailHostname 'mail.example.com'
 ```
 
-Repeat without `-WhatIf` to install. The PostgreSQL password is prompted securely, never passed as an argument. On a fresh install, the CLI prompts twice for the initial admin password. Upgrades retain the existing admin credential and data. The installer migrates PostgreSQL, configures Web and Worker services to run as LocalSystem, and opens inbound mail and HTTPS ports only; HTTP remains bound to `127.0.0.1:5000`.
+Repeat without `-WhatIf` to install. The PostgreSQL password is prompted securely, never passed as an argument. The installer seeds roles and the domain from the admin email, without creating a user or mailbox. The CLI prompts twice for an initial admin password only when the selected account has no credential; upgrades retain existing credentials and data. The installer migrates PostgreSQL, configures Web and Worker services to run as LocalSystem, and opens inbound mail and HTTPS ports only; HTTP remains bound to `127.0.0.1:5000`.
 
 Default URLs: webmail `https://mail.example.com/`; admin `https://mail.example.com/admin/`. Use the configured HTTPS port if it is not 443. Sign in with the administrator email and password.
 
@@ -64,7 +64,7 @@ Default URLs: webmail `https://mail.example.com/`; admin `https://mail.example.c
 
 Add a domain in the admin portal, configure identity/DKIM and security, then create mailboxes, aliases, shared mailboxes and rules. Publish the generated DKIM record and validate MX, SPF and DMARC. Community allows five active user mailboxes.
 
-Configure clients with IMAP over TLS on 993 and authenticated SMTP submission on 587 (STARTTLS) or 465 (implicit TLS). Use the full mailbox email as username. CalDAV is `https://mail.example.com/dav/`; use the account email and password/device credential. Apple clients can use the profile from Webmail Settings → Devices. See [CALDAV.md](CALDAV.md) and [IMAP.md](IMAP.md).
+Configure clients with IMAP over TLS on 993 and authenticated SMTP submission on 587 (STARTTLS) or 465 (implicit TLS). Use the full mailbox email as username. CalDAV is `https://mail.example.com/dav/`; use the account email and password/device credential. Apple clients can use the profile from Webmail Settings → Devices.
 
 ## Health, backups and logs
 

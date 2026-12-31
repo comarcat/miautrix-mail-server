@@ -115,7 +115,7 @@ Assert-Package
 if ([string]::IsNullOrWhiteSpace($MailHostname)) { $MailHostname = "mail.$($AdminEmail.Split('@')[-1])" }
 $hadOldInstall = Test-Path -LiteralPath (Join-Path $InstallDir 'web/Miautrix.Mail.Web.exe') -PathType Leaf
 if ($WhatIfPreference) {
-    $adminAction = if ($hadOldInstall) { 'keep the existing admin credential' } else { "securely bootstrap $AdminEmail" }
+    $adminAction = "securely bootstrap $AdminEmail only if no admin credential exists"
     Write-Host "WHATIF: install/upgrade binaries at $InstallDir; preserve data at $DataDir; migrate DB; seed roles; $adminAction; configure two Windows services, public firewall ports 25/465/587/993/$HttpsPort, loopback-only HTTP port $HttpPort; start and verify."
     Write-Host 'WHATIF: no password prompts, database connection, registry, service, firewall, or filesystem changes were made.'
     return
@@ -147,7 +147,6 @@ $serviceEnvironment = @(
     "MIAUTRIX_DB_CONNECTION=$connection",
     "MIAUTRIX_STORAGE_DIR=$(Join-Path $DataDir 'storage')",
     "MIAUTRIX_BACKUP_DIR=$(Join-Path $DataDir 'backups')",
-    "MIAUTRIX_LICENSE_DIR=$(Join-Path $DataDir 'licensing')",
     "MIAUTRIX_LICENSE_COMMUNITY_MAX_USERS=5",
     "MIAUTRIX_PUBLIC_BASE_URL=https://$MailHostname",
     "MIAUTRIX_ADMIN_DIR=$(Join-Path $InstallDir 'admin')",
@@ -191,13 +190,13 @@ $webServiceEnvironment = @($serviceEnvironment) + @(
     & (Join-Path $InstallDir 'efbundle.exe')
     if ($LASTEXITCODE -ne 0) { throw 'EF migrations bundle failed.' }
     $currentStep = 'bootstrap data seeding'
+    $env:MIAUTRIX_SEED_DOMAIN = $AdminEmail.Split('@')[-1].Trim().ToLowerInvariant()
     & (Join-Path $InstallDir 'seeder/Miautrix.Mail.Seeder.exe')
+    Remove-Item Env:\MIAUTRIX_SEED_DOMAIN -ErrorAction SilentlyContinue
     if ($LASTEXITCODE -ne 0) { throw 'Bootstrap entity seeding failed.' }
-    if (-not $hadOldInstall) {
-        $currentStep = 'initial admin bootstrap'
-        & (Join-Path $InstallDir 'cli/Miautrix.Mail.Cli.exe') users bootstrap-admin --email $AdminEmail --reset
-        if ($LASTEXITCODE -ne 0) { throw 'Secure admin bootstrap failed.' }
-    }
+    $currentStep = 'initial admin bootstrap if missing'
+    & (Join-Path $InstallDir 'cli/Miautrix.Mail.Cli.exe') users bootstrap-admin --email $AdminEmail --if-missing
+    if ($LASTEXITCODE -ne 0) { throw 'Secure admin bootstrap failed.' }
     $currentStep = 'firewall configuration'
     foreach ($port in @(25,465,587,993,$HttpsPort)) {
         $ruleName = "Miautrix Mail TCP $port"
@@ -236,5 +235,6 @@ $webServiceEnvironment = @($serviceEnvironment) + @(
 } finally {
     Remove-Item Env:\MIAUTRIX_DB_CONNECTION -ErrorAction SilentlyContinue
     Remove-Item Env:\MIAUTRIX_STORAGE_DIR -ErrorAction SilentlyContinue
+    Remove-Item Env:\MIAUTRIX_SEED_DOMAIN -ErrorAction SilentlyContinue
     $dbPassword = $null; $connection = $null; $builder = $null
 }

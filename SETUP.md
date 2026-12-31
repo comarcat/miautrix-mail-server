@@ -13,7 +13,7 @@ This guide provides step-by-step instructions for deploying the Miautrix Mail Se
 | **Reverse Proxy** | NGINX (Port 80 → Kestrel Backend & Static Frontends) |
 | **Backend Service** | .NET 10 Self-Contained Linux x64 executable (Port 5000) |
 | **Production Database** | Configure `MIAUTRIX_DB_CONNECTION` in the protected server environment; obtain credentials from the owner. |
-| **Default Admin Account** | `admin@miautrix.org` |
+| **Initial Admin Account** | Created by the installer from the email address you provide |
 | **Initial Admin Password** | No default password exists; set it with the CLI secure prompt after seeding. |
 | **Service Manager** | systemd (`miautrix-mail.service`) |
 
